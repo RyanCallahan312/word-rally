@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 192 160">
+  <title>Decoy alert</title>
+  <defs>
+    <linearGradient id="shell" x2=".2" y2="1">
+      <stop stop-color="#FFB27B"/>
+      <stop offset=".36" stop-color="#FF647D"/>
+      <stop offset="1" stop-color="#F23163"/>
+    </linearGradient>
+    <g id="wing">
+      <path d="M18 46L25 40Q49 43 75 55L47 72Z" fill="#FFD447" stroke-width="4"/>
+      <path d="M27 46L35 42M39 51L48 45M51 56L61 49"/>
+      <path d="M17 58Q32 68 50 68Q34 59 25 52Z" fill="#FFCCA8" stroke="none"/>
+      <path d="M37 96Q47 116 69 111L87 96Q59 108 37 96Z" fill="#CC1C5C" stroke="none"/>
+      <path d="M42 75Q67 71 81 93Q51 104 42 75Z" fill="#190E42" stroke-width="4"/>
+      <path d="M50 79Q65 79 75 91Q59 93 50 79Z" fill="#FFF9EA" stroke="none"/>
+      <path d="M49 59Q62 62 72 68" fill="none" stroke="#FFD1BC" stroke-width="4"/>
+      <path d="M22 69L38 82L28 86Z" fill="#FFD447" stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#190E42" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="rotate(-7 96 80)">
+      <path d="M96 72C79 62 58 53 10 42L22 79Q24 88 34 98Q53 135 86 113L96 121L106 113Q139 135 158 98Q168 88 170 79L182 42C134 53 113 62 96 72Z" fill="#A62965"/>
+      <path d="M96 64C78 50 48 54 10 35Q10 68 29 87L22 86Q47 135 86 106L96 116L106 106Q145 135 170 86L163 87Q182 68 182 35C144 54 114 50 96 64Z" fill="url(#shell)"/>
+      <use href="#wing"/>
+      <use href="#wing" transform="translate(192 0) scale(-1 1)"/>
+      <path d="M96 70L104 81L96 101L88 81Z" fill="#FFD447" stroke-width="4"/>
+      <path d="M96 75L99 81L96 93Z" stroke="none" fill="#FFF9EA"/>
+      <path d="M96 48L87 20L102 17ZM112 43L120 19L131 27ZM78 44L56 29L67 21Z" fill="#FFD447" stroke-width="4"/>
+    </g>
+    <path d="M34 100Q36 111 46 113Q36 115 34 126Q32 115 22 113Q32 111 34 100ZM151 34Q153 45 163 47Q153 49 151 60Q149 49 139 47Q149 45 151 34Z" fill="#FFF9EA" stroke-width="3"/>
+    <path d="M163 108L171 115M47 31L40 22" stroke="#38F5DF"/>
+    <path d="M140 122L145 132M69 135L64 143" stroke="#FFD447"/>
+    <circle cx="119" cy="135" r="3" fill="#FF647D" stroke="none"/>
+  </g>
+</svg>

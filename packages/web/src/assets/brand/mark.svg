@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Word Rally</title>
+  <defs>
+    <linearGradient id="ice" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.52" stop-color="#ABFFF4"/><stop offset="0.54" stop-color="#68FFEC"/><stop offset="1" stop-color="#38F5DF"/></linearGradient>
+    <linearGradient id="violet" x2="0" y2="1"><stop offset="0" stop-color="#AF78FF"/><stop offset="0.25" stop-color="#8953FF"/><stop offset="1" stop-color="#4421AC"/></linearGradient>
+    <path id="w" d="M4 0H28Q31 0 31 4L36 60 47 16Q48 12 52 12H72Q76 12 77 16L87 59 93 4Q93 0 97 0H120Q125 0 124 5L108 93Q107 98 102 98H76Q71 98 70 93L62 58 53 94Q52 98 48 98H21Q16 98 15 93L0 5Q-1 0 4 0Z"/>
+  </defs>
+  <rect x="3" y="3" width="154" height="154" rx="40" fill="#190E42"/>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#violet)"/>
+  <path d="M10 104L150 56V117Q150 150 117 150H43Q10 150 10 117Z" fill="#361592"/>
+  <path d="M20 122L129 103 118 121 32 135Z" fill="#FF5286"/>
+  <g transform="translate(21 39) rotate(-7) skewX(-9) scale(1 .89)" stroke-linejoin="round">
+    <use href="#w" y="8" fill="#04858E" stroke="#190E42" stroke-width="11"/>
+    <use href="#w" fill="url(#ice)" stroke="#190E42" stroke-width="5"/>
+  </g>
+  <path d="M128 87Q130 109 150 112Q131 114 128 135Q125 114 107 112Q125 109 128 87Z" stroke="#190E42" stroke-width="4" stroke-linejoin="round" fill="#FFD447"/>
+</svg>

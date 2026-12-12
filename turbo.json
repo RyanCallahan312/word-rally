@@ -1,0 +1,69 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [
+    "bunfig.toml",
+    "tsconfig.json",
+    "tsconfig.base.json",
+    "tsconfig.test.json"
+  ],
+  "tasks": {
+    "//#lint": {
+      "outputs": []
+    },
+    "//#fix": {
+      "cache": false
+    },
+    "//#check:tools": {
+      "inputs": ["tools/**", "*.config.ts", "package.json", "bun.lock"],
+      "outputs": []
+    },
+    "//#skill:docs": {
+      "inputs": [
+        ".agents/skills/effect-ts/**",
+        "tools/ci-effect-skill.ts",
+        "package.json",
+        "bun.lock"
+      ],
+      "outputs": []
+    },
+    "//#skill:examples": {
+      "inputs": [
+        ".agents/skills/effect-ts/**",
+        "packages/core/package.json",
+        "package.json",
+        "bun.lock"
+      ],
+      "outputs": []
+    },
+    "//#skill:tests": {
+      "inputs": [
+        ".agents/skills/effect-ts/scripts/**",
+        "tools/vitest.skill.config.ts",
+        "packages/core/package.json",
+        "package.json",
+        "bun.lock"
+      ],
+      "outputs": []
+    },
+    "//#test:tools": {
+      "dependsOn": ["@starter/core#test"],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".cache/build.tsbuildinfo"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "typecheck": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    }
+  }
+}

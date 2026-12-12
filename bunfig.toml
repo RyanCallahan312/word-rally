@@ -1,0 +1,9 @@
+telemetry = false
+
+[install]
+auto = "disable"
+exact = true
+linker = "isolated"
+
+[run]
+bun = true

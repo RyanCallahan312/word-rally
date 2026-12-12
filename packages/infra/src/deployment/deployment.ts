@@ -1,0 +1,80 @@
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Rivet from "@alchemy.run/rivet";
+import type * as RivetCloud from "@alchemy.run/rivet/Cloud";
+import { Stack } from "alchemy";
+import { Stage } from "alchemy/Stage";
+import { localState } from "alchemy/State";
+import { Config, ConfigProvider, Effect, Layer } from "effect";
+
+import {
+  checkHostname,
+  cloudflare,
+  gatewayDomain,
+} from "../cloudflare/cloudflare.ts";
+import { checkCluster, controlPlane, rivet } from "../rivet/rivet.ts";
+import { GameRoom, poolName } from "../rooms/rooms.ts";
+import type { Target } from "./target.ts";
+import { stackName, targetFor } from "./target.ts";
+
+const providers = rivet.pipe(Layer.provideMerge(cloudflare));
+
+const deployRooms = Effect.fn("Deployment.rooms")(function* deployRooms(
+  target: Target
+) {
+  const { name } = yield* GameRoom;
+  const { endpoint, namespace, token } = yield* Rivet.Cluster;
+  yield* Cloudflare.Worker("Gateway", {
+    main: "./src/cloudflare/gateway.ts",
+    name: target.worker,
+    workersDev: false,
+    assets: { directory: "../web/dist", runWorkerFirst: ["/api/*", "/health"] },
+    domain: yield* gatewayDomain(target),
+    compatibility: { date: "2025-09-02", flags: ["nodejs_compat"] },
+    env: {
+      TRANSPORT: target.isProduction ? "direct" : "relay",
+      RIVET_ACTOR: name,
+      RIVET_ENDPOINT: endpoint,
+      RIVET_NAMESPACE: namespace,
+      RIVET_POOL: poolName,
+      RIVET_TOKEN: token,
+    },
+  });
+
+  return {
+    stage: target.stage,
+    url: target.url,
+    actor: GameRoom.LogicalId,
+    endpoint,
+    namespace,
+    pool: poolName,
+  };
+});
+
+export const preflight = (target: Target) =>
+  checkHostname(target).pipe(Effect.andThen(checkCluster(target)));
+
+export const deploymentStack = (
+  getCluster: typeof RivetCloud.getCluster,
+  check: typeof preflight
+) =>
+  Stack(
+    stackName,
+    { providers, state: localState() },
+    Effect.gen(function* deploy() {
+      const target = yield* targetFor(yield* Stage);
+      yield* check(target);
+
+      return yield* deployRooms(target).pipe(
+        Effect.provide(controlPlane(target, getCluster))
+      );
+    }).pipe(
+      // Compat: Alchemy only accepts ConfigError during stack compilation.
+      Effect.mapError((cause) =>
+        cause instanceof Config.ConfigError
+          ? cause
+          : new Config.ConfigError(
+              new ConfigProvider.SourceError({ message: cause.message, cause })
+            )
+      )
+    )
+  );

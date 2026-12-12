@@ -1,0 +1,38 @@
+{
+  "name": "@starter/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Word Rally campaign engine and browser protocol.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./game": "./dist/game/campaign.js",
+    "./puzzle": "./dist/puzzle/rack.js",
+    "./scoring": "./dist/scoring/points.js",
+    "./catalog": "./dist/puzzle/catalog.js",
+    "./protocol": "./dist/protocol/wire.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -b && bun dist/puzzle/catalog.js",
+    "dev": "tsc -b --watch",
+    "typecheck": "tsc --noEmit --tsBuildInfoFile .cache/typecheck.tsbuildinfo && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "prepack": "bun run build"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/vitest": "catalog:testing",
+    "@types/bun": "catalog:typescript",
+    "effect": "catalog:effect",
+    "vitest": "catalog:testing"
+  },
+  "peerDependencies": {
+    "effect": "catalog:effect"
+  }
+}

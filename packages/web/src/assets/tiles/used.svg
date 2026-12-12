@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 116" role="img" aria-labelledby="title">
+  <title id="title">Letter already used</title>
+  <rect x="2" y="2" width="108" height="112" rx="20" fill="#23134B"/>
+  <rect x="7" y="7" width="98" height="102" rx="15" fill="#473375" stroke="#AB99DA" stroke-width="4" stroke-dasharray="7 9" stroke-linecap="round"/>
+</svg>

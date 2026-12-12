@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-labelledby="title">
+  <title id="title">Word Rally</title>
+  <rect width="32" height="32" rx="8" fill="#190E42"/>
+  <path fill="#38F5DF" d="M4 0H28Q31 0 31 4L36 60 47 16Q48 12 52 12H72Q76 12 77 16L87 59 93 4Q93 0 97 0H120Q125 0 124 5L108 93Q107 98 102 98H76Q71 98 70 93L62 58 53 94Q52 98 48 98H21Q16 98 15 93L0 5Q-1 0 4 0Z" transform="translate(3.5 7) rotate(-5) skewX(-8) scale(.21)"/>
+  <path d="M21 26L27 21 29 26 25 30Z" fill="#FFD447"/>
+</svg>

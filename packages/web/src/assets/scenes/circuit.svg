@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+  <title id="title">Night circuit</title>
+  <defs>
+    <radialGradient id="night" r=".72"><stop stop-color="#713ADD"/><stop offset=".67" stop-color="#4622A2"/><stop offset="1" stop-color="#241260"/></radialGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="14" cy="14" r="2" fill="#9063F3"/></pattern>
+    <pattern id="checks" width="92" height="92" patternUnits="userSpaceOnUse" patternTransform="rotate(-23) skewX(-24)"><path d="M0 0H46V46H0ZM46 46H92V92H46Z" fill="#9861FF"/></pattern>
+    <g id="bank">
+      <path fill="url(#checks)" opacity=".2" d="M0 0H626L0 271Z"/>
+      <path fill="#AC79FF" opacity=".19" d="M0 278L649 0H812L0 306ZM0 337L395 177L0 372Z"/>
+      <path fill="#8953FF" opacity=".18" d="M0 467L728 150L0 556ZM0 650L163 544 0 708Z"/>
+      <path fill="#40FFE5" opacity=".48" d="M0 330L446 138L0 316Z"/>
+      <path fill="#FF647D" opacity=".62" d="M0 270L626 0H656Z"/>
+    </g>
+  </defs>
+  <path fill="url(#night)" d="M0 0H1600V900H0Z"/>
+  <path fill="url(#dots)" opacity=".33" d="M0 0H1600V900H0Z"/>
+  <use href="#bank"/>
+  <use href="#bank" transform="translate(1600 900) rotate(180)"/>
+</svg>

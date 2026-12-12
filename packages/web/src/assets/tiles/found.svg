@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 116" role="img" aria-labelledby="title">
+  <title id="title">Solved letter</title>
+  <defs>
+    <linearGradient id="face" x2="0.32" y2="1"><stop offset="0" stop-color="#A7FFD9"/><stop offset="1" stop-color="#44E9B2"/></linearGradient>
+  </defs>
+  <g transform="translate(0 0)">
+    <rect x="1" y="1" width="110" height="114" rx="20" fill="#190E42"/>
+    <rect x="6" y="6" width="100" height="104" rx="15" fill="#178C88"/>
+    <path d="M15 90L29 90 24 110H19Q16 110 12 107ZM84 90H91L97 109H89Z" fill="white" opacity=".18"/>
+    <rect x="6" y="6" width="100" height="92" rx="15" fill="url(#face)"/>
+    <path d="M9 21Q9 9 22 9H90Q102 9 103 21" fill="none" stroke="white" stroke-width="5" stroke-linecap="round" opacity=".77"/>
+    <path d="M14 38V24Q14 16 24 16H43" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" opacity=".53"/>
+    <path d="M6 79Q10 92 23 92H90Q102 92 106 79V84Q106 98 91 98H21Q6 98 6 84Z" fill="#28CB9F"/>
+    <path d="M10 19L19 27 34 12" fill="none" stroke="#156556" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

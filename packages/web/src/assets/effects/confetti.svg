@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" role="img" aria-labelledby="title">
+  <title id="title">Finish line confetti</title>
+  <defs>
+    <path id="spark" stroke="#190E42" stroke-width="4" d="M0-25Q2-3 23 0Q2 2 0 25Q-2 3-23 0Q-3-3 0-25Z"/>
+    <g id="streamer" fill="none" stroke-width="9">
+      <path stroke="#FF647D" d="M-18 19Q-18-4 7-1T25-19Q18-36 3-24T8-2Q41 1 42-23"/>
+      <path stroke="#FFD447" d="M-19 19Q-18-4 5-1M25-19Q18-36 3-24"/>
+    </g>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <use href="#streamer" x="84" y="92"/>
+    <use href="#streamer" transform="translate(606 176) scale(-.83 .83) rotate(-26)"/>
+    <use href="#spark" x="144" y="180" fill="#FFD447"/>
+    <use href="#spark" x="494" y="48" fill="#38F5DF"/>
+    <use href="#spark" transform="translate(656 97) scale(.62)" fill="white"/>
+    <use href="#spark" transform="translate(216 37) scale(.72)" fill="white"/>
+    <path d="M42 148l12 14m388-131 9-19m136 73 17-13m-69 153 6 13" stroke="#FF647D" stroke-width="11"/>
+    <path d="M159 89l-9-21m52 177 15-16m398-195 17-18m12 223 26 4" stroke="#38F5DF" stroke-width="10"/>
+    <path d="M29 54l21 7m6 170 13-14m450-118 14-21m147 82 19-18" stroke="#FFD447" stroke-width="10"/>
+    <path d="M120 246h1m-17-112h1M285 48h1m252-17h1m32 164h1" stroke="white" stroke-width="9"/>
+  </g>
+</svg>

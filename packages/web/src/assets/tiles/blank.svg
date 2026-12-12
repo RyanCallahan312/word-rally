@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 116" role="img" aria-labelledby="title">
+  <title id="title">Unsolved slot</title>
+  <rect x="2" y="2" width="108" height="112" rx="20" fill="#9C74F2"/>
+  <rect x="2" y="2" width="108" height="107" rx="20" fill="#160A3B"/>
+  <rect x="7" y="12" width="98" height="94" rx="16" fill="#2C1763"/>
+  <path d="M40 86H72" stroke="#9574CD" stroke-width="7" stroke-linecap="round"/>
+</svg>

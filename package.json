@@ -1,0 +1,98 @@
+{
+  "name": "word-rally",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "bun run build && bun run --cwd packages/infra dev",
+    "dev:lan": "bun run build && bun run --cwd packages/infra dev --lan",
+    "test:browser": "bun run --cwd packages/web test/campaign.ts",
+    "test:e2e": "bun run --cwd packages/web test/e2e.ts",
+    "test:mutation": "bun run build && bun run tools/mutation.ts",
+    "dev:room": "bun run --cwd packages/infra dev:room",
+    "test:integration": "bun run build && bun run --cwd packages/infra test:integration",
+    "infra": "bun run --cwd packages/infra alchemy",
+    "infra:smoke": "bun run --cwd packages/infra smoke",
+    "plan:staging": "bun run build && bun run --cwd packages/infra release plan staging",
+    "deploy:staging": "bun run build && bun run --cwd packages/infra release deploy staging",
+    "smoke:staging": "bun run --cwd packages/infra release smoke staging",
+    "plan:production": "bun run build && bun run --cwd packages/infra release plan production",
+    "deploy:production": "bun run build && bun run --cwd packages/infra release deploy production",
+    "smoke:production": "bun run --cwd packages/infra release smoke production",
+    "plan:preview": "bun run build && bun run --cwd packages/infra release plan preview",
+    "deploy:preview": "bun run build && bun run --cwd packages/infra release deploy preview",
+    "smoke:preview": "bun run --cwd packages/infra release smoke preview",
+    "destroy:preview": "bun run --cwd packages/infra release destroy preview",
+    "lint": "ultracite check --max-warnings 0",
+    "fix": "ultracite fix",
+    "typecheck": "turbo run typecheck check:tools",
+    "check:tools": "tsc --noEmit -p tools/tsconfig.json",
+    "test": "turbo run test test:tools",
+    "test:tools": "bun tools/test-tools.ts",
+    "skill:docs": "bun tools/ci-effect-skill.ts",
+    "skill:examples": "bun .agents/skills/effect-ts/scripts/typecheck-examples.ts --test",
+    "skill:tests": "vitest run --config tools/vitest.skill.config.ts",
+    "check:effect-skill": "turbo run skill:docs skill:examples skill:tests",
+    "check": "turbo run lint typecheck check:tools skill:docs skill:examples skill:tests && bun run test",
+    "prepare": "effect-tsgo patch --typescript"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/tsgo": "catalog:typescript",
+    "@effect/vitest": "catalog:testing",
+    "@rc312/oxlint-rules": "catalog:quality",
+    "@stryker-mutator/core": "catalog:testing",
+    "@stryker-mutator/vitest-runner": "catalog:testing",
+    "@tanstack/intent": "catalog:tooling",
+    "@types/bun": "catalog:typescript",
+    "effect": "catalog:effect",
+    "oxfmt": "catalog:quality",
+    "oxlint": "catalog:quality",
+    "turbo": "catalog:tooling",
+    "typescript": "catalog:typescript",
+    "ultracite": "catalog:quality",
+    "vitest": "catalog:testing"
+  },
+  "packageManager": "bun@1.4.5",
+  "catalogs": {
+    "infrastructure": {
+      "@alchemy.run/cloudflare": "2.0.0-beta.88",
+      "@alchemy.run/rivet": "2.0.0-beta.88",
+      "@distilled.cloud/cloudflare": "1.0.0-rc.23",
+      "alchemy": "2.0.0-beta.88"
+    },
+    "effect": {
+      "@effect/platform-bun": "4.2.1",
+      "effect": "4.2.1"
+    },
+    "typescript": {
+      "@effect/tsgo": "0.76.2",
+      "@types/bun": "1.4.5",
+      "typescript": "7.0.2"
+    },
+    "quality": {
+      "@rc312/oxlint-rules": "0.4.0",
+      "oxfmt": "0.82.0",
+      "oxlint": "1.97.0",
+      "ultracite": "8.3.2"
+    },
+    "tooling": {
+      "@tanstack/intent": "0.0.41",
+      "turbo": "2.11.14"
+    },
+    "testing": {
+      "@effect/vitest": "4.2.1",
+      "@stryker-mutator/core": "10.1.1",
+      "@stryker-mutator/vitest-runner": "10.1.1",
+      "vitest": "5.1.2"
+    }
+  },
+  "intent": {
+    "skills": [
+      "*"
+    ]
+  }
+}

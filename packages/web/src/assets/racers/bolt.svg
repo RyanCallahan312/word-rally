@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>Lightning racer</title>
+  <defs>
+    <linearGradient id="bolt-shell" x2="0" y2="1">
+      <stop stop-color="#FFF895"/>
+      <stop offset=".48" stop-color="#FFD447"/>
+      <stop offset="1" stop-color="#FF8A25"/>
+    </linearGradient>
+    <linearGradient id="bolt-visor" x2=".18" y2="1">
+      <stop stop-color="#5949A3"/>
+      <stop offset=".55" stop-color="#190E42"/>
+      <stop offset="1" stop-color="#31206F"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" transform="rotate(6 64 70)">
+    <path d="M34 40L7 18L12 38L5 34L18 63L36 48Z" fill="#FFD447" stroke="#190E42" stroke-width="5"/>
+    <path d="M14 31L28 42L22 50Z" fill="#FF647D"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M34 40L7 18L12 38L5 34L18 63L36 48Z" fill="#FFD447" stroke="#190E42" stroke-width="5"/>
+      <path d="M14 31L28 42L22 50Z" fill="#FF647D"/>
+    </g>
+    <rect x="7" y="57" width="21" height="33" rx="9" fill="#FF8A25" stroke="#190E42" stroke-width="5"/>
+    <rect x="10" y="62" width="9" height="18" rx="4" fill="#FF647D"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="7" y="57" width="21" height="33" rx="9" fill="#FF8A25" stroke="#190E42" stroke-width="5"/>
+      <rect x="10" y="62" width="9" height="18" rx="4" fill="#FF647D"/>
+    </g>
+    <path d="M14 73C14 38 33 23 64 23C95 23 114 38 114 73Q114 116 64 116Q14 116 14 73Z" fill="#FF8A25" stroke="#190E42" stroke-width="5"/>
+    <path d="M17 70C17 41 35 26 64 26C92 26 109 43 109 66Q109 108 60 110Q17 110 17 70Z" fill="url(#bolt-shell)"/>
+    <path d="M22 64Q27 25 71 26Q84 26 95 35Q67 27 47 40Q30 48 22 64Z" fill="#FFF895"/>
+    <path d="M59 26H79L68 34H77L55 46L61 38H52Z" fill="#FF647D" stroke="#190E42" stroke-width="2"/>
+    <path d="M34 40Q39 35 48 33" fill="none" stroke="#FFF9EA" stroke-width="4"/>
+    <circle cx="29.5" cy="45" r="2.3" fill="#FFF9EA"/>
+    <path d="M49 104Q64 108 79 104" fill="none" stroke="#190E42" stroke-width="4"/>
+    <path d="M58 105.5H70" fill="none" stroke="#FF647D" stroke-width="3.5"/>
+    <path d="M25 62Q26 45 64 45Q102 45 103 62" fill="none" stroke="#FFF895" stroke-width="4"/>
+    <path d="M24 68C24 54 32 50 47 49Q64 47 81 49C96 50 104 54 104 68Q104 89 88 94Q64 101 40 94Q24 89 24 68Z" fill="url(#bolt-visor)" stroke="#190E42" stroke-width="5"/>
+    <path d="M29 65Q29 54 45 53C62 51 88 52 94 57Q57 52 29 65Z" fill="#998DF4"/>
+    <path d="M34 59Q38 56 45 55" fill="none" stroke="#FFF9EA" stroke-width="2.5"/>
+    <path d="M94 86Q90 90 83 91" fill="none" stroke="#4421AC" stroke-width="3"/>
+    <path d="M37 77L46 66L53 77" fill="none" stroke="#FFF9EA" stroke-width="6"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M37 77L46 66L53 77" fill="none" stroke="#FFF9EA" stroke-width="6"/>
+    </g>
+    <path d="M56 80Q64 82 72 80C72 93 56 93 56 80Z" fill="#FFF9EA"/>
+    <path d="M58 86Q64 83 70 86Q64 94 58 86Z" fill="#FF647D"/>
+  </g>
+</svg>

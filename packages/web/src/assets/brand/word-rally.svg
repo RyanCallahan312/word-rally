@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 356" role="img" aria-labelledby="title">
+  <title id="title">Word Rally!</title>
+  <defs>
+
+    <linearGradient id="ice" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.42" stop-color="#F6FFFC"/><stop offset="0.44" stop-color="#BAFFFA"/><stop offset="1" stop-color="#38F5DF"/></linearGradient>
+    <linearGradient id="heat" x2="0" y2="1"><stop offset="0" stop-color="#FFF3A6"/><stop offset="0.47" stop-color="#FFD447"/><stop offset="0.49" stop-color="#FFBB29"/><stop offset="1" stop-color="#FF9229"/></linearGradient>
+    <path id="spark" d="M0-30Q3-4 25 0Q4 4 0 30Q-4 4-25 0Q-3-4 0-30Z"/>
+    <path id="W" d="M4 0H28Q31 0 31 4L36 60 47 16Q48 12 52 12H72Q76 12 77 16L87 59 93 4Q93 0 97 0H120Q125 0 124 5L108 93Q107 98 102 98H76Q71 98 70 93L62 58 53 94Q52 98 48 98H21Q16 98 15 93L0 5Q-1 0 4 0Z"/>
+    <path id="O" d="M0 43Q0 -2 47 -2T94 43V55Q94 100 47 100T0 55ZM33 41V57Q33 74 47 74T61 57V41Q61 24 47 24T33 41Z"/>
+    <path id="R" d="M4 0H51Q89 0 89 33Q89 55 70 63L91 92Q94 98 87 98H60Q55 98 53 94L37 68H32V94Q32 98 28 98H4Q0 98 0 94V4Q0 0 4 0ZM32 24V46H45Q57 46 57 35T45 24Z"/>
+    <path id="D" d="M4 0H43Q91 0 91 45V53Q91 98 43 98H4Q0 98 0 94V4Q0 0 4 0ZM32 26V72H42Q58 72 58 53V45Q58 26 42 26Z"/>
+    <path id="A" d="M30 4Q31 0 36 0H68Q72 0 74 4L103 93Q105 98 100 98H74Q70 98 69 94L66 83H36L33 94Q32 98 28 98H4Q-2 98 0 93ZM42 61H60L51 26Z"/>
+    <path id="L" d="M4 0H28Q32 0 32 4V70H65Q69 70 69 74V94Q69 98 65 98H4Q0 98 0 94V4Q0 0 4 0Z"/>
+    <path id="Y" d="M5 0H31Q35 0 37 4L51 36 65 4Q67 0 71 0H96Q102 0 99 6L67 64V94Q67 98 63 98H39Q35 98 35 94V64L1 6Q-2 0 5 0Z"/>
+    <path id="bang" d="M7 0H43Q49 0 47 5L29 60Q28 64 24 64H9Q5 64 5 60L3 5Q3 0 7 0ZM0 85Q0 71 15 71H18Q32 71 32 85T18 99H15Q0 99 0 85Z"/>
+    <g id="upper" transform="translate(-211 -114) scale(1 1)" fill-rule="evenodd">
+      <use href="#W" x="0"/>
+      <use href="#O" x="128"/>
+      <use href="#R" x="228"/>
+      <use href="#D" x="326"/>
+    </g>
+    <g id="lower" transform="translate(-264 -4) scale(1.08 1.15)" fill-rule="evenodd">
+      <use href="#R" x="-3"/>
+      <use href="#A" x="95"/>
+      <use href="#L" x="200"/>
+      <use href="#L" x="275"/>
+      <use href="#Y" x="340"/>
+      <use href="#bang" x="449"/>
+    </g>
+  </defs>
+
+  <g transform="translate(354 171) rotate(-5) skewX(-11)" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#190E42" stroke="#190E42" stroke-width="18" d="M-177-78H-310L-286-46H-242L-206-5H-333L-281 46H-144L-63-57ZM165-88Q227-139 292-103L269-29 183 5Z"/>
+    <path fill="#FF438B" d="M-298-71H-200V-55H-282ZM-239-43H-144V-31H-227ZM-318 1H-222V17H-301Z"/>
+    <path fill="#38F5DF" d="M-250-26H-186V-17H-241ZM-293 25H-234V37H-281Z"/>
+    <path fill="#FFF9EA" d="M183-83Q238-127 289-102L264-36Q215-57 182-20Z"/>
+    <path fill="#190E42" d="M195-91Q210-102 219-104L214-85Q200-81 192-75ZM233-108Q245-111 258-110L251-91Q240-92 227-89ZM271-108L289-102 282-84 265-89ZM214-85L227-89 222-71 209-66ZM251-91L265-89 258-72 245-74ZM190-59L209-66 204-48 184-40ZM222-71L245-74 239-56 216-53ZM258-72L276-67 270-51 252-56Z"/>
+        <use href="#upper" y="18" fill="#190E42" stroke="#190E42" stroke-width="24"/>
+    <use href="#upper" y="6" fill="#190E42" stroke="#190E42" stroke-width="32"/>
+    <use href="#upper" y="10" fill="#18AABF" stroke="#190E42" stroke-width="6"/>
+    <use href="#upper" y="6" fill="#18AABF"/>
+    <use href="#upper" fill="url(#ice)"/>
+        <use href="#lower" y="18" fill="#190E42" stroke="#190E42" stroke-width="24"/>
+    <use href="#lower" y="6" fill="#190E42" stroke="#190E42" stroke-width="32"/>
+    <use href="#lower" y="10" fill="#F25A45" stroke="#190E42" stroke-width="6"/>
+    <use href="#lower" y="6" fill="#F25A45"/>
+    <use href="#lower" fill="url(#heat)"/>
+    <path d="M-202-106H-186M-73-86Q-64-108-29-108M17-107H45M114-107H140M-245 4H-208M-119 4H-90M-40 4H-22M41 4H60M114 4H134M233 4H253" fill="none" stroke="white" stroke-width="5" opacity=".85"/>
+  </g>
+  <g stroke="#190E42" stroke-width="7" stroke-linejoin="round">
+    <use href="#spark" transform="translate(114 78) scale(.77)" fill="#FFD447"/>
+    <use href="#spark" transform="translate(628 141)" fill="#38F5DF"/>
+    <use href="#spark" transform="translate(553 302) scale(.62)" fill="#FFF9EA"/>
+    <use href="#spark" transform="translate(49 282) scale(.55)" fill="#FFF9EA"/>
+  </g>
+</svg>

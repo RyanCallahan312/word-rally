@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>Blue shark racer</title>
+  <defs>
+    <linearGradient id="shark-shell" x2="0" y2="1">
+      <stop stop-color="#93E6FF"/>
+      <stop offset=".48" stop-color="#309BFF"/>
+      <stop offset="1" stop-color="#3B41D8"/>
+    </linearGradient>
+    <linearGradient id="shark-visor" x2=".18" y2="1">
+      <stop stop-color="#5949A3"/>
+      <stop offset=".55" stop-color="#190E42"/>
+      <stop offset="1" stop-color="#31206F"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" transform="rotate(-3 64 70)">
+    <path d="M44 30Q64 4 94 6Q78 14 82 34Z" fill="#309BFF" stroke="#190E42" stroke-width="5"/>
+    <path d="M59 23Q68 15 81 11L74 26Z" fill="#93E6FF"/>
+    <path d="M26 96L7 103L18 76Z" fill="#309BFF" stroke="#190E42" stroke-width="5"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M26 96L7 103L18 76Z" fill="#309BFF" stroke="#190E42" stroke-width="5"/>
+    </g>
+    <rect x="7" y="57" width="21" height="33" rx="9" fill="#3B41D8" stroke="#190E42" stroke-width="5"/>
+    <rect x="10" y="62" width="9" height="18" rx="4" fill="#38F5DF"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="7" y="57" width="21" height="33" rx="9" fill="#3B41D8" stroke="#190E42" stroke-width="5"/>
+      <rect x="10" y="62" width="9" height="18" rx="4" fill="#38F5DF"/>
+    </g>
+    <path d="M14 73C14 38 33 23 64 23C95 23 114 38 114 73Q114 116 64 116Q14 116 14 73Z" fill="#3B41D8" stroke="#190E42" stroke-width="5"/>
+    <path d="M17 70C17 41 35 26 64 26C92 26 109 43 109 66Q109 108 60 110Q17 110 17 70Z" fill="url(#shark-shell)"/>
+    <path d="M22 64Q27 25 71 26Q84 26 95 35Q67 27 47 40Q30 48 22 64Z" fill="#93E6FF"/>
+    <path d="M48 28L54 27L60 42L53 38Z" fill="#3B41D8"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M48 28L54 27L60 42L53 38Z" fill="#3B41D8"/>
+    </g>
+    <path d="M34 40Q39 35 48 33" fill="none" stroke="#FFF9EA" stroke-width="4"/>
+    <circle cx="29.5" cy="45" r="2.3" fill="#FFF9EA"/>
+    <path d="M49 104Q64 108 79 104" fill="none" stroke="#190E42" stroke-width="4"/>
+    <path d="M58 105.5H70" fill="none" stroke="#38F5DF" stroke-width="3.5"/>
+    <path d="M25 62Q26 45 64 45Q102 45 103 62" fill="none" stroke="#93E6FF" stroke-width="4"/>
+    <path d="M24 68C24 54 32 50 47 49Q64 47 81 49C96 50 104 54 104 68Q104 89 88 94Q64 101 40 94Q24 89 24 68Z" fill="url(#shark-visor)" stroke="#190E42" stroke-width="5"/>
+    <path d="M29 65Q29 54 45 53C62 51 88 52 94 57Q57 52 29 65Z" fill="#998DF4"/>
+    <path d="M34 59Q38 56 45 55" fill="none" stroke="#FFF9EA" stroke-width="2.5"/>
+    <path d="M94 86Q90 90 83 91" fill="none" stroke="#4421AC" stroke-width="3"/>
+    <path d="M16 68L19 72M16 76L19 80" fill="none" stroke="#FFF9EA" stroke-width="2"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M16 68L19 72M16 76L19 80" fill="none" stroke="#FFF9EA" stroke-width="2"/>
+    </g>
+    <path d="M38 69L52 75" fill="none" stroke="#FFF9EA" stroke-width="6"/>
+    <path d="M51 75L39 78" fill="none" stroke="#FFF9EA" stroke-width="5"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M38 69L52 75" fill="none" stroke="#FFF9EA" stroke-width="6"/>
+      <path d="M51 75L39 78" fill="none" stroke="#FFF9EA" stroke-width="5"/>
+    </g>
+    <path d="M51 81Q64 85 77 81L72 88L69 85L64 91L59 85L56 88Z" fill="#FFF9EA"/>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 192 160">
+  <title>Word Rally championship trophy</title>
+  <defs>
+    <linearGradient id="bowl" x2="0" y2="1">
+      <stop stop-color="#FFF094"/>
+      <stop offset=".45" stop-color="#FFD447"/>
+      <stop offset="1" stop-color="#FF9326"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#FFA329"/>
+      <stop offset=".18" stop-color="#FFF9BA"/>
+      <stop offset=".54" stop-color="#FFE268"/>
+      <stop offset=".86" stop-color="#FFAB21"/>
+      <stop offset="1" stop-color="#FFDB54"/>
+    </linearGradient>
+    <path id="spark" d="M0-14Q2-2 12 0Q2 2 0 14Q-2 2-12 0Q-2-2 0-14Z"/>
+    <g id="handle">
+      <path d="M59 37H35Q23 37 25 49Q28 79 74 84L70 73Q38 68 37 49H60Z" fill="#FFD447"/>
+      <path d="M31 52Q29 42 38 42H51" fill="none" stroke="#FFF9BA" stroke-width="4"/>
+      <path d="M34 66Q44 74 62 76L65 81Q41 77 34 66" fill="#FF8B24" stroke="none"/>
+    </g>
+  </defs>
+  <g stroke="#190E42" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-6 96 83)">
+      <use href="#handle"/>
+      <use href="#handle" transform="translate(192 0) scale(-1 1)"/>
+      <path d="M85 88H107Q101 111 118 117V123H74V117Q91 111 85 88Z" fill="url(#rim)"/>
+      <path d="M88 98H104L105 106Q98 103 87 107" fill="#F38220" stroke="none"/>
+      <rect x="72" y="115" width="48" height="13" rx="6" fill="url(#rim)"/>
+      <path d="M65 123H127Q133 123 134 129L137 141Q138 148 131 148H61Q54 148 55 141L58 129Q59 123 65 123Z" fill="#4421AC"/>
+      <path d="M61 136L62 129Q63 126 66 126H126Q129 126 130 129L131 136L126 132H66Z" fill="#8953FF" stroke="none"/>
+      <rect x="73" y="128" width="46" height="14" rx="4" stroke-width="3" fill="url(#rim)"/>
+      <path d="M85 137L88 133M94 137L97 133M103 137L106 133" stroke-width="3"/>
+      <path d="M48 31Q51 99 96 101Q141 99 144 31Z" fill="url(#bowl)"/>
+      <path d="M53 37Q58 61 58 61L63 69L62 49L131 40Q130 84 90 97Q137 97 141 35Z" fill="#FF9830" stroke="none"/>
+      <path d="M62 50Q63 62 69 72" fill="none" stroke="#FFF6B6" stroke-width="6"/>
+      <rect x="43" y="20" width="106" height="19" rx="8" fill="url(#rim)"/>
+      <path d="M50 29Q50 26 54 26H108" fill="none" stroke="#FFF9EA" stroke-width="4"/>
+      <path d="M83 56L71 76H91L84 93L120 60H103L111 43H90Z" fill="#EB6C22" stroke="none"/>
+      <path d="M94 48H109L101 60H114L88 84L92 70H78Z" fill="#38F5DF" stroke-width="8"/>
+      <path d="M94 48H109L101 60H114L88 84L92 70H78Z" fill="#38F5DF" stroke="none"/>
+      <path d="M95 48H109L105 54H91Z" fill="#FFF9EA" stroke="none"/>
+    </g>
+    <g stroke-width="3">
+      <use href="#spark" x="139" y="24" fill="#FFF9EA"/>
+      <use href="#spark" x="33" y="106" fill="#FFD447"/>
+      <use href="#spark" transform="translate(155 95) scale(.85)" fill="#38F5DF"/>
+      <path d="M18 29L12 20M166 122L172 116" stroke="#38F5DF" stroke-width="5"/>
+      <path d="M16 83L9 86M179 72L183 78M57 110L52 105" stroke="#FF647D" stroke-width="5"/>
+      <circle cx="156" cy="139" r="3" fill="#FFD447" stroke="none"/>
+      <circle cx="30" cy="131" r="3" fill="#FFF9EA" stroke="none"/>
+    </g>
+  </g>
+</svg>

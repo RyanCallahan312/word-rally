@@ -1,0 +1,24 @@
+{
+  "name": "word-rally-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run src/build.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "5.2.7",
+    "@fontsource/lilita-one": "5.2.6",
+    "@starter/core": "workspace:*",
+    "effect": "catalog:effect",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "catalog:effect",
+    "@effect/vitest": "catalog:testing",
+    "@types/bun": "catalog:typescript",
+    "playwright-core": "1.58.2",
+    "vitest": "catalog:testing"
+  }
+}

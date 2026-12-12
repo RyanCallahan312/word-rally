@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+
+import { SyntaxKind } from "typescript/unstable/ast";
+import type { Statement } from "typescript/unstable/ast";
+import {
+  isImportDeclaration,
+  isExportDeclaration,
+  isStringLiteralLikeNode,
+} from "typescript/unstable/ast/is";
+import { API } from "typescript/unstable/async";
+import type { Project } from "typescript/unstable/async";
+import { test } from "vitest";
+
+const root = path.resolve(import.meta.dirname, "..");
+const src = path.join(root, "src");
+const config = path.join(root, "tsconfig.json");
+
+const runtimeImport = (statement: Statement) => {
+  if (
+    (isImportDeclaration(statement) &&
+      statement.importClause?.phaseModifier !== SyntaxKind.TypeKeyword) ||
+    (isExportDeclaration(statement) && !statement.isTypeOnly)
+  ) {
+    const specifier = statement.moduleSpecifier;
+
+    if (specifier && isStringLiteralLikeNode(specifier)) {
+      return specifier.text;
+    }
+  }
+};
+
+const checkBoundary = (from: string, to: string) => {
+  const [owner] = from.split("/");
+  const [dependency] = to.split("/");
+
+  if (owner === dependency || to === "deployment/target.ts") {
+    return;
+  }
+
+  if (from === "cloudflare/admission.ts" && to === "rooms/broker.ts") {
+    return;
+  }
+
+  if (owner === "local" && to === "cloudflare/gateway.ts") {
+    return;
+  }
+
+  assert.ok(
+    (owner === "deployment" || owner === "local") &&
+      to === `${dependency}/${dependency}.ts`,
+    `${from} imports ${to} across a slice boundary`
+  );
+};
+
+const checkGraph = async ({ program }: Project) => {
+  const graph = new Map<string, string[]>();
+  const names = await program.getSourceFileNames();
+  const prefix = `${src.replaceAll(path.sep, "/")}/`;
+
+  const files = names.filter((file) =>
+    file.replaceAll(path.sep, "/").startsWith(prefix)
+  );
+
+  const sources = await Promise.all(
+    files.map((file) => program.getSourceFile(file))
+  );
+
+  for (const source of sources) {
+    assert.ok(source);
+    const from = path.relative(src, source.fileName).replaceAll(path.sep, "/");
+    const dependencies: string[] = [];
+
+    for (const statement of source.statements) {
+      const specifier = runtimeImport(statement);
+
+      if (!specifier) {
+        continue;
+      }
+
+      if (from === "deployment/target.ts") {
+        assert.match(specifier, /^effect(?:\/|$)/u);
+      }
+
+      if (specifier.startsWith(".")) {
+        const to = path.posix.join(path.posix.dirname(from), specifier);
+        checkBoundary(from, to);
+        dependencies.push(to);
+      }
+    }
+
+    graph.set(from, dependencies);
+  }
+
+  assert.ok(graph.has("deployment/target.ts"));
+  assert.ok(graph.has("cloudflare/gateway.ts"));
+
+  const done = new Set<string>();
+
+  const visit = (file: string, chain: readonly string[]) => {
+    if (done.has(file)) {
+      return;
+    }
+
+    assert.ok(!chain.includes(file), [...chain, file].join(" -> "));
+    const dependencies = graph.get(file);
+    assert.ok(dependencies, file);
+
+    for (const dependency of dependencies) {
+      visit(dependency, [...chain, file]);
+    }
+
+    done.add(file);
+  };
+
+  for (const file of graph.keys()) {
+    visit(file, []);
+  }
+};
+
+test("keeps runtime imports acyclic and inside slice boundaries", async () => {
+  const api = new API({ cwd: root });
+
+  try {
+    const snapshot = await api.updateSnapshot({ openProjects: [config] });
+
+    try {
+      const project = snapshot.getProject(config);
+      assert.ok(project);
+      await checkGraph(project);
+    } finally {
+      await snapshot.dispose();
+    }
+  } finally {
+    await api.close();
+  }
+});

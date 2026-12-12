@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>Pink cat racer</title>
+  <defs>
+    <linearGradient id="cat-shell" x2="0" y2="1">
+      <stop stop-color="#FFB5DB"/>
+      <stop offset=".48" stop-color="#FF619D"/>
+      <stop offset="1" stop-color="#BF226D"/>
+    </linearGradient>
+    <linearGradient id="cat-visor" x2=".18" y2="1">
+      <stop stop-color="#5949A3"/>
+      <stop offset=".55" stop-color="#190E42"/>
+      <stop offset="1" stop-color="#31206F"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" transform="rotate(-5 64 70)">
+    <path d="M16 61L12 15Q12 8 19 11L53 31Z" fill="#FF619D" stroke="#190E42" stroke-width="5"/>
+    <path d="M20 23L23 47L37 34Z" fill="#BF226D"/>
+    <path d="M22 27L24 40L32 34Z" fill="#FFF9EA"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M16 61L12 15Q12 8 19 11L53 31Z" fill="#FF619D" stroke="#190E42" stroke-width="5"/>
+      <path d="M20 23L23 47L37 34Z" fill="#BF226D"/>
+      <path d="M22 27L24 40L32 34Z" fill="#FFF9EA"/>
+    </g>
+    <rect x="7" y="57" width="21" height="33" rx="9" fill="#BF226D" stroke="#190E42" stroke-width="5"/>
+    <rect x="10" y="62" width="9" height="18" rx="4" fill="#38F5DF"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="7" y="57" width="21" height="33" rx="9" fill="#BF226D" stroke="#190E42" stroke-width="5"/>
+      <rect x="10" y="62" width="9" height="18" rx="4" fill="#38F5DF"/>
+    </g>
+    <path d="M14 73C14 38 33 23 64 23C95 23 114 38 114 73Q114 116 64 116Q14 116 14 73Z" fill="#BF226D" stroke="#190E42" stroke-width="5"/>
+    <path d="M17 70C17 41 35 26 64 26C92 26 109 43 109 66Q109 108 60 110Q17 110 17 70Z" fill="url(#cat-shell)"/>
+    <path d="M22 64Q27 25 71 26Q84 26 95 35Q67 27 47 40Q30 48 22 64Z" fill="#FFB5DB"/>
+    <path d="M53 27L56 37L60 26L64 42L69 26L73 37L76 27Z" fill="#BF226D"/>
+    <path d="M34 40Q39 35 48 33" fill="none" stroke="#FFF9EA" stroke-width="4"/>
+    <circle cx="29.5" cy="45" r="2.3" fill="#FFF9EA"/>
+    <path d="M49 104Q64 108 79 104" fill="none" stroke="#190E42" stroke-width="4"/>
+    <path d="M58 105.5H70" fill="none" stroke="#38F5DF" stroke-width="3.5"/>
+    <path d="M25 62Q26 45 64 45Q102 45 103 62" fill="none" stroke="#FFB5DB" stroke-width="4"/>
+    <path d="M24 68C24 54 32 50 47 49Q64 47 81 49C96 50 104 54 104 68Q104 89 88 94Q64 101 40 94Q24 89 24 68Z" fill="url(#cat-visor)" stroke="#190E42" stroke-width="5"/>
+    <path d="M29 65Q29 54 45 53C62 51 88 52 94 57Q57 52 29 65Z" fill="#998DF4"/>
+    <path d="M34 59Q38 56 45 55" fill="none" stroke="#FFF9EA" stroke-width="2.5"/>
+    <path d="M94 86Q90 90 83 91" fill="none" stroke="#4421AC" stroke-width="3"/>
+    <rect x="31" y="79" width="10" height="5" rx="2.5" fill="#FF98CD"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="31" y="79" width="10" height="5" rx="2.5" fill="#FF98CD"/>
+    </g>
+    <rect x="39.5" y="62" width="11" height="21" rx="5.5" fill="#FFF9EA"/>
+    <path d="M75 75L86 67" fill="none" stroke="#FFF9EA" stroke-width="6"/>
+    <path d="M75 75L87 76" fill="none" stroke="#FFF9EA" stroke-width="5"/>
+    <path d="M54 80Q59 88 64 80Q69 88 74 80" fill="none" stroke="#FFF9EA" stroke-width="3.5"/>
+  </g>
+</svg>

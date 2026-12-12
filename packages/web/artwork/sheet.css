@@ -1,0 +1,257 @@
+@font-face {
+  font-family: Rally;
+  src: url("../node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Nunito;
+  src: url("../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2");
+  font-weight: 200 1000;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #170d39;
+  color: var(--rally-cream);
+  font:
+    850 1rem/1.3 Nunito,
+    system-ui,
+    sans-serif;
+}
+header {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(260px, 35vw, 510px);
+  background: url(../src/assets/scenes/speedway.svg) center 56% / cover
+    no-repeat;
+  border-bottom: 5px solid var(--rally-ink);
+}
+header:after {
+  position: absolute;
+  content: "";
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 16px;
+  background: var(--rally-ink) url(../src/assets/effects/checks.svg) center /
+    32px 16px repeat-x;
+}
+h1,
+h2 {
+  margin: 0;
+}
+h1 {
+  width: clamp(268px, 45vw, 665px);
+  margin-bottom: 3%;
+}
+img {
+  display: block;
+  width: 100%;
+}
+main,
+footer {
+  width: min(1180px, 92%);
+  margin: auto;
+}
+section {
+  padding: 1.55rem 0 1.9rem;
+  border-bottom: 2px solid #ab85ff2b;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font:
+    400 clamp(1.55rem, 3.2vw, 2.25rem)/1.15 Rally,
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  color: var(--rally-cream);
+  letter-spacing: 0.015em;
+}
+h2:before {
+  content: "";
+  background: var(--rally-aqua);
+  height: 0.74em;
+  width: 0.19em;
+  box-shadow: 0.27em 0 var(--rally-aqua);
+  margin: 0.05em 0.17em 0 0.1em;
+  transform: skewX(-17deg);
+}
+.shelf {
+  margin-top: 1.2rem;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.7vw, 1.4rem);
+  text-align: center;
+}
+.shelf a,
+.colors .shelf div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.52rem;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+a:focus-visible {
+  outline: 3px solid var(--rally-gold);
+  outline-offset: 4px;
+}
+.shelf a:hover span {
+  color: var(--rally-aqua);
+}
+.shelf span {
+  color: #c4b6ec;
+  font-size: clamp(0.8rem, 1.3vw, 0.96rem);
+}
+.racers img {
+  max-width: 123px;
+}
+.face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 90%;
+  max-width: 112px;
+  container-type: inline-size;
+}
+.face b,
+.face small {
+  position: absolute;
+  color: var(--rally-ink);
+  font:
+    400 61cqw/1 Rally,
+    sans-serif;
+  top: 44%;
+  transform: translateY(-50%);
+}
+.face small {
+  font:
+    1000 16cqw/1 Nunito,
+    sans-serif;
+  top: 70%;
+  right: 14%;
+}
+.mystery .face b,
+.used .face b {
+  color: white;
+}
+.pressed .face b {
+  top: 50%;
+}
+.pressed .face small {
+  top: 75%;
+  right: 14%;
+}
+.decoy .face b {
+  top: 39%;
+  font-size: 53cqw;
+}
+.events .shelf {
+  grid-template-columns: repeat(6, 1fr);
+}
+.events img {
+  max-width: 192px;
+}
+.icons .shelf {
+  grid-template-columns: repeat(11, 1fr);
+  row-gap: 1.6rem;
+}
+.icons img {
+  width: 30px;
+  filter: invert(1);
+}
+.scenes .shelf {
+  grid-template-columns: 1fr 1fr;
+}
+.scenes img {
+  border-radius: 16px;
+}
+.effects .shelf {
+  grid-template-columns: repeat(4, 1fr);
+}
+.effects img,
+.brand img {
+  height: clamp(72px, 11vw, 136px);
+  object-fit: contain;
+}
+.effects .checks img {
+  width: 55%;
+}
+.brand .shelf {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.brand .favicon img {
+  width: 36px;
+}
+.colors i {
+  display: block;
+  width: 100%;
+  height: 3rem;
+  border-radius: 0.7rem;
+  box-shadow: 0 0 0 1px #ffffff40;
+}
+.colors b {
+  text-transform: capitalize;
+}
+.colors .shelf span {
+  font:
+    600 0.87rem/1 Consolas,
+    monospace;
+}
+footer {
+  text-align: center;
+  color: #cabbea;
+  padding: 2.5rem 0;
+}
+footer a {
+  color: var(--rally-aqua);
+}
+@media (max-width: 820px) {
+  .shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 1rem;
+  }
+  .events .shelf {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .icons .shelf {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .scenes .shelf {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 540px) {
+  .icons .shelf {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .effects .shelf {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .brand .shelf {
+    grid-template-columns: 1fr 1fr;
+  }
+  .word-rally {
+    grid-column: span 2;
+  }
+  .brand .word-rally img {
+    height: 116px;
+  }
+  .colors .shelf span {
+    font-size: 0.75rem;
+  }
+  h1 {
+    width: 83%;
+  }
+  header {
+    height: clamp(224px, 59vw, 295px);
+  }
+}

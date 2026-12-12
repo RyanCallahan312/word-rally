@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "references": {
+    "alchemy": {
+      "repository": "alchemy-run/alchemy",
+      "description": "Use for Alchemy v2 stacks, providers, state, and CLI examples. Documentation index at https://alchemy.run/llms.txt",
+    },
+    "effect": {
+      "repository": "Effect-TS/effect",
+      "description": "Use for Effect APIs, implementation details, documentation, and examples.",
+    },
+    "tanstack-start": {
+      "repository": "TanStack/router",
+      "description": "Use for TanStack Start and Router APIs, server functions, documentation, and examples.",
+    },
+  },
+}

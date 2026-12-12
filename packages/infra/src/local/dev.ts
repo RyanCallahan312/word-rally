@@ -1,0 +1,183 @@
+import { BunRuntime } from "@effect/platform-bun";
+import * as Alchemist from "alchemy/Alchemist";
+import { Cause, Console, Effect, Layer, Redacted, Stream } from "effect";
+import { SecureRandom } from "effect/crypto";
+
+import gateway from "../cloudflare/gateway.ts";
+import { stackName } from "../deployment/target.ts";
+import { container, Podman, readCommand } from "../platform/platform.ts";
+import { GameRoom, poolName } from "../rooms/rooms.ts";
+import { changes } from "./changes.ts";
+import { verifyGame } from "./integration.ts";
+import { bundle, namespace, prepare, probe, waitForRoom } from "./local.ts";
+import { devEndpoint, Local, LocalError, publishSession } from "./session.ts";
+import { site } from "./site.ts";
+
+const test = Bun.argv.includes("--test");
+const name = test ? "word-rally-test" : "word-rally-dev";
+
+const engine = "docker.io/rivetdev/engine:3.1.3";
+const image = "localhost/word-rally-node:3.1.3";
+
+// Why: Alchemy reads these variables directly and passes them to subprocesses.
+process.env["ALCHEMY_DIR"] = `.cache/${name}`;
+
+process.env["ALCHEMY_HOME"] = `.cache/${name}/home`;
+
+const checkGateway = (connection: Local) =>
+  Effect.tryPromise({
+    try: async (signal) =>
+      await gateway.fetch(new Request("https://localhost/health", { signal }), {
+        TRANSPORT: "direct",
+        RIVET_ACTOR: GameRoom.LogicalId,
+        RIVET_ENDPOINT: connection.endpoint,
+        RIVET_NAMESPACE: namespace,
+        RIVET_POOL: poolName,
+        RIVET_TOKEN: Redacted.value(connection.token),
+      }),
+    catch: () => new LocalError({ message: "Local gateway failed." }),
+  }).pipe(
+    Effect.filterOrFail(
+      (response) => response.ok,
+      () =>
+        new LocalError({
+          message: "Local gateway did not reach the PING actor.",
+        })
+    )
+  );
+
+const run = Effect.gen(function* runLocal() {
+  const { run: podman } = yield* Podman;
+  const random = yield* SecureRandom.SecureRandom;
+
+  const connection = Local.make({
+    endpoint: test ? "http://127.0.0.1:16420" : devEndpoint,
+    token: Redacted.make(yield* random.uuidV4()),
+  });
+
+  const ready = probe(connection, "PING").pipe(
+    waitForRoom,
+    Effect.tap(() =>
+      Console.log(`GameRoom PING ready at ${connection.endpoint}`)
+    )
+  );
+
+  yield* Console.log("Preparing local Rivet with Podman…");
+  yield* podman("build", ["--quiet", "--tag", image, "local"]);
+
+  const { port } = new URL(connection.endpoint);
+
+  const engineId = yield* container(
+    connection.token,
+    "--name",
+    `${name}-engine`,
+    "--publish",
+    `127.0.0.1:${port}:6420`,
+    "--volume",
+    test ? "/var/lib/rivet" : "word-rally-data:/var/lib/rivet",
+    "--env",
+    "RIVET__AUTH__ADMIN_TOKEN",
+    "--env",
+    "RIVET__STORAGE__LOG_DIRECTORY=/var/lib/rivet",
+    "--env",
+    "RIVET__STORAGE__AUTO_PROVISION_PARTITIONS=true",
+    "--env",
+    "RIVET__OBJECT_STORAGE__PRIMARY__FILE_SYSTEM__PATH=/var/lib/rivet/objects",
+    "--env",
+    "RIVET__TELEMETRY__ENABLED=false",
+    engine
+  );
+
+  yield* podman("start", [engineId]);
+  yield* prepare(connection).pipe(Effect.timeout("60 seconds"));
+
+  const node = yield* container(
+    connection.token,
+    "--name",
+    `${name}-node`,
+    "--network",
+    `container:${engineId}`,
+    "--env",
+    "RIVET_TOKEN",
+    "--env",
+    `RIVET_ENDPOINT=${devEndpoint}`,
+    "--env",
+    `RIVET_NAMESPACE=${namespace}`,
+    "--env",
+    `RIVET_POOL=${poolName}`,
+    "--env",
+    `ALCHEMY_STACK_NAME=${stackName}`,
+    "--env",
+    "ALCHEMY_STAGE=local",
+    "--env",
+    "ALCHEMY_PHASE=runtime",
+    image
+  );
+
+  const load = Effect.gen(function* copyNode() {
+    const entry = yield* bundle;
+
+    yield* podman("cp", [entry, `${node}:/app/node.mjs`]);
+  });
+
+  yield* load;
+  yield* podman("start", [node]);
+  yield* ready.pipe(
+    Effect.tapError(() =>
+      podman("logs", ["--tail", "20", node]).pipe(
+        Effect.flatMap((logs) =>
+          Console.error(
+            logs.replaceAll(Redacted.value(connection.token), "<redacted>")
+          )
+        ),
+        Effect.catch((error) => Console.error(error.message))
+      )
+    )
+  );
+
+  const restart = podman("restart", ["--time", "5", node]).pipe(
+    Effect.andThen(ready)
+  );
+
+  if (test) {
+    yield* probe(connection, "TEST").pipe(Effect.timeout("15 seconds"));
+    yield* checkGateway(connection);
+
+    // Why: A second apply simulates restarting dev against a retained volume.
+    yield* prepare(connection).pipe(Effect.timeout("60 seconds"));
+    const direct = yield* site(connection, 16_351, false);
+    const relay = yield* site(connection, 16_352, false, true);
+    yield* verifyGame(direct, relay, restart);
+
+    return;
+  }
+
+  yield* site(connection, 6351, Bun.argv.includes("--lan"));
+  yield* publishSession(connection.token);
+
+  yield* Console.log(
+    "Watching actor and core sources. Try bun run dev:room ABCD in another terminal. Press Ctrl+C to stop."
+  );
+
+  yield* changes.pipe(
+    Stream.runForEach(() =>
+      readCommand("bun", ["run", "--cwd", "../core", "build"]).pipe(
+        Effect.andThen(readCommand("bun", ["run", "--cwd", "../web", "build"])),
+        Effect.andThen(load),
+        Effect.andThen(restart),
+        // Why: Alchemy reports bundle errors as defects. Only interruption ends the watch.
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterrupts(cause),
+          (cause) => Console.error(Cause.pretty(cause))
+        )
+      )
+    )
+  );
+});
+
+BunRuntime.runMain(
+  run.pipe(
+    Effect.scoped,
+    Effect.provide(Podman.layer.pipe(Layer.provideMerge(Alchemist.layer())))
+  )
+);

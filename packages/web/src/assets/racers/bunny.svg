@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>Cream rabbit racer</title>
+  <defs>
+    <linearGradient id="bunny-shell" x2="0" y2="1">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".48" stop-color="#FFF9EA"/>
+      <stop offset="1" stop-color="#ABA4EC"/>
+    </linearGradient>
+    <linearGradient id="bunny-visor" x2=".18" y2="1">
+      <stop stop-color="#5949A3"/>
+      <stop offset=".55" stop-color="#190E42"/>
+      <stop offset="1" stop-color="#31206F"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" transform="rotate(4 64 70)">
+    <path d="M36 38C1 8 31-14 50 29Z" fill="#FFF9EA" stroke="#190E42" stroke-width="5"/>
+    <path d="M30 14Q39 22 42 34" fill="none" stroke="#FF98CD" stroke-width="6"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M36 38C1 8 31-14 50 29Z" fill="#FFF9EA" stroke="#190E42" stroke-width="5"/>
+      <path d="M30 14Q39 22 42 34" fill="none" stroke="#FF98CD" stroke-width="6"/>
+    </g>
+    <rect x="7" y="57" width="21" height="33" rx="9" fill="#ABA4EC" stroke="#190E42" stroke-width="5"/>
+    <rect x="10" y="62" width="9" height="18" rx="4" fill="#FF647D"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="7" y="57" width="21" height="33" rx="9" fill="#ABA4EC" stroke="#190E42" stroke-width="5"/>
+      <rect x="10" y="62" width="9" height="18" rx="4" fill="#FF647D"/>
+    </g>
+    <path d="M14 73C14 38 33 23 64 23C95 23 114 38 114 73Q114 116 64 116Q14 116 14 73Z" fill="#ABA4EC" stroke="#190E42" stroke-width="5"/>
+    <path d="M17 70C17 41 35 26 64 26C92 26 109 43 109 66Q109 108 60 110Q17 110 17 70Z" fill="url(#bunny-shell)"/>
+    <path d="M22 64Q27 25 71 26Q84 26 95 35Q67 27 47 40Q30 48 22 64Z" fill="#FFFFFF"/>
+    <path d="M57 26L59 39L64 43L69 39L71 26Z" fill="#FF647D"/>
+    <path d="M34 40Q39 35 48 33" fill="none" stroke="#FFF9EA" stroke-width="4"/>
+    <circle cx="29.5" cy="45" r="2.3" fill="#FFF9EA"/>
+    <path d="M49 104Q64 108 79 104" fill="none" stroke="#190E42" stroke-width="4"/>
+    <path d="M58 105.5H70" fill="none" stroke="#FF647D" stroke-width="3.5"/>
+    <path d="M25 62Q26 45 64 45Q102 45 103 62" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+    <path d="M24 68C24 54 32 50 47 49Q64 47 81 49C96 50 104 54 104 68Q104 89 88 94Q64 101 40 94Q24 89 24 68Z" fill="url(#bunny-visor)" stroke="#190E42" stroke-width="5"/>
+    <path d="M29 65Q29 54 45 53C62 51 88 52 94 57Q57 52 29 65Z" fill="#998DF4"/>
+    <path d="M34 59Q38 56 45 55" fill="none" stroke="#FFF9EA" stroke-width="2.5"/>
+    <path d="M94 86Q90 90 83 91" fill="none" stroke="#4421AC" stroke-width="3"/>
+    <rect x="31" y="79" width="10" height="5" rx="2.5" fill="#FF98CD"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="31" y="79" width="10" height="5" rx="2.5" fill="#FF98CD"/>
+    </g>
+    <rect x="40.5" y="62" width="11" height="21" rx="5.5" fill="#FFF9EA"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="40.5" y="62" width="11" height="21" rx="5.5" fill="#FFF9EA"/>
+    </g>
+    <path d="M58 78Q64 77 70 78Q68 82 64 84Q59 82 58 78Z" fill="#FF98CD"/>
+    <path d="M59 84H69V89Q64 92 59 89Z" fill="#FFF9EA"/>
+    <path d="M64 85V90" fill="none" stroke="#190E42" stroke-width="1.5"/>
+  </g>
+</svg>

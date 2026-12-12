@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 192 160">
+  <title>Mystery letter</title>
+  <defs>
+    <linearGradient id="face" x2=".3" y2="1">
+      <stop stop-color="#BD80FF"/>
+      <stop offset=".5" stop-color="#8953FF"/>
+      <stop offset="1" stop-color="#6230D7"/>
+    </linearGradient>
+    <linearGradient id="top" x2="1" y2=".25">
+      <stop stop-color="#FFC2FA"/>
+      <stop offset="1" stop-color="#A884FF"/>
+    </linearGradient>
+    <path id="spark" d="M0-14Q2-2 12 0Q2 2 0 14Q-2 2-12 0Q-2-2 0-14Z"/>
+  </defs>
+  <g stroke="#190E42" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-10 96 80)">
+      <path d="M46 31L68 16Q72 13 78 14L146 27Q156 29 156 39V111Q156 117 151 120L129 136L49 114Z" fill="#4421AC"/>
+      <path d="M46 31L68 16Q72 13 78 14L146 27Q150 28 153 31L124 52Z" fill="url(#top)" stroke-width="4"/>
+      <path d="M61 31L75 21L117 29" stroke="#FFE8FF" fill="none" stroke-width="4"/>
+      <path d="M136 54L150 44V57L136 67ZM136 76L150 66V79L136 89Z" fill="#8953FF" stroke="none"/>
+      <path d="M42 41Q42 27 55 30L119 43Q131 45 131 56V128Q131 140 119 137L53 123Q42 121 42 110Z" fill="url(#face)"/>
+      <path d="M49 65V42Q49 35 56 37L113 49" stroke="#DEB5FF" fill="none" stroke-width="5"/>
+      <path d="M50 100L55 111L123 125L124 131L54 116Q49 115 50 100" stroke="none" fill="#4421AC"/>
+      <g transform="translate(87 83) skewY(11)">
+        <path d="M-22-13C-22-38 22-38 22-14C22 3 8 2 8 11H-7C-8-7 6-6 6-14C6-21-6-21-7-12Z" fill="#FFF9EA"/>
+        <circle cy="24" r="8" fill="#FFF9EA"/>
+      </g>
+    </g>
+    <use href="#spark" x="47" y="41" fill="#FFF9EA" stroke-width="3"/>
+    <use href="#spark" x="159" y="106" fill="#FFD447" stroke-width="3"/>
+    <use href="#spark" transform="translate(25 99) scale(.78)" fill="#38F5DF" stroke-width="4"/>
+    <path d="M163 35L172 28M171 57H181M38 130L29 137" stroke="#FFD447"/>
+    <path d="M18 69L10 66M114 144L119 152" stroke="#FF647D"/>
+    <circle cx="67" cy="145" r="3" fill="#FFF9EA" stroke="none"/>
+    <circle cx="173" cy="80" r="3" fill="#38F5DF" stroke="none"/>
+  </g>
+</svg>

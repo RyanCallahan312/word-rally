@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+  <title>Orange flame racer</title>
+  <defs>
+    <linearGradient id="flame-shell" x2="0" y2="1">
+      <stop stop-color="#FFD875"/>
+      <stop offset=".48" stop-color="#FF852E"/>
+      <stop offset="1" stop-color="#D93366"/>
+    </linearGradient>
+    <linearGradient id="flame-visor" x2=".18" y2="1">
+      <stop stop-color="#5949A3"/>
+      <stop offset=".55" stop-color="#190E42"/>
+      <stop offset="1" stop-color="#31206F"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round" transform="rotate(4 64 70)">
+    <path d="M30 36Q28 26 38 12Q38 21 45 22Q49 7 71 4Q62 14 69 17Q79 9 93 11Q82 18 89 32Z" fill="#D93366" stroke="#190E42" stroke-width="5"/>
+    <path d="M38 26Q48 28 58 13Q57 22 66 21L80 16L79 28Z" fill="#FF852E"/>
+    <rect x="7" y="57" width="21" height="33" rx="9" fill="#D93366" stroke="#190E42" stroke-width="5"/>
+    <rect x="10" y="62" width="9" height="18" rx="4" fill="#FFD447"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <rect x="7" y="57" width="21" height="33" rx="9" fill="#D93366" stroke="#190E42" stroke-width="5"/>
+      <rect x="10" y="62" width="9" height="18" rx="4" fill="#FFD447"/>
+    </g>
+    <path d="M14 73C14 38 33 23 64 23C95 23 114 38 114 73Q114 116 64 116Q14 116 14 73Z" fill="#D93366" stroke="#190E42" stroke-width="5"/>
+    <path d="M17 70C17 41 35 26 64 26C92 26 109 43 109 66Q109 108 60 110Q17 110 17 70Z" fill="url(#flame-shell)"/>
+    <path d="M22 64Q27 25 71 26Q84 26 95 35Q67 27 47 40Q30 48 22 64Z" fill="#FFD875"/>
+    <path d="M50 28L59 31L64 26L69 31L78 28L64 45Z" fill="#FFD447"/>
+    <path d="M56 28L64 26L72 28L64 38Z" fill="#D93366"/>
+    <path d="M34 40Q39 35 48 33" fill="none" stroke="#FFF9EA" stroke-width="4"/>
+    <circle cx="29.5" cy="45" r="2.3" fill="#FFF9EA"/>
+    <path d="M49 104Q64 108 79 104" fill="none" stroke="#190E42" stroke-width="4"/>
+    <path d="M58 105.5H70" fill="none" stroke="#FFD447" stroke-width="3.5"/>
+    <path d="M25 62Q26 45 64 45Q102 45 103 62" fill="none" stroke="#FFD875" stroke-width="4"/>
+    <path d="M24 68C24 54 32 50 47 49Q64 47 81 49C96 50 104 54 104 68Q104 89 88 94Q64 101 40 94Q24 89 24 68Z" fill="url(#flame-visor)" stroke="#190E42" stroke-width="5"/>
+    <path d="M29 65Q29 54 45 53C62 51 88 52 94 57Q57 52 29 65Z" fill="#998DF4"/>
+    <path d="M34 59Q38 56 45 55" fill="none" stroke="#FFF9EA" stroke-width="2.5"/>
+    <path d="M94 86Q90 90 83 91" fill="none" stroke="#4421AC" stroke-width="3"/>
+    <path d="M34 62L53 70Q54 82 44 82Q34 81 39 69Z" fill="#FFF9EA"/>
+    <g transform="translate(128 0) scale(-1 1)">
+      <path d="M34 62L53 70Q54 82 44 82Q34 81 39 69Z" fill="#FFF9EA"/>
+    </g>
+    <path d="M56 81Q64 91 72 81" fill="none" stroke="#FFD447" stroke-width="4"/>
+  </g>
+</svg>
