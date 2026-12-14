@@ -95,10 +95,10 @@ const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
   assert.ok(word);
   const guess = phone.getByLabel("Your guess");
   yield* playwright(() => guess.fill(word));
-  yield* selectTheme(host, "Safecracker", "22");
+  yield* selectTheme(host, "Vault Heist", "22");
   yield* themed(phone, "22");
   assert.equal(yield* playwright(() => guess.inputValue()), word);
-  yield* selectTheme(host, "Afterimage", "49");
+  yield* selectTheme(host, "Vertigo", "49");
   yield* themed(phone, "49");
   yield* waitFor(phone.locator(".tile:has(.prism)").first());
   assert.equal(yield* playwright(() => guess.inputValue()), word);
@@ -106,7 +106,7 @@ const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
   yield* themed(phone, "classic");
   assert.equal(yield* playwright(() => guess.inputValue()), word);
 
-  yield* selectTheme(host, "Cityfall", "61");
+  yield* selectTheme(host, "Kaiju Siege", "61");
   yield* waitFor(phone.locator('.room[data-scene="0"] > .story-art'));
   yield* click(phone, "Send");
   yield* waitFor(host.locator(".found").first());
@@ -123,7 +123,7 @@ const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
   const sameScene = `.room[data-scene="${beat}"] > .story-art`;
 
   yield* waitFor(phone.locator(sameScene));
-  yield* selectTheme(host, "Moonrail", "41");
+  yield* selectTheme(host, "Lantern Express", "41");
   yield* themed(phone, "41");
   yield* waitFor(host.locator(sameScene));
   yield* waitFor(phone.locator(sameScene));
@@ -251,7 +251,7 @@ const exercise = Effect.gen(function* exercise() {
   const lobby = host.locator(".lobby");
   assert.equal(yield* snapshot(lobby), emptyLobby(code, target.host));
   yield* themed(host, "classic");
-  yield* selectTheme(host, "Canyon Run", "07");
+  yield* selectTheme(host, "Desert Highway", "07");
 
   const first = yield* open(360, 640, `/?room=${code}`);
   yield* join(first, "Kai");

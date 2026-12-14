@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">
- <title>Pocket Rally, mountain pass</title>
+ <title>Pixel Roadtrip, mountain pass</title>
  <defs>
   <linearGradient id="blue" x2="0" y2="1"><stop stop-color="#45acf2"/><stop offset=".43" stop-color="#98e7ff"/><stop offset=".75" stop-color="#ffe1b0"/></linearGradient>
   <path id="cloud" d="M0 18V15H5V11H9V8H17V4H21V1H35V3H38V6H43V12H47V9H55V12H59V16H64V18Z"/>

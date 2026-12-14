@@ -179,7 +179,7 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
   yield* waitFor(dialog.getByText("Classic · Pick more to shuffle each round"));
 
   const preview = dialog
-    .getByRole("button", { name: "Burning Orbit" })
+    .getByRole("button", { name: "Starfighter" })
     .locator(".sample");
 
   assert.equal(
@@ -208,9 +208,9 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
       assert.equal(await pressed.count(), count);
     });
 
-  yield* select("Turbo Nights", 2, "Turbo Nights");
-  yield* select("Ghost Circuit", 3, "Ghost Circuit");
-  yield* select("Safecracker", 4, "Safecracker");
+  yield* select("Synthwave", 2, "Synthwave");
+  yield* select("Night Circuit", 3, "Night Circuit");
+  yield* select("Vault Heist", 4, "Vault Heist");
   yield* waitFor(
     dialog.locator('.swatch[data-active="true"]').getByText("Now")
   );
@@ -243,8 +243,8 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
     assert.deepEqual(overflow, []);
   }
 
-  yield* select("Select all", 24, "Safecracker");
-  yield* select("Clear", 1, "Safecracker");
+  yield* select("Select all", 24, "Vault Heist");
+  yield* select("Clear", 1, "Vault Heist");
   yield* select("Classic", 2, "Classic");
   yield* select("Clear", 1, "Classic");
   yield* click(page, "Done");

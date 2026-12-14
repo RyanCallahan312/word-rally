@@ -222,11 +222,11 @@ it.effect(
           );
       };
 
-      choose("Kraken Cove", "40", ["classic", "40"]);
-      choose("Turbo Nights", "02", ["classic", "02", "40"]);
+      choose("Jolly Kraken", "40", ["classic", "40"]);
+      choose("Synthwave", "02", ["classic", "02", "40"]);
       choose("Classic", "02", ["02", "40"]);
-      choose("Turbo Nights", "40");
-      host.click(button("Kraken Cove")).expectExact();
+      choose("Synthwave", "40");
+      host.click(button("Jolly Kraken")).expectExact();
       choose("Select all", "40", Theme.literals);
       host.expect(button("Select all")).toBeAbsent();
       choose("Clear", "40");
