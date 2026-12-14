@@ -82,7 +82,6 @@ button,
 .card,
 .board,
 header span,
-.home > .link,
 .track,
 .slot,
 .tile,
@@ -91,23 +90,36 @@ header span,
   border-radius: 0;
   box-shadow: none;
 }
-button:not(.link):enabled {
+button,
+.phone .tile:disabled {
+  transition:
+    rotate 0.12s,
+    scale 0.12s,
+    background 0.12s;
+}
+button:not(.link) {
   clip-path: var(--tear);
   border: 0;
+}
+button:not(.link):disabled {
+  background: #c4bfaf;
+  color: #393537;
+  box-shadow: none;
+}
+button:not(.link):focus-visible {
+  outline: 3px dashed currentColor;
+  outline-offset: -5px;
 }
 button:not(.link):enabled:hover {
   box-shadow: none;
   rotate: -2deg;
   background: var(--pink);
+  color: var(--ink);
 }
 .primary,
 .tools button {
   background: var(--acid);
   color: var(--ink);
-}
-.primary:enabled,
-.secondary:enabled {
-  outline-offset: 0;
 }
 .secondary {
   background: var(--pink);
@@ -165,23 +177,28 @@ button:not(.link):enabled:hover {
   animation: paste 0.38s ease-out;
 }
 .logo::after {
+  --tilt: 8deg;
   content: "RALLY!";
   font-family: Georgia, serif;
   letter-spacing: -0.1em;
   background: var(--pink);
   font-size: min(16vw, 12.6vh);
   padding-right: 0.3em;
-  rotate: 8deg;
+  rotate: var(--tilt);
   margin-top: -0.1em;
-  animation: paste 0.33s 0.1s backwards;
+  animation: paste 0.33s ease-out 0.1s backwards;
 }
 .home .card {
   margin: 12px 0;
   rotate: -0.9deg;
 }
-.home > .link {
+.home > button.link,
+.home > button.link:enabled:hover {
+  border-radius: 0;
+  clip-path: var(--tear);
   background: var(--acid);
   color: var(--ink);
+  rotate: -2deg;
 }
 .home::before,
 .home::after {
@@ -276,7 +293,7 @@ header .link {
   -webkit-text-stroke: 0;
   clip-path: var(--tear);
   font-size: min(49vh, 62vw);
-  animation: slam 0.833s ease-out 3;
+  animation: slam 1s ease-out 3;
 }
 .countdown::after {
   content: "";
@@ -288,6 +305,7 @@ header .link {
   margin-top: -6vh;
 }
 .board {
+  container-type: inline-size;
   background: none;
   border: none;
   padding: 0;
@@ -304,6 +322,10 @@ header .link {
 .stats h2 {
   rotate: -3deg;
   background: var(--pink);
+}
+.timer.urgent {
+  background: var(--pink);
+  box-shadow: inset 0 0 0 4px var(--acid);
 }
 .meter {
   font:
@@ -323,9 +345,13 @@ header .link {
   );
 }
 .board .rack {
+  --sticker: min(11cqw, 17vh);
   position: relative;
   margin: 5.3vh auto 4.4vh;
-  gap: 1.1vw;
+  gap: 1.1cqw;
+}
+.board .rack:where(:has(.tile:nth-child(8))) {
+  --sticker: min(9cqw, 13vh);
 }
 .board .rack::before,
 .board .rack::after {
@@ -334,8 +360,9 @@ header .link {
   left: 0;
   top: 50%;
   translate: 0 -50%;
-  width: min(15vw, 28vh);
+  width: var(--sticker);
   aspect-ratio: 1.2;
+  pointer-events: none;
   background: var(--eye);
   rotate: -13deg;
 }
@@ -344,32 +371,83 @@ header .link {
   right: 0;
   background: var(--mouth);
   rotate: 12deg;
-  transition: scale 0.15s;
+}
+:root[data-hit] .board .rack::before {
+  animation: blink 0.32s ease-out;
 }
 :root[data-hit] .board .rack::after,
 :root[data-hit] .controller::after {
-  animation: shout 0.4s cubic-bezier(0.17, 0.82, 0.42, 1);
+  animation: shout 0.36s ease-out;
 }
-.board .rack:has(.tile:nth-child(8))::before,
-.board .rack:has(.tile:nth-child(8))::after {
-  width: 10vw;
+.slot:nth-child(3n + 2),
+.tile:nth-child(3n + 2) {
+  --tear: polygon(
+    0 1%,
+    19% 3%,
+    28% 0,
+    40% 4%,
+    58% 1%,
+    69% 3%,
+    82% 0,
+    99% 2%,
+    100% 42%,
+    98% 64%,
+    100% 97%,
+    88% 100%,
+    69% 97%,
+    59% 99%,
+    41% 96%,
+    27% 100%,
+    17% 97%,
+    1% 99%,
+    2% 69%,
+    0 53%,
+    2% 24%
+  );
+}
+.slot:nth-child(3n),
+.tile:nth-child(3n) {
+  --tear: polygon(
+    2% 4%,
+    13% 0,
+    33% 3%,
+    52% 0,
+    69% 4%,
+    74% 2%,
+    93% 3%,
+    100% 0,
+    98% 26%,
+    100% 59%,
+    98% 77%,
+    99% 99%,
+    73% 96%,
+    65% 100%,
+    45% 98%,
+    30% 100%,
+    11% 96%,
+    0 99%,
+    2% 55%,
+    0 33%
+  );
 }
 .tile,
 .phone .tile {
+  --tilt: -7deg;
   background: var(--cream);
   color: var(--ink);
   border: none;
   clip-path: var(--tear);
-  rotate: -7deg;
-  animation: paste 0.4s calc(0.04s * var(--index, 0)) backwards;
+  rotate: var(--tilt);
+  animation: paste 0.4s ease-out calc(0.04s * var(--index, 0)) backwards;
 }
 .tile:nth-child(4n + 2) {
+  --tilt: 6deg;
   font-family: Georgia, serif;
   background: var(--pink);
   font-style: italic;
-  rotate: 6deg;
 }
 .tile:nth-child(4n + 3) {
+  --tilt: -3deg;
   font-family:
     Arial Black,
     Arial,
@@ -377,29 +455,32 @@ header .link {
   color: var(--cream);
   background: var(--ink);
   text-shadow: 2px 1px var(--pink);
-  rotate: -3deg;
   outline: 2px solid var(--cream);
-  outline-offset: -5px;
+  outline-offset: -4px;
 }
 .tile:nth-child(4n + 4) {
+  --tilt: 8deg;
   font-family: "Courier New", monospace;
   background: var(--acid);
-  rotate: 8deg;
 }
 .tile:nth-child(5) {
+  --tilt: -4deg;
   font-family: Georgia, serif;
-  rotate: -4deg;
 }
 .tile:nth-child(6) {
-  rotate: 3deg;
+  --tilt: 3deg;
 }
 .tile.decoy {
   background: #ff7252;
+  color: var(--ink);
+  text-shadow: none;
+  outline: none;
+  box-shadow: none;
 }
 .board .tile {
-  width: min(9.2vw, 14.2vh);
+  width: min(9.2cqw, 14.2vh);
   aspect-ratio: 0.84;
-  font-size: min(6.3vw, 10.9vh);
+  font-size: min(6.3cqw, 10.9vh);
 }
 .board .tile small {
   font:
@@ -408,8 +489,14 @@ header .link {
   bottom: 5%;
   right: 9%;
 }
-.board .rack:has(.tile:nth-child(8)) .tile {
-  width: 7vw;
+.tile:nth-child(4n + 3) small {
+  bottom: max(6px, 9%);
+  right: max(6px, 10%);
+  text-shadow: none;
+}
+.board .rack:where(:has(.tile:nth-child(8))) .tile {
+  width: min(7cqw, 12vh);
+  font-size: min(5cqw, 8.5vh);
 }
 .clue {
   font:
@@ -423,7 +510,8 @@ header .link {
   clip-path: var(--tear);
 }
 .slots {
-  gap: 1.8vh 1vw;
+  /* Two adjacent scraps can land at 112% on the same frame. */
+  gap: 1.8vh 3.4%;
   margin: 3.4vh auto 0;
   counter-reset: answer;
 }
@@ -445,7 +533,7 @@ header .link {
   color: var(--acid);
 }
 .slot b {
-  font-size: min(2.2vw, 4vh);
+  font-size: min(2.2vw, 4vh, 2.8cqw);
   letter-spacing: 0.01em;
 }
 .slot small {
@@ -454,37 +542,39 @@ header .link {
     monospace;
 }
 .slot.found {
+  --tilt: -1.8deg;
   background: var(--cream);
   color: var(--ink);
   clip-path: var(--tear);
   outline: none;
-  rotate: -1.8deg;
+  rotate: var(--tilt);
   animation: paste 0.32s ease-out;
 }
 .slot.found:nth-child(3n) {
+  --tilt: 2deg;
   background: var(--acid);
-  rotate: 2deg;
 }
 .slot.found:nth-child(3n + 2) {
+  --tilt: 0.8deg;
   background: var(--pink);
-  rotate: 0.8deg;
 }
 .slot.found::before {
   color: var(--ink);
 }
 .board.done .rack {
+  --sticker: min(7cqw, 7.6vh);
   margin: 2vh auto;
 }
 .board.done .tile {
-  width: min(6vw, 7.6vh);
-  font-size: 5.9vh;
+  width: min(6cqw, 7.6vh);
+  font-size: min(4.2cqw, 5.9vh);
 }
 .done .slot {
   min-height: 6.2vh;
   padding-block: 0.4vh;
 }
 .done .slots {
-  gap: 1.2vh 1vw;
+  gap: 1.2vh 3.4%;
   margin-top: 2vh;
 }
 .results {
@@ -503,20 +593,28 @@ header .link {
 .phone::before {
   display: none;
 }
-.phone .rack:has(.tile:nth-child(1):last-child),
-.phone .rack:has(.tile:nth-child(6):last-child) {
-  max-width: 292px;
-  gap: 1.7vh 14px;
-  margin: 3.5vh auto;
-}
-.phone .rack:has(.tile:nth-child(6):last-child) .tile {
-  width: 26%;
-  max-width: 82px;
-  height: 10.8vh;
-  font-size: 2.8rem;
+@media (min-height: 521px) {
+  .phone .rack:has(.tile:nth-child(6):last-child) {
+    max-width: 292px;
+    gap: 1.7vh 14px;
+    margin: 3.5vh auto;
+  }
+  .phone .rack:has(.tile:nth-child(6):last-child) .tile {
+    width: 26%;
+    max-width: 82px;
+    height: min(10.8vh, 98px);
+    font-size: min(2.8rem, 6vh);
+  }
+  .phone .rack:has(.tile:nth-child(7)) {
+    gap: 14px 8px;
+    margin-block: 3vh;
+  }
+  .phone .rack:has(.tile:nth-child(9)) {
+    max-width: 340px;
+  }
 }
 .phone .tile small {
-  font-size: 0.28em;
+  font-size: max(10px, 0.28em);
 }
 .phone .tile:disabled {
   background: #4f494c;
@@ -543,7 +641,7 @@ header .link {
   position: relative;
   background: var(--pink);
   color: var(--ink);
-  padding: 16px 0 11px;
+  padding: 16px 12px 11px;
   rotate: -2deg;
 }
 .personal b {
@@ -559,8 +657,19 @@ header .link {
   margin-top: 3.1vh;
   rotate: -7deg;
 }
-.picker {
+.picker.card {
+  position: absolute;
+  background: var(--cream);
   color: var(--ink);
+  box-shadow: 5px 6px var(--pink);
+}
+.alphabet button {
+  background: var(--acid);
+  color: var(--ink);
+}
+.alphabet button:nth-child(3n) {
+  background: var(--ink);
+  color: var(--cream);
 }
 .warning {
   color: #c70d3d;
@@ -613,21 +722,44 @@ header .link {
     min-height: 5vh;
     padding-inline: 5px;
   }
-  .slot b,
-  .done .slot b {
-    font-size: 4vw;
-  }
-  .slot small {
-    font-size: 2.35vw;
-  }
   .slot::before {
     display: none;
   }
-  .slot {
+  .board .slot {
     grid-template-columns: 1fr auto;
   }
   .controller > .card:not(.phone) {
     margin-top: 5vh;
+  }
+}
+@media (max-width: 780px) {
+  .board .slots {
+    column-gap: 7%;
+  }
+  .board .slot b {
+    font-size: max(1rem, 4vw);
+  }
+  .slot small {
+    font-size: max(10px, 2.35vw);
+  }
+}
+@media (max-height: 520px) {
+  .controller::after {
+    display: none;
+  }
+  .phone.card {
+    padding-top: 6px;
+  }
+  .phone .rack {
+    margin-block: 8px 12px;
+  }
+}
+@media (max-width: 328px) and (max-height: 520px) {
+  .phone .rack:has(.tile:nth-child(6):last-child) {
+    max-width: 220px;
+  }
+  .phone .rack:has(.tile:nth-child(6):last-child) .tile {
+    width: 28%;
   }
 }
 @keyframes slam {
@@ -637,30 +769,43 @@ header .link {
   }
   28% {
     scale: 1.06;
+    rotate: 5deg;
   }
   70%,
   100% {
     scale: 1;
+    rotate: 5deg;
   }
 }
 @keyframes paste {
   from {
-    scale: 1.55;
-    opacity: 0;
-    rotate: 13deg;
+    scale: 1.12;
+    rotate: 3deg;
   }
   55% {
-    scale: 0.94;
+    scale: 0.98;
+    rotate: var(--tilt, 0deg);
+  }
+  to {
+    scale: 1;
+    rotate: var(--tilt, 0deg);
   }
 }
 @keyframes shout {
-  20%,
-  63% {
-    scale: 1.14;
-    rotate: -11deg;
+  28% {
+    scale: 1.09;
+    transform: rotate(2deg);
   }
-  40% {
+  64% {
     scale: 1.02;
-    rotate: 7deg;
+    transform: rotate(-1deg);
+  }
+}
+@keyframes blink {
+  30% {
+    scale: 1.04 0.76;
+  }
+  65% {
+    scale: 1.02 1.04;
   }
 }
