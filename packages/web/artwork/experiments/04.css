@@ -309,7 +309,7 @@ header .link {
   font: 700 0.68rem var(--mono);
   color: #a0b2ae;
 }
-.slot b {
+.board .slot b {
   font-size: clamp(1.2rem, 3.55vh, 1.7rem);
 }
 .slot small {
@@ -372,28 +372,41 @@ header .link {
   font-size: 0.71rem;
 }
 @media (min-width: 970px) {
+  /* Reserve the finish row so the board itself never rescales during FLIP. */
+  .room:has(> .board) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
   .board {
+    flex: 1;
     display: grid;
     grid-template-columns: 28% minmax(0, 1fr);
-    gap: 2.2vh 2.5vw;
-    align-items: stretch;
+    grid-template-rows: auto auto 1fr 15vh;
+    gap: 2vh 2.5vw;
+    margin-top: 0;
+    padding-top: 2vh;
   }
   .board .stats {
     grid-area: 1/1/4/2;
-    flex-direction: column;
-    padding: 3vh 1.9vw 4vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr min(16vh, 116px) auto;
+    padding: 2.5vh min(1.9vw, 24px);
     align-items: stretch;
     text-align: left;
     border: 1px solid var(--steel);
     border-radius: 16px;
     background: var(--panel);
   }
-  .stats h2 {
-    font-size: clamp(1.3rem, 2.65vw, 2.1rem);
+  .board .stats h2 {
+    min-height: 2lh;
+    align-content: center;
+    font-size: min(2.4vw, 1.7rem);
+    text-wrap: balance;
   }
   .board .stats:after {
     content: "";
-    height: 27vh;
     order: 2;
     background:
       var(--grid),
@@ -408,10 +421,11 @@ header .link {
   }
   .board .stats > strong {
     order: 3;
+    align-content: center;
     font-size: 1.6rem;
   }
   .board .stats .timer {
-    font-size: clamp(2.1rem, 6vw, 4.6rem);
+    font-size: min(6vw, 9vh, 4.2rem);
   }
   .board .stats .timer.urgent {
     width: 4.1ch;
@@ -430,25 +444,13 @@ header .link {
     width: min(8.4vw, 14vh, 102px);
     font-size: min(5.5vw, 8.4vh, 68px);
   }
-  .board:not(.done) {
-    padding-top: 3.8vh;
-    row-gap: 3.7vh;
-  }
-  .board:not(.done) .slots {
-    min-height: 46vh;
-  }
   .board .rack:has(:nth-child(8)) .tile {
     width: min(6.3vw, 74px);
     font-size: min(4.5vw, 49px);
   }
-  .board.done .tile {
-    width: min(6.1vw, 9vh);
-    font-size: min(4vw, 5.5vh);
-  }
   .board .slots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 0;
-    min-height: 42vh;
   }
   .board .slots:has(:nth-child(13)) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -456,11 +458,12 @@ header .link {
   .board .slots:has(:nth-child(13)) .slot b {
     font-size: min(1.9vw, 1.3rem);
   }
-  .board.done .slots {
-    min-height: 34vh;
-  }
   .results {
     grid-column: 1/3;
+    margin-top: 0;
+  }
+  .results .member {
+    padding-block: 0;
   }
 }
 @media (max-width: 969px) {

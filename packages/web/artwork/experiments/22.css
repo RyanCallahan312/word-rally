@@ -338,7 +338,7 @@ button:disabled {
   --orbit: -0.44;
   transition: --dial 0.48s ease-in-out;
   transform-style: flat;
-  perspective: 2400px;
+  perspective: 4200px;
   perspective-origin: left center;
   border-radius: 50%;
   background: url("/art/22-gold.svg") center/contain no-repeat;
@@ -567,21 +567,59 @@ button:disabled {
 :root[data-hit] :is(.board:not(.done), .phone) .rack::after {
   animation: pin-click 0.46s ease-out;
 }
-/* Both pieces share one hinge, 46% of the door diameter left of center.
-   Move the pivot back to center before applying the last combination stop. */
+/* The front and back turn on one offset hinge. Depth projects to the
+   right as the dial swings out, exposing the steel band and bolt heads. */
 .board.done .rack::before,
 .board.done .rack::after {
   --hinge: calc(0.46 * 1.08 * var(--dial));
-  --door: translateX(calc(-1 * var(--hinge))) rotateY(var(--swing))
-    translateX(var(--hinge));
-  transform: var(--door) translateZ(var(--face-z, 6px))
+  transform: translateX(calc(-1 * var(--hinge))) rotateY(var(--swing))
+    translateX(var(--hinge)) translateZ(calc(var(--depth) * var(--dial)))
     rotateZ(var(--stop, 0deg));
   transition: none;
   animation: swing-open 0.96s 0.22s cubic-bezier(0.42, 0, 0.18, 1) backwards;
   z-index: -1;
 }
 .board.done .rack::before {
-  --face-z: -6px;
+  --depth: 0.28;
+  box-shadow:
+    0 0 0 3px #0d101b,
+    0 0 0 6px #bbbec6;
+}
+.board.done .rack::after {
+  --depth: 0.12;
+  --bolt: radial-gradient(
+    ellipse closest-side,
+    #575d6b 50%,
+    #dcdaca 56%,
+    #91939e 71%,
+    #121521 76% 94%,
+    transparent 100%
+  );
+  z-index: -2;
+  inset: -4%;
+  border: 3px solid #131521;
+  background:
+    var(--bolt) 91% 26% / 16% 8% no-repeat,
+    var(--bolt) 98% 42% / 16% 8% no-repeat,
+    var(--bolt) 98% 58% / 16% 8% no-repeat,
+    var(--bolt) 91% 74% / 16% 8% no-repeat,
+    linear-gradient(
+      #343747,
+      #a9acba 8%,
+      #fff8e2 16%,
+      #838897 25%,
+      #4f5462 40%,
+      #9699a5 52%,
+      #444654 72%,
+      #262935 88%,
+      #858897
+    );
+  box-shadow:
+    inset -6px 0 #c5c8cf,
+    inset -12px 0 #242733,
+    5px 0 #80848f,
+    12px 0 #191a26,
+    24px 8px 24px #040410bc;
 }
 .board.done .rack .tile {
   z-index: 1;
@@ -592,7 +630,7 @@ button:disabled {
 @property --swing {
   syntax: "<angle>";
   inherits: false;
-  initial-value: -102deg;
+  initial-value: -67deg;
 }
 @keyframes swing-open {
   from {

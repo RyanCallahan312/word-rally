@@ -360,15 +360,18 @@ header b {
 .results .member {
   border: 0;
 }
-/* Leave the floating books and the slot grid in place; only the incoming
-   scorecard needs a shorter profile on a landscape screen. */
+/* Budget for the scorecard before the reveal so the books stay in place. */
 @media (min-width: 781px) {
+  .board .slots:has(.slot:nth-child(13)) {
+    row-gap: 1vh;
+    margin-top: 1.6vh;
+  }
   .board.done .stats :is(h2, strong) {
     white-space: nowrap;
   }
-  .board.done .results {
+  .room .board.done .results {
     margin-top: 1.4vh;
-    padding-block: 0.4vh;
+    padding-block: 8px 12px;
   }
   .results .primary {
     padding-block: 0.25em;
@@ -487,7 +490,7 @@ header b {
   }
   .board .results {
     margin-top: 1.5vh;
-    padding: 4px 10px;
+    padding: 8px 10px 12px;
   }
   .board .results .primary {
     width: 30%;
@@ -507,7 +510,7 @@ header b {
     row-gap: 2px;
   }
   .phone .rack {
-    margin-block: 24px;
+    margin-block: min(24px, 2.5vh);
   }
   .slot::before {
     display: none;

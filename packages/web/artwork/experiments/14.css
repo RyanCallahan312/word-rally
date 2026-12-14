@@ -135,11 +135,21 @@ header .link {
 .member {
   border-bottom-color: #9b633852;
 }
+.team .roster {
+  row-gap: 7px;
+}
 .member .avatar {
   background: #8c2a16;
   color: white;
   border: 3px double #fff1ce;
   box-shadow: 0 2px 0 1px #431307;
+}
+:is(.team, .ready) .avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding-top: 2px;
 }
 .member:nth-child(even) .avatar {
   background: #064c56;

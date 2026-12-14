@@ -146,6 +146,14 @@ header span {
   transform: var(--lean);
   color: var(--yellow);
 }
+header .link,
+header .link:enabled:is(:hover, :active) {
+  background: var(--ink);
+  color: var(--cream);
+}
+header .link:enabled:is(:hover, :active) {
+  color: var(--yellow);
+}
 .lobby .team:has(.empty):before {
   content: "";
   background: url("/art/01-sprint.svg") center/contain no-repeat;

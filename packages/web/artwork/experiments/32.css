@@ -325,6 +325,7 @@ header .link {
 }
 .countdown {
   min-height: 77vh;
+  padding-block: 2vh;
   gap: 0;
 }
 .countdown h2 {
@@ -342,7 +343,7 @@ header .link {
   rotate: 5deg;
   -webkit-text-stroke: 0;
   clip-path: var(--tear);
-  font-size: min(49vh, 62vw);
+  font-size: min(43vh, 62vw);
   animation: slam 1s ease-out 3;
 }
 .countdown::after {
@@ -352,7 +353,7 @@ header .link {
   height: min(22vh, 34vw);
   aspect-ratio: 1.4;
   rotate: -12deg;
-  margin-top: -6vh;
+  margin-top: 7vh;
 }
 /* Keep the board's FLIP bounds fixed when the roster appears. */
 .room:has(> .board) {

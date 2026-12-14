@@ -7,6 +7,11 @@
       <stop offset=".76" stop-color="#ab9573"/><stop offset=".85" stop-color="#fff1be"/>
       <stop offset="1" stop-color="#52556a"/>
     </linearGradient>
+    <linearGradient id="throat" x2=".25" y2="1">
+      <stop stop-color="#070912"/><stop offset=".31" stop-color="#343848"/>
+      <stop offset=".52" stop-color="#141622"/><stop offset=".76" stop-color="#6a6059"/>
+      <stop offset=".91" stop-color="#d2a556"/><stop offset="1" stop-color="#553520"/>
+    </linearGradient>
     <radialGradient id="vault" cy=".61" r=".61">
       <stop stop-color="#fff393"/><stop offset=".3" stop-color="#ffb41c"/>
       <stop offset=".61" stop-color="#894018"/><stop offset=".83" stop-color="#311f22"/>
@@ -34,9 +39,10 @@
       <stop offset="1" stop-color="#ffd44b" stop-opacity="0"/>
     </radialGradient>
     <g id="bolt">
-      <circle cy="-219" r="16" fill="#141521" stroke="#dbd6c2" stroke-width="2"/>
-      <circle cy="-218" r="12" fill="#060710" stroke="#474251" stroke-width="3"/>
-      <path d="M-9-212q9 10 18 0" fill="none" stroke="#e49630" stroke-width="3"/>
+      <rect x="-15" y="-236" width="30" height="32" rx="9" fill="#11131e" stroke="url(#steel)" stroke-width="4"/>
+      <path d="M-12-214h24l-4 8H-8Z" fill="#73707b"/>
+      <path d="M-10-207h20" stroke="#ffd990" stroke-width="2"/>
+      <circle cx="42" cy="-217" r="6" fill="#202331" stroke="#ece4d5" stroke-width="2"/>
     </g>
     <g id="quarter">
       <use href="#bolt"/><use href="#bolt" transform="rotate(22.5)"/>
@@ -69,9 +75,12 @@
   <circle r="238" fill="none" stroke="#222433" stroke-width="4"/>
   <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
   <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
-  <circle r="197" fill="#0e0d1b" stroke="#ffc458" stroke-width="2"/>
-  <circle r="186" fill="url(#vault)" stroke="url(#steel)" stroke-width="6"/>
-  <g clip-path="url(#opening)">
+  <circle r="199" fill="url(#throat)" stroke="#0a0d18" stroke-width="5"/>
+  <circle r="194" fill="none" stroke="url(#steel)" stroke-width="5"/>
+  <circle r="181" fill="none" stroke="#080b16" stroke-width="22" stroke-dasharray="3 32"/>
+  <circle r="167" fill="#110e18" stroke="url(#steel)" stroke-width="7"/>
+  <circle r="160" fill="url(#vault)" stroke="#ffcb78" stroke-width="2"/>
+  <g transform="scale(.87)" clip-path="url(#opening)">
     <circle r="165" fill="none" stroke="#ffc563" stroke-opacity=".24" stroke-width="3"/>
     <path d="M-190-102 0 43-120-174ZM-85-196 0 43-47-203ZM-16-200 0 43 58-206ZM96-199 0 43 138-173ZM190-135 0 43 206-28Z" fill="url(#light)"/>
     <path d="M-192-63 0 44-178-36M73-194 0 44 83-194M160-165 0 44 186-153" fill="url(#light)"/>
