@@ -555,17 +555,18 @@ const kraken = (geometry: Geometry, base: Group, sign: number) => {
     ball(eye, 0xff_e1_66, 0, -0.014, 0.094, 0.145, 0.161, 0.08);
     ball(eye, ink, -s * 0.018, -0.002, 0.155, 0.055, 0.143, 0.041);
     ball(eye, 0xff_ff_ff, -0.047, 0.055, 0.193, 0.036);
-    tube(
-      eye,
-      0xb3_23_39,
-      curve(
-        [-s * 0.178, 0.079, 0.14],
-        [s * 0.025, 0.193, 0.088],
-        [s * 0.197, 0.159, 0.008]
-      ),
-      0.071,
-      0.041
+
+    const brow = curve(
+      [-s * 0.153, 0.068, 0.093],
+      [-s * 0.056, 0.15, 0.12],
+      [s * 0.054, 0.182, 0.085],
+      [s * 0.146, 0.148, 0.025],
+      [s * 0.196, 0.094, -0.064]
     );
+
+    const bridge = brow.getPoint(0);
+    ball(eye, 0xb3_23_39, bridge.x, bridge.y, bridge.z, 0.064);
+    tube(eye, 0xb3_23_39, brow, 0.064, 0.019);
 
     for (const j of [0, 1, 2]) {
       ball(
