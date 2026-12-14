@@ -20,8 +20,8 @@
  <path id="spark" d="M0-24Q3 0 22 0Q0 3 0 24Q-3 0-22 0Q0-3 0-24" fill="#fff"/>
 </defs>
 <path fill="url(#morning)" d="M0 0H1600V900H0Z"/>
-<circle cx="302" cy="280" r="171" fill="#fff5bb"/>
-<circle cx="302" cy="280" r="197" fill="none" stroke="#fff5cc" stroke-width="3"/>
+<circle cx="302" cy="280" r="171" fill="#fff5bb" opacity=".45"/>
+<circle cx="302" cy="280" r="197" fill="none" stroke="#fff5cc" opacity=".5" stroke-width="3"/>
 <use href="#mist" transform="translate(38 327) scale(1.25)"/>
 <use href="#mist" transform="translate(1070 175) scale(.7)"/>
 <use href="#mist" transform="translate(1300 527) scale(2)"/>

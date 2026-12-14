@@ -55,6 +55,7 @@
   transform: rotateY(-90deg);
 }
 .prism > i:nth-child(5) {
+  backface-visibility: hidden;
   background: var(--back3d, #b45328);
   transform: translateZ(calc(-1 * var(--extent))) rotateY(180deg);
   border-radius: inherit;

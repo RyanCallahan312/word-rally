@@ -15,5 +15,5 @@
 <circle r="112" fill="none" stroke="url(#steel)" stroke-width="21"/>
 <circle r="70" fill="url(#steel)"/><circle r="57" fill="#121623"/>
 <g fill="#ffba44" stroke="none">
-<path d="M12 7a20 20 0 1 0-24 0l-6 24h36Z"/><path d="M0-247l15 16h-30Z"/>
+<path d="M12 7a20 20 0 1 0-24 0l-6 24h36Z"/>
 </g></g></svg>

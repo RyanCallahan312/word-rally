@@ -54,6 +54,10 @@ body::after {
   top: auto;
   bottom: 0;
 }
+.room,
+.home:has(.logo) {
+  padding-top: max(12px, 2vh);
+}
 .home .logo {
   margin-bottom: 4px;
 }
@@ -221,7 +225,7 @@ header .link {
 }
 .tile,
 .phone .tile {
-  border-radius: 8%;
+  border-radius: 4px;
   background: var(--metal);
   box-shadow:
     inset 0 -4px #615b5a66,
@@ -229,10 +233,28 @@ header .link {
   color: #131421;
   transform: rotateX(18deg) rotateY(-12deg);
 }
-.phone .tile:enabled:hover,
-.board .tile:hover {
-  transform: translateZ(42px) rotateX(-12deg) rotateY(-8deg);
-  background: var(--accent);
+.tile.decoy {
+  background: linear-gradient(140deg, #ffc473, #ef8062);
+  --right3d: #a34b31;
+  --bottom3d: #743a30;
+  box-shadow: inset 0 -3px #933a30;
+}
+button:disabled {
+  background: #424553;
+  color: #c5c8d4;
+  border-color: #696c7a;
+  box-shadow: inset 0 2px 3px #12131b;
+}
+.picker.card {
+  color: var(--heading);
+  background: var(--plate);
+  border-color: var(--accent);
+  z-index: 5;
+}
+.picker .alphabet button {
+  color: var(--ink);
+  background: var(--metal);
+  border-radius: 4px;
 }
 .tile::after {
   content: "";
@@ -249,8 +271,7 @@ header .link {
     #a08f7f 56%
   );
 }
-.slot,
-.done .slot {
+.slot {
   position: relative;
   border: 2px solid #5d606b;
   background: linear-gradient(150deg, #363945, #21222b);
@@ -289,7 +310,7 @@ header .link {
   border-color: #4bddb8;
   background: linear-gradient(145deg, #164837, #0b2b29);
   color: var(--aqua);
-  animation: lock-reveal 0.52s var(--acceleration);
+  animation: lock-reveal 0.44s ease-out;
 }
 .slot.found::before {
   background: linear-gradient(
@@ -314,138 +335,174 @@ header .link {
   padding-left: 15%;
 }
 @media (min-width: 850px) {
-  .board:not(.done):has(.tile:nth-child(6):last-child) {
+  .board:not(.done) {
     display: grid;
-    grid-template-columns: 44% 1fr;
+    grid-template-columns: 44% minmax(0, 1fr);
     gap: 1.3vh 1.5vw;
     align-items: center;
   }
   .board .stats {
     grid-column: 1/-1;
   }
-  .board:not(.done):has(.tile:nth-child(6):last-child) .rack {
-    width: min(60vh, 36vw);
-    height: min(60vh, 36vw);
-    margin: 1.3vh auto 0;
-    display: grid;
-    place-items: center;
+  .board:not(.done) .rack {
+    --dial: min(58vh, 36vw, 440px);
+    margin: 2vh auto 0;
     transform: rotateY(calc(-9deg + var(--mx, 0) * 12deg))
       rotateX(calc(6deg - var(--my, 0) * 8deg));
   }
-  .board:not(.done):has(.tile:nth-child(6):last-child) .clue {
+  .board:not(.done) .clue {
     grid-column: 1;
     justify-self: center;
   }
-  .board:not(.done):has(.tile:nth-child(6):last-child) .slots {
+  .board:not(.done) .slots {
     grid-column: 2;
     grid-row: 2/4;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .board:not(.done):has(.tile:nth-child(6):last-child) .slot {
+  .board:not(.done) .slot {
     padding-block: 1.13vh;
   }
-  .board:not(.done):has(.tile:nth-child(6):last-child):has(.slot:nth-child(13))
-    .slot {
+  .board:not(.done):has(.slot:nth-child(13)) .slot {
     padding-block: 0.25vh;
   }
 }
-.rack:has(.tile:nth-child(6):last-child)::before {
-  content: "";
-  position: absolute;
-  inset: -4%;
-  background: var(--lock);
-  transform: translateZ(-38px)
-    rotateZ(calc(-38deg * var(--found, 0) + var(--picked, 0) * 20deg));
-  transition: transform 0.68s var(--acceleration);
-  border-radius: 100%;
-  box-shadow: 0 11px 18px #02020985;
-}
-.rack:has(.tile:nth-child(6):last-child)::after {
-  content: "";
-  position: absolute;
-  inset: 36.5%;
-  background: var(--lock);
-  transform: translateZ(7px)
-    rotateZ(
-      calc(
-        75deg * var(--found, 0) + var(--picked, 0) * -70deg + var(--mx, 0) *
-          45deg
-      )
-    );
-  transition: transform 0.48s ease-out;
-  box-shadow: 0 8px 9px #0a0b1445;
-  border-radius: 50%;
-}
-.done .rack::before,
-.done .rack::after {
-  display: none;
-}
-:root[data-hit] .rack::after {
-  filter: drop-shadow(0 0 12px var(--aqua));
-}
-.phone .rack:has(.tile:nth-child(6):last-child) {
-  width: min(66vw, 32vh);
-  max-width: 100%;
-  aspect-ratio: 1;
-  margin: 34px auto 30px;
-  display: grid;
-  place-items: center;
-  transform: rotateX(calc(8deg + var(--my, 0) * 5deg))
-    rotateY(calc(7deg * var(--mx, 0)));
-}
-.phone .rack:has(.tile:nth-child(6):last-child) .tile,
-.board:not(.done) .rack:has(.tile:nth-child(6):last-child) .tile {
-  position: absolute;
-  left: 41%;
-  top: 41%;
-  width: 18%;
-  height: 18%;
-  border-radius: 12%;
-  --theta: calc(var(--index, 0) * 60deg);
-  transform: rotateZ(var(--theta)) translateY(-164%)
-    rotateZ(calc(-1 * var(--theta))) rotateY(-15deg) rotateX(15deg);
-  animation: chamber 0.6s var(--acceleration) backwards;
-  animation-delay: calc(var(--index, 0) * 0.06s);
-}
-.board:not(.done) .rack:has(.tile:nth-child(6):last-child) .tile {
-  font-size: min(7.6vh, 4.5vw);
-}
-.phone .rack:has(.tile:nth-child(6):last-child) .tile {
-  font-size: 1.57rem;
-}
-.rack:has(.tile:nth-child(6):last-child) .tile:hover {
-  translate: 0 0 19px;
-}
-.phone .rack:has(.tile:nth-child(6):last-child) .tile:disabled {
-  translate: 0 0 -14px;
-  background: var(--aqua);
-  color: var(--ink);
-}
-.phone .feedback {
-  font-size: 0.8rem;
-}
 @media (max-width: 849px) {
-  .board:not(.done) .rack:has(.tile:nth-child(6):last-child) {
-    width: min(60vw, 35vh);
-    aspect-ratio: 1;
-    margin: 2vh auto 4vh;
+  .board:not(.done) .rack {
+    --dial: min(74vw, 39vh);
+    margin: 3vh auto 4vh;
   }
   .board .slot::before {
     width: 13px;
     height: 13px;
   }
 }
+.phone.card .rack:has(.tile) {
+  --dial: min(86vw, clamp(272px, 36dvh, 332px));
+  max-width: none;
+  margin: 32px auto 28px;
+  transform: rotateX(calc(6deg + var(--my, 0) * 4deg))
+    rotateY(calc(6deg * var(--mx, 0)));
+}
+/* The pointer belongs to the housing, in front of the rotating tick ring. */
+:is(.board:not(.done), .phone) .rack {
+  --key: 18%;
+  position: relative;
+  width: var(--dial);
+  height: var(--dial);
+  background: conic-gradient(
+      from -38deg at 50% 100%,
+      var(--accent) 76deg,
+      transparent 0
+    )
+    center top / 9% 5% no-repeat;
+}
+:is(.board:not(.done), .phone) .rack:has(.tile:nth-child(8)) {
+  --key: 15%;
+}
+:is(.board:not(.done), .phone) .rack::before {
+  content: "";
+  position: absolute;
+  inset: -4%;
+  background: var(--lock);
+  transform: translateZ(-28px)
+    rotateZ(calc(-38deg * var(--found, 0) + var(--picked, 0) * 20deg));
+  transition: transform 0.68s var(--acceleration);
+  border-radius: 100%;
+  box-shadow: 0 11px 18px #02020985;
+}
+:is(.board:not(.done), .phone) .rack::after {
+  content: "";
+  position: absolute;
+  inset: 36.5%;
+  border: 3px solid #181925;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 41%, #111421 0 16%, transparent 17%),
+    linear-gradient(#111421 0 0) center 69% / 13% 28% no-repeat,
+    repeating-radial-gradient(transparent 0 2px, #272d3829 2px 3px),
+    conic-gradient(#fff4ce, #777781, #eee6d8, #949ba5, #fff4ce);
+  box-shadow:
+    inset 0 0 0 2px #fffa,
+    0 5px 9px #080810b3;
+  transform: translateZ(6px)
+    rotateZ(calc(var(--found, 0) * 75deg - var(--picked, 0) * 70deg));
+  transition: transform 0.48s ease-out;
+}
+:root[data-hit] .rack::after {
+  filter: drop-shadow(0 0 12px var(--aqua));
+}
+:is(.board:not(.done), .phone) .rack:has(.tile) .tile {
+  --theta: calc(var(--index, 0) * 360deg / var(--letters, 6));
+  --depth3d: min(12px, calc(var(--dial) * 0.03));
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: var(--key);
+  height: var(--key);
+  border-radius: 4px;
+  font-size: calc(var(--dial) * 0.096);
+  transform: rotateZ(var(--theta)) translateY(calc(var(--dial) * -0.324))
+    rotateZ(calc(-1 * var(--theta))) rotateY(-10deg) rotateX(10deg);
+  animation: chamber 0.44s var(--acceleration) backwards;
+  animation-delay: calc(var(--index, 0) * 45ms);
+}
+.phone .rack button.tile {
+  min-width: 44px;
+  min-height: 44px;
+  transition:
+    translate 0.2s ease-out,
+    background-color 0.2s;
+}
+.phone .rack button.tile:enabled:hover {
+  translate: 0 0 12px;
+  background: var(--accent);
+}
+.phone .rack button.tile:enabled:active {
+  translate: 0 0 -6px;
+}
+.phone .rack .tile:disabled {
+  translate: 0 0 -12px;
+  background: var(--aqua);
+  color: var(--ink);
+  --right3d: #258b74;
+  --bottom3d: #165e55;
+}
+.done .tile {
+  transition: none;
+}
+.phone .feedback {
+  font-size: 0.8rem;
+}
+@media (max-height: 640px) {
+  .room.small {
+    padding-top: 0;
+  }
+  .small header {
+    height: 56px;
+    padding-top: 10px;
+  }
+  .small .phone {
+    padding-block: 10px;
+  }
+  .phone.card .rack:has(.tile) {
+    margin-block: 18px;
+  }
+  .phone .feedback {
+    margin-top: 8px;
+  }
+}
 @keyframes chamber {
   from {
-    transform: translateZ(120px) rotateX(90deg) rotateY(360deg);
+    scale: 0.72;
+    opacity: 0;
   }
 }
 @keyframes lock-reveal {
   from {
-    transform: rotateY(-80deg) translateZ(14px);
+    scale: 0.97;
   }
   65% {
-    transform: rotateY(12deg);
+    scale: 1.015;
   }
 }
 @keyframes crack {

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
 <defs><filter id="dust"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="4"/></filter>
 <g id="town"><g transform="translate(8 150) skewX(13)"><path fill="#100f12" d="M0 0l80-94L104 10V640H0Z"/><path fill="#efe6ba" d="M-12 23L80-94L0 2V640H-4Z"/><path fill="#504840" d="M84-4l20 14v600H61Z"/><path fill="#342f29" d="M18 9l42 7l-5 31l-39 6Z"/><path stroke="#151218" stroke-width="6" d="M34 6v48m-20-22h48"/>
 <path fill="#e5ddbc" d="M18 70l42 7l-5 31l-39 6Z"/><path stroke="#151218" stroke-width="6" d="M34 67v48m-20-22h48"/>
@@ -48,7 +48,7 @@
 <path fill="#342f29" d="M18 192l42 7l-5 31l-39 6Z"/><path stroke="#151218" stroke-width="6" d="M34 189v48m-20-22h48"/>
 <path fill="#e5ddbc" d="M18 253l42 7l-5 31l-39 6Z"/><path stroke="#151218" stroke-width="6" d="M34 250v48m-20-22h48"/>
 <path fill="#e5ddbc" d="M18 314l42 7l-5 31l-39 6Z"/><path stroke="#151218" stroke-width="6" d="M34 311v48m-20-22h48"/></g></g>
-<g id="eye"><path fill="#fff8d8" d="M0 0Q84-26 140 35Q50 63 0 0"/><path fill="#121016" d="M72-6Q40 29 73 44Q95 17 72-6"/><path stroke="#f1eacb" stroke-width="3" d="M17-16Q96-38 143 20M12 19L29 35L24 22"/></g></defs>
+</defs>
 <rect width="1440" height="900" fill="#ddd3ae"/>
 <path d="M720 570L600-470L763-470Z" transform="rotate(0 720 570)" fill="#b9ab8e"/>
 <path d="M720 570L600-470L763-470Z" transform="rotate(12.857142857142858 720 570)" fill="#f8efce"/>
@@ -81,7 +81,6 @@
 <use href="#town"/><use href="#town" transform="translate(1440 12) scale(-1 1)"/>
 <path fill="#111015" d="M92 900L161 504L413 297L339 43L594 161Q690 126 864 166L1080 37L1016 300L1287 565L1440 900Z"/>
 <path fill="#453a32" d="M390 115L481 217L436 255ZM1049 97L968 204L1006 221Z"/>
-<use href="#eye" transform="translate(500 195) scale(1.22)"/><use href="#eye" transform="translate(940 195) scale(-1.22 1.22)"/>
 <path fill="#ffe8b0" d="M681 245L758 248L722 277Z"/>
 <path fill="none" stroke="#ffefc2" stroke-width="3" d="M720 267q-46 32-145 12m145-12q67 37 163 8M535 310L196 245M500 339L160 325M905 314L1236 217M894 342L1298 298"/>
 <rect width="1440" height="900" filter="url(#dust)" opacity=".2" style="mix-blend-mode:overlay"/>

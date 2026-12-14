@@ -160,7 +160,7 @@ header span::before {
   z-index: 1;
 }
 .countdown strong {
-  animation: flip-count 0.83s cubic-bezier(0.25, 1, 0.28, 1) 3;
+  animation: flip-count 1s cubic-bezier(0.25, 1, 0.28, 1) 3;
   color: var(--accent);
 }
 .room {
@@ -215,7 +215,9 @@ header span::before {
   border: 0;
   box-shadow: none;
   aspect-ratio: 1;
-  transition: transform 0.28s var(--acceleration);
+  transition:
+    translate 0.2s ease-out,
+    background-color 0.2s;
 }
 .tile.decoy {
   background: #ffa981;
@@ -229,7 +231,7 @@ header span::before {
 .board .tile {
   width: min(8.75vw, 12vh);
 }
-.board .tile:hover {
+.board button.tile:enabled:hover {
   translate: 0 -8px;
 }
 .board .rack:has(.tile:nth-child(8)) .tile {
@@ -308,13 +310,12 @@ header span::before {
   min-width: 44px;
   border: 0;
   box-shadow: none;
-  transition: transform 0.22s var(--acceleration);
 }
-.phone .tile:enabled:hover {
+.phone button.tile:enabled:hover {
   box-shadow: none;
   translate: 0 -3px;
 }
-.phone .tile:enabled:active {
+.phone button.tile:enabled:active {
   box-shadow: none;
   translate: 0 4px;
 }
@@ -348,17 +349,14 @@ header span::before {
   }
 }
 @keyframes flip-count {
-  0% {
-    transform: rotateX(-80deg) translateZ(80px) scale(0.75);
+  from {
+    transform: rotateY(-14deg) scale(0.88);
   }
-  42% {
-    transform: rotateX(8deg) translateZ(26px) scale(1.04);
+  32% {
+    transform: rotateY(4deg) scale(1.05);
   }
-  84% {
-    transform: rotateX(0);
-  }
-  100% {
-    transform: rotateX(55deg) translateZ(-40px) scale(0.85);
+  75% {
+    transform: none;
   }
 }
 @keyframes mint {

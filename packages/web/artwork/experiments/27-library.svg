@@ -29,7 +29,7 @@
 <path d="M0 0H1600V900H0Z" fill="url(#sky)"/>
 <path d="M0 0H1600V900H0Z" fill="url(#stars)"/>
 <circle cx="800" cy="468" r="555" fill="url(#fume)"/>
-<path fill="#ffdb94" d="M876 66a96 96 0 1 1-146 119A144 144 0 1 0 876 66"/>
+<path fill="#ffdb94" opacity=".36" transform="translate(600 -10) scale(.6)" d="M876 66a96 96 0 1 1-146 119A144 144 0 1 0 876 66"/>
 <use href="#pillar"/>
 <use href="#pillar" transform="translate(1600 0) scale(-1 1)"/>
 <path fill="#211435" d="M218 900 800 600l582 300Z"/>

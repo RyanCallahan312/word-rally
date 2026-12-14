@@ -126,8 +126,8 @@ header .link {
   border: var(--line);
   box-shadow: none;
   transition:
-    transform 0.24s ease,
-    translate 0.2s ease;
+    translate 0.2s ease-out,
+    background-color 0.2s;
 }
 .rack .tile:disabled {
   opacity: 0.48;
@@ -197,10 +197,10 @@ header .link {
 @keyframes claimV3 {
   0% {
     opacity: 0.4;
-    transform: translateY(6px) scale(0.86);
+    scale: 0.86;
   }
   65% {
-    transform: scale(1.055);
+    scale: 1.055;
   }
 }
 @media (max-width: 800px) {

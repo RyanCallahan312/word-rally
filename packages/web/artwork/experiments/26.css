@@ -77,6 +77,9 @@ input {
 .timer {
   color: var(--good);
 }
+.stats .track {
+  background: #ffffff33;
+}
 .board .meter .track {
   height: 12px;
 }
@@ -95,8 +98,7 @@ input {
 .board .rack {
   gap: min(1.3vw, 1.6vh);
 }
-.tile,
-.phone .tile {
+.tile {
   --depth3d: min(6.6vh, 5vw);
   --top3d: #fffdf1;
   --bottom3d: #9e5db9;
@@ -113,22 +115,25 @@ input {
   --right3d: #f7ab8e;
 }
 .tile.decoy {
+  --top3d: #ffd5c6;
+  --bottom3d: #b65076;
+  --right3d: #df686f;
+  --left3d: #f88488;
+  --back3d: #bb5371;
   background: #ffa69f;
-}
-.tile:hover,
-.phone .tile:enabled:hover {
-  transform: translateZ(34px) rotateX(8deg) rotateY(13deg);
-  background: #fffef8;
   box-shadow: none;
 }
 .slot,
 .done .slot {
+  transform-origin: left center;
   padding: 1.3vh 0.5vw;
   box-shadow: 0 5px #bd779e;
   background: #fff6e0;
   border: 0;
 }
-.slot.found {
+.slot.found,
+.done .slot.found {
+  background: var(--good);
   box-shadow:
     inset 0 4px #fff9,
     0 5px #6ab1af;
@@ -174,10 +179,6 @@ input {
   .board:not(.done) .slot {
     border-radius: 50% 50% 12px 12px / 50px 50px 12px 12px;
     padding: 4vh 4px 2vh;
-    transition: translate 0.28s;
-  }
-  .board:not(.done) .slot:hover {
-    translate: 0 -6px;
   }
   .board:not(.done) .slot b {
     font-size: min(1.76vw, 3.1vh);
@@ -212,7 +213,7 @@ input {
     position: relative;
     width: calc(var(--span) * var(--letters, 6));
     margin: auto;
-    justify-content: space-evenly;
+    justify-content: space-around;
     align-items: center;
     gap: 0;
     perspective: 1250px;
@@ -255,17 +256,19 @@ input {
     border-radius: 50%;
     background: var(--orb);
     box-shadow: 0 5px 10px #bb827268;
-    left: calc(
-      (0.5 + (var(--letters, 6) - 1) * var(--progress, 0)) * var(--span) -
-        0.21 * var(--unit)
+    left: 0;
+    top: 0;
+    transform: translate3d(
+      calc(
+        (0.5 + (var(--letters, 6) - 1) * var(--progress, 0)) * var(--span) - 50%
+      ),
+      calc(
+        (var(--letters, 6) - 1) * (0.5 - var(--progress, 0)) * var(--slope) -
+          var(--unit) * 0.82
+      ),
+      0
     );
-    top: calc(
-      ((var(--letters, 6) - 1) * (0.5 - var(--progress, 0))) * var(--slope) -
-        var(--unit) * 0.82
-    );
-    transition:
-      top 0.58s var(--bounce),
-      left 0.52s ease-in-out;
+    transition: transform 0.58s var(--bounce);
   }
   :root[data-hit] .board:not(.done) .rack::after {
     animation: hop 0.42s ease-in-out;
@@ -274,29 +277,34 @@ input {
 .phone .rack {
   margin: 4vh auto;
   perspective: 700px;
+  background: #48346d1a;
+  border-radius: 14px;
+  box-shadow: 0 0 0 10px #48346d1a;
 }
-.phone .tile {
-  --depth3d: 26px;
+.phone .tile,
+.phone button.tile:enabled:is(:hover, :active) {
+  --depth3d: 13px;
   border-radius: 2px;
+  transform: rotateX(-12deg) rotateY(-12deg);
+  box-shadow: none;
+}
+.phone .tile:where(:not(.decoy)) {
+  background: #ffdbbf;
+}
+.phone .tile:where(:nth-child(even):not(.decoy)) {
+  background: #fff2d4;
 }
 .phone .tile:disabled {
-  transform: translateZ(-20px) rotateX(-3deg) rotateY(12deg);
+  --top3d: #ccfff0;
+  --bottom3d: #408f95;
+  --right3d: #50b7aa;
+  --left3d: #63d5bc;
+  --back3d: #448f97;
+  background: var(--good);
+  translate: 0 0 -12px;
 }
 .phone .stats {
   padding: 12px;
-}
-.controller:has(.phone)::after {
-  content: "";
-  background: var(--orb);
-  width: min(13.5vh, 28vw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: block;
-  margin: 3.1vh auto 0;
-  box-shadow: 0 16px 24px #6d598c52;
-  transform: translateX(calc((var(--progress, 0) - 0.5) * 50vw))
-    rotateZ(calc(var(--picked, 0) * 60deg));
-  transition: transform 0.48s var(--bounce);
 }
 @media (max-width: 780px) {
   .board .slots {
@@ -312,17 +320,17 @@ input {
 }
 @keyframes rise {
   from {
-    transform: translate3d(0, 85px, -150px) rotateX(-95deg) rotateY(60deg);
+    opacity: 0;
+    transform: translate3d(0, 85px, -150px) rotateX(-45deg) rotateY(12deg);
   }
 }
 @keyframes ascend {
   from {
     transform: translateZ(-70px) rotateY(-80deg);
-    transform-origin: left center;
   }
 }
 @keyframes hop {
   45% {
-    transform: translateY(-24px);
+    translate: 0 -24px;
   }
 }

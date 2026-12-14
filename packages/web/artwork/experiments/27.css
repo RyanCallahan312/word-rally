@@ -36,12 +36,21 @@ header span,
   border: 2px solid #e2b96a;
   border-radius: 6px;
 }
-header .link,
 .personal b {
   color: var(--caption);
+  font-family: Georgia, serif;
 }
-header .link {
-  background: #241333;
+header .link,
+header .link:enabled:hover,
+header .link:enabled:active,
+.secondary:enabled,
+.secondary:enabled:hover,
+.tools button,
+.tools button:enabled:hover {
+  color: var(--text);
+  background: var(--foil);
+  border: 2px solid #ffdf95;
+  box-shadow: 0 3px #632f30;
 }
 header b {
   filter: drop-shadow(0 0 7px #1a0526);
@@ -82,8 +91,7 @@ header b {
     0 6px 0 #865420,
     0 0 36px #fbbb35;
 }
-.countdown::before,
-.controller:has(.phone)::after {
+.countdown::before {
   content: "";
   background:
     repeating-conic-gradient(#f9cb7e 0 0.5deg, transparent 0.5deg 7.5deg),
@@ -143,8 +151,11 @@ header b {
   --bottom3d: var(--pages);
   --top3d: var(--pages);
   --right3d: repeating-linear-gradient(90deg, #ffe8a5 0 3px, #cd8c54 3px 4px);
-  --left3d: linear-gradient(#442246, #b95151);
-  --back3d: #642847;
+  --left3d: linear-gradient(
+    var(--back3d),
+    color-mix(in srgb, var(--cover) 80%, black)
+  );
+  --back3d: color-mix(in srgb, var(--cover) 50%, black);
   --cover: #a53158;
   --turn: -1;
   background: transparent;
@@ -156,11 +167,17 @@ header b {
   font-family: Georgia, serif;
   font-weight: bold;
   border-radius: 0;
-  transform: rotateX(calc(11deg + 8deg * var(--my, 0)))
-    rotateY(calc(var(--turn) * 18deg + var(--mx, 0) * 20deg))
-    rotateZ(calc(var(--turn) * 6deg));
+  --tilt: 1;
+  --book-transform: rotateX(calc((11deg + 8deg * var(--my, 0)) * var(--tilt)))
+    rotateY(calc((var(--turn) * 18deg + var(--mx, 0) * 20deg) * var(--tilt)))
+    rotateZ(calc(var(--turn) * 6deg * var(--tilt)));
+  transform: var(--book-transform);
   transform-origin: center;
-  perspective: 580px;
+}
+.board .rack:has(.tile:nth-child(7)) .tile,
+.done .tile {
+  --tilt: 0.32;
+  --depth3d: min(1.5vh, 0.85vw);
 }
 .board .tile {
   width: min(7.6vw, 12vh);
@@ -178,16 +195,22 @@ header b {
 .tile:nth-child(3n) {
   --cover: #63368c;
 }
+.rack .tile.decoy {
+  --cover: #850d25;
+  background: transparent;
+  box-shadow: none;
+  color: #fff8d7;
+}
 .tile::before {
   content: "";
   position: absolute;
-  inset: -2px -3px -3px -6px;
+  inset: 0;
   background:
     linear-gradient(
       90deg,
       #2c1334 0 4%,
       #ffca80 4% 6%,
-      #54273d 6% 9%,
+      var(--back3d) 6% 9%,
       transparent 9%
     ),
     radial-gradient(circle at 50% 48%, #ffffff1c, transparent 75%), var(--cover);
@@ -196,9 +219,7 @@ header b {
     inset 0 0 0 4px var(--cover),
     inset 0 0 0 6px #fdc47b,
     0 1px 0 #210b22;
-  transform-origin: left;
   transform: translateZ(-0.8px);
-  transition: transform 0.36s ease-in-out;
 }
 .tile::after {
   position: absolute;
@@ -212,28 +233,48 @@ header b {
 }
 .tile small {
   position: absolute;
-  bottom: 9%;
-  right: 12%;
+  bottom: 12%;
+  right: 15%;
 }
-.tile:hover,
-.phone .tile:enabled:hover {
-  transform: translateZ(34px) rotateY(-4deg);
+.phone button.tile:enabled:hover,
+.phone button.tile:enabled:active {
+  transform: var(--book-transform);
   box-shadow: none;
 }
-.tile:hover::before {
-  transform: translateZ(-0.8px) rotateY(-18deg);
+.phone button.tile:enabled:hover {
+  translate: 0 -3px;
+}
+.phone button.tile:enabled:active {
+  translate: 0 2px;
 }
 .phone .tile:disabled {
-  background: #ffe995;
+  background: transparent;
   color: var(--text);
   text-shadow: 0 1px #fff;
-  transform: rotateY(-13deg) translateZ(-5px);
+  transform: none;
+  box-shadow: none;
 }
 .phone .tile:disabled::before {
-  transform: rotateY(-81deg);
+  inset: 4px;
+  background: linear-gradient(
+    90deg,
+    #ffe1a4,
+    #fff6db 36%,
+    #ebca91 49%,
+    #cd9c60 50%,
+    #fff6db 64%,
+    #ffe1a4
+  );
+  border: 1px solid #ffcf72;
+  border-radius: 12% 12% 5% 5%;
+  box-shadow:
+    0 0 0 2px #321537,
+    0 0 0 4px #d69550,
+    0 3px 0 4px #1e0d28;
 }
-.phone .tile:disabled::after {
-  color: #bd7a28;
+.phone .tile:disabled::after,
+.phone .tile:disabled .prism {
+  display: none;
 }
 .board .clue {
   font-family: Nunito, sans-serif;
@@ -276,12 +317,13 @@ header b {
   text-shadow: none;
   border-color: #ffce72;
   box-shadow: 0 0 14px #ee9cff66;
+  transform-origin: center bottom;
   animation: summon 0.56s var(--bounce);
 }
 .slot.found::before {
   content: "✦";
   color: #aa5538;
-  animation: flare 0.56s linear;
+  animation: flare 0.56s ease-out;
 }
 .done .tile {
   width: min(8vh, 6vw);
@@ -328,10 +370,9 @@ header b {
 }
 .phone .rack:has(.tile:nth-child(7)) .tile {
   --depth3d: 6px;
-  transform: rotateY(-6deg);
-}
-.phone .rack:has(.tile:nth-child(7)) .tile:disabled::before {
-  transform: translateZ(-2px) rotateY(-88deg);
+  --tilt: 0.26;
+  font-size: clamp(24px, 7vw, 30px);
+  padding-bottom: 4px;
 }
 .phone .feedback {
   font-family: Nunito, sans-serif;
@@ -341,19 +382,9 @@ header b {
   color: #fce9b9;
   padding: 16px;
 }
-.controller:has(.phone)::after {
-  position: relative;
-  display: block;
-  top: 0;
-  left: 0;
-  margin: 2.3vh auto 0;
-  translate: none;
-  width: min(14vh, 30vw);
-}
 @keyframes summon {
   from {
     transform: perspective(490px) rotateX(86deg) translateZ(-22px);
-    transform-origin: center bottom;
   }
 }
 @keyframes flare {
@@ -387,7 +418,7 @@ header b {
   .board .rack {
     gap: 2vw;
   }
-  .board .tile {
+  .board:not(.done) .tile {
     --depth3d: 8px;
   }
   .slot::before {

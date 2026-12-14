@@ -1,7 +1,7 @@
 /* Midnight Matinée | A watchful cat grins above a crooked town where each answer lights a new row of film. */
 @import url("/art/museum.css");
 :root {
-  --scene: #151416 url("/art/v60-night.svg") center/100% 100% no-repeat;
+  --scene: #151416;
   --panel: #141216;
   --fg: #fff2c9;
   --rule: #e2d6ac;
@@ -58,25 +58,44 @@ header span {
   perspective: 830px;
   gap: 4px;
 }
-.rack .tile {
+.rack .tile,
+.phone .rack button.tile:enabled:is(:hover, :active) {
   border: 2px solid #151116;
-  border-radius: 7% 7% 38% 31%;
+  border-radius: 3px 3px 7px 10px;
   font-family: Georgia, serif;
   color: #181215;
   box-shadow: inset 0 0 9px #ad9362;
   transform: rotateY(calc(10deg + 20deg * var(--mx, 0)))
     rotateX(calc(-19deg + 10deg * var(--my, 0)));
 }
+.phone .rack button.tile:enabled:hover {
+  translate: 0 -3px;
+}
+.phone .rack button.tile:enabled:active {
+  translate: 0 3px;
+}
 .rack .tile:nth-child(even) {
-  border-radius: 1px 1px 54% 21%;
+  border-radius: 2px 2px 10px 6px;
+}
+.rack .tile .prism > i:nth-child(2) {
+  inset-inline: 4px;
+}
+.rack .tile .prism > i:is(:nth-child(3), :nth-child(4)) {
+  bottom: 4px;
 }
 .rack .tile small {
   right: 18%;
   bottom: 13%;
 }
 .rack .tile:disabled {
-  background: #d54139;
-  color: white;
+  --left3d: #574938;
+  --right3d: #46382c;
+  --bottom3d: #29201e;
+  --top3d: #77644a;
+  --back3d: #211b1b;
+  background: #39312d;
+  color: #f4dfae;
+  box-shadow: inset 0 0 6px #1d1414;
   opacity: 1;
 }
 .board:not(.done) .rack {
@@ -90,10 +109,10 @@ header span {
   transform: translateY(calc(-0.27vh * var(--off) * var(--off)))
     rotate(calc(-5deg * var(--off)))
     rotateX(calc(-19deg + 10deg * var(--my, 0)))
-    rotateY(calc(9deg * var(--off) + 12deg * var(--mx, 0)));
+    rotateY(clamp(-22deg, 6deg * var(--off) + 9deg * var(--mx, 0), 22deg));
 }
 [data-hit] .board .tile {
-  animation: grin60 0.44s ease-out;
+  animation: grin60 0.36s ease-out calc(9ms * var(--index, 0));
 }
 @keyframes grin60 {
   50% {
@@ -142,6 +161,7 @@ header span {
   transform: rotate(1.5deg);
 }
 .board.done {
+  margin-top: max(0px, 31dvh - clamp(60px, 10vh, 86px));
   background: #141114;
   padding: 8px 2%;
 }
@@ -164,6 +184,116 @@ header span {
 .small .personal {
   transform: rotate(-2deg);
 }
+/* Each half has a stationary eye and an independently lifting lid. */
+.story-art {
+  --frame: center / 100% 100% no-repeat;
+  background: var(--scene) url("/art/v60-night.svg") var(--frame);
+}
+.story-art > i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition:
+    opacity 0.55s,
+    filter 0.6s,
+    clip-path 0.58s;
+}
+.story-art > i:first-child,
+.story-art > i:nth-child(6) {
+  mix-blend-mode: multiply;
+}
+.story-art > i:first-child {
+  opacity: calc(var(--charge) * 0.86);
+  background: linear-gradient(
+    110deg,
+    #ec5123,
+    #482049 35%,
+    #782433 68%,
+    #d91b2a
+  );
+}
+.story-art > i:nth-child(6) {
+  background: linear-gradient(150deg, #2052b5, #104865 46%, #453484);
+}
+.room[data-scene="4"] .story-art > i:first-child {
+  opacity: 0;
+}
+.room[data-scene="4"] .story-art > i:nth-child(6) {
+  opacity: 0.86;
+}
+.story-art > i:is(:nth-child(2), :nth-child(3)) {
+  --open: 0;
+  opacity: 1;
+  z-index: 1;
+  filter: drop-shadow(0 0 5px #ffbf00) drop-shadow(0 0 22px #ff5f26);
+}
+.story-art > i:nth-child(2) {
+  clip-path: inset(0 50% 0 0);
+}
+.story-art > i:nth-child(3) {
+  clip-path: inset(0 0 0 50%);
+}
+.room:not([data-scene="0"]) .story-art > i:nth-child(2),
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(3) {
+  --open: 1;
+}
+.story-art > i:is(:nth-child(2), :nth-child(3))::before,
+.story-art > i:is(:nth-child(2), :nth-child(3))::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition:
+    clip-path 0.58s ease-out,
+    translate 0.58s ease-out,
+    opacity 0.48s;
+}
+.story-art > i:is(:nth-child(2), :nth-child(3))::before {
+  background: url("/art/v60-eyes.svg") var(--frame);
+  clip-path: inset(calc(31% - 16% * var(--open)) 0 0);
+  opacity: var(--open);
+}
+.story-art > i:is(:nth-child(2), :nth-child(3))::after {
+  background: url("/art/v60-lids.svg") var(--frame);
+  translate: 0 calc(-8% * var(--open));
+  opacity: calc(1 - var(--open));
+}
+.story-art > i:nth-child(4) {
+  z-index: 1;
+  background: url("/art/v60-storm.svg") center/cover no-repeat;
+  filter: drop-shadow(0 0 16px #ff963f);
+  clip-path: inset(0 0 100% 0);
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:nth-child(4) {
+  opacity: 1;
+  clip-path: inset(0);
+}
+.room[data-scene="4"]
+  .story-art
+  > i:is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+  filter: drop-shadow(0 0 9px #58e3ff) drop-shadow(0 0 34px #00eeff);
+}
+.story-art > i:nth-child(5) {
+  background: repeating-conic-gradient(
+    from 3deg at 50% 63.3%,
+    #ffc 0 0.5deg,
+    transparent 1deg 13deg
+  );
+  mask: radial-gradient(ellipse at 50% 63.3%, transparent 35%, black 88%);
+}
+.room[data-scene="4"] .story-art > i:nth-child(5) {
+  opacity: 0.83;
+}
+.room:not([data-scene="0"]) header b {
+  color: #ffedbc;
+  text-shadow: 2px 2px 0 #100d17;
+  -webkit-text-stroke: 4px #100d17;
+  paint-order: stroke;
+}
+.room[data-scene="4"] .board .slot.found {
+  box-shadow: inset 0 0 0 3px #39e2ee;
+}
 @media (max-width: 800px) {
   .room header b {
     font-size: 1rem;
@@ -184,116 +314,19 @@ header span {
     border-width: 6px;
     padding: 0;
   }
+  .room .story-art {
+    inset: 0 auto auto 50%;
+    translate: -50%;
+    width: max(100vw, 92.8dvh);
+    height: max(62.5vw, 58dvh);
+    mask: linear-gradient(black 72%, transparent);
+  }
+  .room .board.done,
   .room.small .phone {
-    margin-top: 23vh;
+    margin-top: max(0px, calc(20dvh - 60px));
   }
   .room .card.phone:has(.picker) {
     margin-top: 8px;
-  }
-}
-@media (max-height: 680px) {
-  .room.small .phone {
-    margin-top: 4vh;
-  }
-}
-
-/* Open one eye, then the other, before the storm rolls in. */
-.story-art {
-  --frame: center/100% 100% no-repeat;
-  background: #151416 url("/art/v60-night.svg") var(--frame);
-}
-.story-art > i {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition:
-    opacity 0.55s,
-    clip-path 0.58s,
-    scale 0.4s;
-}
-.story-art > i:first-child {
-  opacity: calc(var(--charge) * 0.86);
-  background: linear-gradient(
-    110deg,
-    #ec5123,
-    #482049 35%,
-    #782433 68%,
-    #d91b2a
-  );
-  mix-blend-mode: multiply;
-}
-.story-art > i:nth-child(2) {
-  opacity: 1;
-  clip-path: inset(0);
-  background: url("/art/v60-lids.svg") var(--frame);
-}
-.room[data-scene="1"] .story-art > i:nth-child(2) {
-  clip-path: inset(0 0 0 50%);
-}
-.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
-  .story-art
-  > i:nth-child(2) {
-  clip-path: inset(0 0 0 100%);
-}
-.story-art > i:nth-child(3) {
-  background: url("/art/v60-eyes.svg") var(--frame);
-  filter: drop-shadow(0 0 5px #ffbf00) drop-shadow(0 0 22px #ff5f26);
-}
-.room[data-scene="1"] .story-art > i:nth-child(3) {
-  clip-path: inset(0 50% 0 0);
-  opacity: 0.76;
-}
-.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
-  .story-art
-  > i:nth-child(3) {
-  opacity: 1;
-  clip-path: inset(0);
-}
-.room[data-scene="4"] .story-art > i:nth-child(3) {
-  filter: drop-shadow(0 0 9px #58e3ff) drop-shadow(0 0 34px #00eeff);
-}
-.story-art > i:nth-child(4) {
-  background: url("/art/v60-storm.svg") center/cover no-repeat;
-  filter: drop-shadow(0 0 16px #ff963f);
-  clip-path: inset(0 0 100% 0);
-}
-.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:nth-child(4) {
-  opacity: 1;
-  clip-path: inset(0);
-}
-.story-art > i:nth-child(5) {
-  background: repeating-conic-gradient(
-    from 3deg at 50% 27%,
-    #ffc 0 0.5deg,
-    transparent 1deg 13deg
-  );
-  mask: radial-gradient(ellipse at 50% 27%, transparent 35%, black 88%);
-}
-.room[data-scene="4"] .story-art > i:nth-child(5) {
-  opacity: 0.83;
-}
-.room[data-scene="4"] .story-art > i:first-child {
-  background: linear-gradient(150deg, #2052b5, #104865 46%, #453484);
-}
-.room:not([data-scene="0"]) header b {
-  color: #ffedbc;
-  text-shadow: 2px 2px 0 #100d17;
-  -webkit-text-stroke: 4px #100d17;
-  paint-order: stroke;
-}
-.room[data-scene="4"] .board .slot.found {
-  box-shadow: inset 0 0 0 3px #39e2ee;
-}
-@media (max-width: 800px) {
-  .room.small .story-art {
-    --frame: center top/auto 58vh no-repeat;
-  }
-  .room.small .story-art > i:nth-child(4) {
-    background-size: 100% auto;
-    background-position: center top;
-  }
-  .room.small .phone {
-    margin-top: max(0px, calc(20vh - 60px));
   }
   .room.small header b {
     color: #ffe9b7;
@@ -302,7 +335,10 @@ header span {
     paint-order: stroke;
   }
 }
-@media (max-height: 690px) {
+@media (max-height: 680px) {
+  .room.small .phone {
+    margin-top: 4vh;
+  }
   .room.small .phone .rack {
     margin: 16px auto;
   }

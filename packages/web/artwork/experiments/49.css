@@ -9,27 +9,19 @@
   --line: 2px solid var(--ink);
 }
 body {
+  --tunnel: url("/art/v49-tunnel.svg");
+  background: var(--ink);
   color: var(--ink);
   overflow-x: clip;
 }
-header b {
-  transform: none;
-}
-header span {
-  color: var(--cream);
-}
 .room {
+  --aperture: var(--yellow);
   width: min(1180px, 94%);
   padding-bottom: 10px;
+  font-family: Arial, sans-serif;
 }
 .room.small {
   width: min(94%, 490px);
-}
-.board {
-  padding: 0;
-  border: none;
-  background: none;
-  box-shadow: none;
 }
 .board .tile {
   width: min(8.8vw, 11.6vh, 110px);
@@ -45,24 +37,11 @@ header span {
 .board .slot small {
   font-size: clamp(12px, 1.9vh, 17px);
 }
-.slot.found {
-  animation: reveal49 0.38s both;
-}
 .phone {
   padding: 14px 10px;
 }
-.personal {
-  border: var(--line);
-  background: var(--cream);
-  padding: 10px;
-}
-.tile:disabled {
-  opacity: 0.62;
-}
-.rack .tile.decoy {
-  background: var(--pink);
-  color: var(--ink);
-}
+.board.done .primary,
+.primary,
 .alphabet button {
   color: var(--ink);
 }
@@ -96,39 +75,42 @@ header span {
   }
 }
 
-.tile {
+.rack {
+  perspective: 1150px;
+}
+.rack .tile {
   --top3d: #fafafa;
   --bottom3d: #1c1d18;
   --left3d: repeating-linear-gradient(0deg, #161715 0 4px, #fafafa 4px 8px);
   --right3d: #161715;
   --back3d: var(--ink);
-  --depth3d: 15px;
+  --depth3d: 22px;
+  --tilt: rotateX(calc(13deg + 10deg * var(--my, 0)))
+    rotateY(calc(21deg + 9deg * var(--mx, 0)));
+  transform: var(--tilt);
+  background: var(--cream);
+  border-radius: 0;
+  aspect-ratio: 1;
+  color: var(--ink);
+  box-shadow: none;
+  transition:
+    translate 0.2s ease-out,
+    background-color 0.2s;
 }
 .prism > i {
   outline: 1px solid var(--ink);
 }
-.phone .tile {
-  --depth3d: 8px;
-}
-.rack {
-  perspective: 1150px;
-}
-.rack .tile {
-  box-shadow: none;
-  transition:
-    translate 0.2s ease,
-    background 0.2s ease;
-}
-.rack button.tile:enabled:hover {
+.phone .rack button.tile:enabled:hover,
+.phone .rack button.tile:enabled:active {
+  transform: var(--tilt);
   translate: 0 -4px;
   box-shadow: none;
 }
-.rack button.tile:disabled {
-  translate: 0 4px;
-  box-shadow: none;
+.phone .rack button.tile:enabled:active {
+  translate: 0 3px;
 }
 [data-hit] .board:not(.done) .tile {
-  animation: bounce49 0.31s calc(0.014s * var(--index, 0)) ease-out;
+  animation: bounce49 0.38s calc(7ms * var(--index, 0)) ease-out;
 }
 @keyframes bounce49 {
   45% {
@@ -136,13 +118,6 @@ header span {
   }
 }
 
-body {
-  --tunnel: url("/art/v49-tunnel.svg");
-  background: #121312 var(--tunnel) center/cover fixed;
-}
-.room {
-  font-family: Arial, sans-serif;
-}
 header {
   color: var(--cream);
   background: #111210;
@@ -151,6 +126,7 @@ header {
   border-bottom: 1px solid #fff;
 }
 header b {
+  transform: none;
   letter-spacing: -0.045em;
 }
 header b::before {
@@ -180,9 +156,9 @@ header .link {
   text-decoration: none;
 }
 .card,
-.board,
+.phone,
 .personal {
-  border: 0;
+  border: var(--line);
   border-radius: 0;
   box-shadow: none;
 }
@@ -200,9 +176,14 @@ input {
 }
 .personal {
   padding: 14px;
-  border-radius: 80px;
+  background: var(--cream);
+  border-bottom: 6px solid var(--aperture);
+  transition: border-color 0.32s;
 }
 .board {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   background: var(--ink);
   color: var(--cream);
   padding: 12px;
@@ -228,20 +209,19 @@ input {
   letter-spacing: 0.03em;
 }
 .fill {
-  background: var(--yellow);
-}
-.rack .tile {
-  background: var(--cream);
-  border-radius: 0;
-  aspect-ratio: 1;
-  color: #111;
-  transform: rotateX(calc(13deg + 10deg * var(--my, 0)))
-    rotateY(calc(21deg + 9deg * var(--mx, 0)));
-  --depth3d: 22px;
+  background: var(--aperture);
+  transition:
+    width 0.25s,
+    background-color 0.32s;
 }
 .rack .tile:nth-child(even) {
   background: var(--yellow);
   --top3d: #f1ffbe;
+}
+.rack .tile.decoy {
+  background: var(--pink);
+  color: var(--ink);
+  --top3d: #e6e7dd;
 }
 .rack .tile small {
   bottom: 3%;
@@ -253,7 +233,7 @@ input {
   color: var(--yellow);
   --top3d: #111;
   --left3d: #32332e;
-  opacity: 1;
+  translate: 0 4px;
 }
 .clue {
   text-transform: uppercase;
@@ -285,6 +265,8 @@ input {
   color: #d5d5cc;
 }
 .slot.found {
+  transform-origin: left center;
+  animation: reveal49 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
   background: var(--yellow);
   color: var(--ink);
 }
@@ -297,20 +279,128 @@ input {
 }
 .phone .rack .tile {
   --depth3d: 7px;
+  --left3d: var(--ink);
+}
+@media (max-width: 929px) {
+  .board .rack .tile {
+    --depth3d: min(1.6vw, 12px);
+    --left3d: var(--ink);
+  }
 }
 .phone .compose button {
   color: var(--cream);
   background: var(--ink);
 }
+.phone .compose button:disabled {
+  color: #51524c;
+  background: #d6d7cf;
+  border-color: #83857a;
+  box-shadow: none;
+}
 .phone .track {
   background: #191916;
 }
 .phone .timer {
-  background: #111;
-  color: var(--yellow);
+  background: var(--ink);
+  color: var(--aperture);
   border-radius: 50%;
-  padding: 0.3em;
+  padding: 0.42em;
+  margin: 3px 4px;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    inset 0 0 0 calc(1px + 3px * var(--story)) var(--aperture);
+  transition:
+    color 0.32s,
+    box-shadow 0.32s;
 }
+/* The tunnel turns with the pointer; each beat crossfades a separate colour plate. */
+.room[data-scene="1"] {
+  --aperture: #00f6e6;
+}
+.room[data-scene="2"] {
+  --aperture: #fc71c2;
+}
+.room[data-scene="3"] {
+  --aperture: #ff803b;
+}
+.room[data-scene="4"] {
+  --aperture: #ffed34;
+}
+.story-art {
+  background: var(--ink);
+}
+.story-art::before,
+.story-art > i:nth-child(-n + 4) {
+  position: absolute;
+  inset: 0;
+}
+.story-art::before {
+  content: "";
+  background: var(--tunnel) center / cover;
+}
+.story-art > i:nth-child(-n + 4) {
+  opacity: 0;
+  transition: opacity 0.72s ease;
+  mix-blend-mode: multiply;
+}
+.story-art > i:first-child {
+  background: radial-gradient(circle, #00f6e6 14%, white 50%);
+}
+.story-art > i:nth-child(2) {
+  background: radial-gradient(circle, #00f6e6 11%, #fc71c2 27%, white 45%);
+}
+.story-art > i:nth-child(3) {
+  background: conic-gradient(#ffff76, #ff8245, #ff8acd, #84edff, #ffff76);
+}
+.story-art > i:nth-child(4) {
+  background:
+    radial-gradient(circle, #fff 10%, transparent 42%),
+    repeating-conic-gradient(from 15deg, #74f3de 0 30deg, #faffad 30deg 60deg);
+}
+.room[data-scene="1"] .story-art > i:first-child,
+.room[data-scene="2"] .story-art > i:nth-child(2),
+.room[data-scene="3"] .story-art > i:nth-child(3),
+.room[data-scene="4"] .story-art > i:nth-child(4) {
+  opacity: 1;
+}
+.story-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #111210b3;
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+.room:has(.board.done) .story-art::after {
+  opacity: 1;
+}
+.room .board:not(.done) .timer.urgent,
+.room .phone .timer.urgent {
+  display: block;
+  align-content: center;
+  text-align: center;
+  word-spacing: 4em;
+  background: #9e1134;
+  color: #fff;
+  line-height: 1;
+}
+.room .board:not(.done) .timer.urgent::first-line,
+.room .phone .timer.urgent::first-line {
+  font-size: 0.55em;
+  letter-spacing: 0;
+}
+.room .board:not(.done) .timer.urgent {
+  width: 2.8em;
+  padding-block: 0.1em;
+}
+.room .phone .timer.urgent {
+  flex: none;
+  width: 3.1em;
+  font-size: 1.3rem;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
 @media (min-width: 930px) {
   .room:not(.small) {
     width: 100%;
@@ -332,33 +422,28 @@ input {
     min-height: calc(100dvh - clamp(58px, 9vh, 90px));
     overflow: clip;
     align-content: center;
-    background: var(--ink);
+    background: linear-gradient(to right, transparent 46%, var(--ink) 46%);
   }
-  .board:not(.done)::before {
-    content: "";
+  .room:not(.small):has(.board:not(.done)) {
+    position: relative;
+  }
+  .room:has(.board:not(.done)) .story-art {
     position: absolute;
-    width: max(65vw, 100vh);
+    top: clamp(58px, 9vh, 90px);
+    right: 54%;
+    overflow: hidden;
+  }
+  .room:has(.board:not(.done)) .story-art::before {
+    width: max(78vw, 115vh);
     aspect-ratio: 1;
-    top: 50%;
-    left: 23vw;
+    inset: 50% auto auto 50%;
     translate: -50% -50%;
-    background:
-      var(--spectrum),
-      var(--tunnel) center/cover;
-    background-blend-mode: multiply;
-    rotate: calc(var(--mx, 0) * 5deg + var(--story, 0) * 70deg);
+    transform: rotate(calc(var(--mx, 0) * 5deg));
+    rotate: calc(var(--story, 0) * 70deg);
+    scale: calc(1 + var(--story, 0) * 0.32);
     transition:
       rotate 0.75s ease-out,
       scale 0.7s ease-out;
-    scale: calc(1 + var(--story) * 0.32);
-    z-index: -2;
-  }
-  .board:not(.done)::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 46%;
-    background: #111210;
-    z-index: -1;
   }
   .board:not(.done) .stats,
   .board:not(.done) .clue,
@@ -377,7 +462,8 @@ input {
     top: 50%;
     left: 23vw;
     translate: -50% -50%;
-    background: var(--yellow);
+    background: var(--aperture);
+    transition: background-color 0.32s;
     color: var(--ink);
     width: min(23vw, 44vh);
     aspect-ratio: 1;
@@ -389,11 +475,10 @@ input {
     box-shadow: 0 0 0 1.4vw #111210;
     border: 1vw double var(--ink);
   }
-  .board:not(.done) .timer.urgent {
-    font-size: min(5vw, 9vh);
-    line-height: 1;
-    text-align: center;
-    background: #fff;
+  .room .board:not(.done) .timer.urgent {
+    width: min(23vw, 44vh);
+    font-size: min(7.6vw, 13vh);
+    letter-spacing: -0.055em;
   }
   .board:not(.done) .rack {
     margin: 4.2vh 2vw 3.4vh;
@@ -407,6 +492,7 @@ input {
     width: 4.55vw;
     font-size: 2.8vw;
     --depth3d: 11px;
+    --left3d: var(--ink);
   }
   .board:not(.done) .slots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -419,77 +505,7 @@ input {
     text-align: right;
   }
   [data-hit] .board .timer {
-    animation: pulse49 0.4s;
-  }
-}
-@keyframes pulse49 {
-  50% {
-    scale: 1.055;
-  }
-}
-@keyframes reveal49 {
-  0% {
-    transform: perspective(500px) rotateY(88deg);
-  }
-}
-
-/* A spectral aperture opens around the clock as the team charges it. */
-.room {
-  --aperture: #d3ff26;
-  --spectrum: linear-gradient(white, white);
-}
-.room[data-scene="1"] {
-  --aperture: #00f6e6;
-  --spectrum: radial-gradient(circle, #00f6e6 14%, white 50%);
-}
-.room[data-scene="2"] {
-  --aperture: #fc71c2;
-  --spectrum: radial-gradient(circle, #00f6e6 11%, #fc71c2 27%, white 45%);
-}
-.room[data-scene="3"] {
-  --aperture: #ff803b;
-  --spectrum: conic-gradient(
-    #ffff26,
-    #fe8245,
-    #ff6cc7,
-    #9261ff,
-    #4beaff,
-    #ffff26
-  );
-}
-.room[data-scene="4"] {
-  --aperture: #ffed34;
-  --spectrum: repeating-conic-gradient(
-    #35ffd7 0 12deg,
-    #ff68ce 12deg 24deg,
-    #f4ff52 24deg 36deg
-  );
-}
-.room .fill {
-  background: var(--aperture);
-}
-.story-art {
-  background:
-    var(--spectrum),
-    var(--tunnel) center/cover;
-  background-blend-mode: multiply;
-}
-.room .phone .timer {
-  color: var(--aperture);
-  box-shadow:
-    0 0 0 3px var(--ink),
-    0 0 0 calc(3px + 8px * var(--story)) var(--aperture);
-}
-.room .personal {
-  border-bottom: 6px solid var(--aperture);
-}
-@media (min-width: 930px) {
-  .room:not(.small):has(.board:not(.done)) .story-art {
-    display: none;
-  }
-  .room .board:not(.done) .timer {
-    background: var(--aperture);
-    transition: background 0.32s;
+    animation: pulse49 0.38s ease-out;
   }
   .room .board:not(.done) .timer::after {
     content: "";
@@ -498,8 +514,9 @@ input {
     pointer-events: none;
     inset: -44%;
     opacity: var(--charge);
+    color: var(--aperture);
     background: repeating-conic-gradient(
-      var(--aperture) 0 2deg,
+      currentColor 0 2deg,
       #10100c 2deg 3deg,
       transparent 3deg 10deg
     );
@@ -512,20 +529,25 @@ input {
     );
     rotate: calc(var(--story) * -100deg);
     transition:
+      color 0.32s,
       rotate 0.7s,
       opacity 0.35s;
   }
-  .room[data-scene="4"] .board:not(.done) .timer::after {
-    background: repeating-conic-gradient(
-      #fff 0 3deg,
-      #111 3deg 4deg,
-      transparent 4deg 12deg
-    );
-    animation: prism49 48s linear infinite;
+}
+@keyframes pulse49 {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.07;
   }
 }
-@keyframes prism49 {
-  to {
-    rotate: 260deg;
+@keyframes reveal49 {
+  from {
+    transform: perspective(500px) rotateY(-78deg);
+  }
+  70% {
+    transform: perspective(500px) rotateY(5deg);
   }
 }
