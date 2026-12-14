@@ -142,11 +142,12 @@ const server = Effect.acquireRelease(Effect.sync(serve), (s) =>
 
 const connect = Effect.fn("ThemeQA.connect")(function* connect(
   page: Page,
-  origin: string
+  origin: string,
+  phone: boolean
 ) {
   const grant = Connection.make({
     code: Code.make("ABCD"),
-    player: null,
+    player: phone ? "Ada" : null,
     credential: "demo",
     ticket: "sample",
     url: "/api/rooms/ABCD/socket",
@@ -155,7 +156,10 @@ const connect = Effect.fn("ThemeQA.connect")(function* connect(
 
   const admitted = yield* Deferred.make<WebSocketRoute>();
   yield* playwright(() =>
-    page.route("**/api/rooms", (route) => route.fulfill({ json: grant }))
+    page.route(
+      phone ? "**/api/rooms/ABCD/admissions" : "**/api/rooms",
+      (route) => route.fulfill({ json: grant })
+    )
   );
   yield* playwright(() =>
     page.routeWebSocket("**/ABCD/socket", (socket) =>
@@ -165,8 +169,13 @@ const connect = Effect.fn("ThemeQA.connect")(function* connect(
     )
   );
   yield* playwright(() => page.clock.setFixedTime(0));
-  yield* playwright(() => page.goto(origin));
-  yield* click(page, "Host a game");
+  yield* playwright(() => page.goto(phone ? `${origin}/?room=ABCD` : origin));
+
+  if (phone) {
+    yield* playwright(() => page.getByLabel("Nickname").fill("Ada"));
+  }
+
+  yield* click(page, phone ? "Join game" : "Host a game");
 
   const socket = yield* Deferred.await(admitted).pipe(
     Effect.timeout("10 seconds")
@@ -340,7 +349,9 @@ const inspect = ({ state, size, count }: Frame) => {
 
   const root = document.documentElement;
 
-  const avatars = all(".lobby .member .avatar").map((node) => {
+  const phone = Boolean(doc.querySelector(".room.small"));
+
+  const avatars = all(":is(.lobby,.ready) .member .avatar").map((node) => {
     const row = box(node.closest(".member") ?? node);
     const rect = box(node);
 
@@ -443,17 +454,22 @@ const inspect = ({ state, size, count }: Frame) => {
     verticalPx: Math.max(0, root.scrollHeight - root.clientHeight),
     blocked,
     avatars,
-    qrDx: state === "lobby" ? qr() : null,
-    headers: all(".room-actions button").map(text),
+    qrDx: state === "lobby" && !phone ? qr() : null,
+    headers: all(".room header button").map(text),
     countdown: count ? countdown() : null,
-    results: state.startsWith("results") ? results() : null,
-    geometry: size
-      ? Object.fromEntries(
-          ["stats", "rack", "tile", "slots", ...(art ? ["story-art"] : [])].map(
-            (key) => [key, box(one(`.${key}`))]
+    results: !phone && state.startsWith("results") ? results() : null,
+    geometry:
+      size && !(phone && state.startsWith("results"))
+        ? Object.fromEntries(
+            [
+              "stats",
+              "rack",
+              "tile",
+              phone ? "compose" : "slots",
+              ...(art ? ["story-art"] : []),
+            ].map((key) => [key, box(one(`.${key}`))])
           )
-        )
-      : null,
+        : null,
 
     hit: Object.hasOwn(root.dataset, "hit"),
     captions: [
@@ -485,10 +501,8 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
     return [...image.data.subarray(offset, offset + 3)];
   };
 
-  const bg = pixel(avatar ? width * 0.2 : 5, height / 2);
-  const a = luminance(fg) + 0.05;
-  const b = luminance(bg) + 0.05;
-  const contrast = Math.max(a / b, b / a);
+  // A two-digit badge can put ink at a single background sample point.
+  const samples: number[] = [];
   let left = width;
   let right = 0;
   let top = height;
@@ -509,6 +523,10 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
         continue;
       }
 
+      if (avatar) {
+        samples.push(luminance(rgb));
+      }
+
       if (rgb.every((v, k) => Math.abs(v - (fg[k] ?? 0)) < 65)) {
         left = Math.min(left, i);
         right = Math.max(right, i);
@@ -518,8 +536,15 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
     }
   }
 
+  const median = samples.toSorted((x1, x2) => x1 - x2)[
+    Math.floor(samples.length / 2)
+  ];
+
+  const a = luminance(fg) + 0.05;
+  const b = (median ?? luminance(pixel(5, height / 2))) + 0.05;
+
   return {
-    contrast,
+    contrast: Math.max(a / b, b / a),
     dx: (left + right + 1 - width) / 2,
     dy: (top + bottom + 1 - height) / 2,
     ink: right >= left,
@@ -539,7 +564,8 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
   page: Page,
   theme: ThemeData,
   frame: Frame,
-  name: string
+  name: string,
+  phone: boolean
 ) {
   const { state, count, size } = frame;
 
@@ -549,20 +575,32 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
     }
 
     if (!size) {
-      return ".invitation img";
+      return phone ? ".room.small .ready" : ".invitation img";
     }
 
     if (state.startsWith("results")) {
+      if (phone) {
+        return ".room.small .controller h2";
+      }
+
       return `.done .member:nth-child(${state.slice(-1)}):last-child`;
     }
 
-    return `.board:not(.done) .tile:nth-child(${size}):last-child`;
+    const panel = phone
+      ? ".room.small .controller .phone"
+      : ".board:not(.done)";
+
+    return `${panel} .tile:nth-child(${size}):last-child`;
   };
 
   yield* waitFor(page.locator(selector()));
 
   if (state === "hit") {
-    yield* waitFor(page.locator(".slot.found").first());
+    yield* waitFor(
+      page
+        .locator(phone ? '.personal b:text-is("Ada · 5 pts")' : ".slot.found")
+        .first()
+    );
   }
 
   if (theme !== "classic") {
@@ -602,7 +640,11 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
     ? yield* probe(() => Object.hasOwn(document.documentElement.dataset, "hit"))
     : false;
 
-  const live = glThemes.has(theme) ? yield* probe(liveCanvas) : null;
+  // Side sculptures need the phone's personal panel to position them.
+  const sidePropsHidden = phone && !size && (theme === "37" || theme === "40");
+
+  const live =
+    glThemes.has(theme) && !sidePropsHidden ? yield* probe(liveCanvas) : null;
 
   yield* playwright(() =>
     page.evaluate(async (duringHit) => {
@@ -658,6 +700,8 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
     contrast: optical(image, r, false).contrast,
   }));
 
+  const expectedHeaders = phone ? 1 : 2;
+
   const validate = () => {
     const failures: string[] = [];
 
@@ -673,7 +717,10 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
       failures.push("pulse");
     }
 
-    if (headers.length < 2 || (state === "lobby" && avatars.length !== 4)) {
+    if (
+      headers.length < expectedHeaders ||
+      (state === "lobby" && avatars.length !== 4)
+    ) {
       failures.push("missing controls or avatars");
     }
 
@@ -726,15 +773,17 @@ const batch = Effect.fn("ThemeQA.batch")(function* batch(
   theme: ThemeData,
   viewport: typeof Viewport.Type
 ) {
+  const phone = viewport.width <= 480;
+
   const page = yield* Effect.acquireRelease(
-    playwright(() => edge.newPage({ viewport })),
+    playwright(() => edge.newPage({ viewport, hasTouch: phone })),
     (p) => playwright(() => p.close()).pipe(Effect.orDie)
   );
 
   page.setDefaultTimeout(5000);
   const issues = MutableList.make<string>();
   yield* diagnostics(page, issues);
-  const socket = yield* connect(page, origin);
+  const socket = yield* connect(page, origin, phone);
   const name = `${theme}-${viewport.width}x${viewport.height}`;
   const rows = [];
   let baseline: Metrics["geometry"] = null;
@@ -758,7 +807,7 @@ const batch = Effect.fn("ThemeQA.batch")(function* batch(
     );
 
     socket.send(data);
-    const result = yield* measure(page, theme, frame, name);
+    const result = yield* measure(page, theme, frame, name, phone);
 
     if (frame.state === "play") {
       baseline = result.geometry;
