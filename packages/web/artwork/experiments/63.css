@@ -18,6 +18,22 @@
   --cut: 24px;
 }
 
+.room header .link {
+  background: #fff6dae6;
+  color: #3b1512;
+  border-radius: 100px;
+}
+.room-actions {
+  gap: 6px;
+}
+.room .member .avatar {
+  background: #911f19;
+  color: var(--night);
+}
+.room .member:nth-child(even) .avatar {
+  background: #ffc68e;
+  color: #3e1815;
+}
 .room header b,
 .rack .tile,
 .slot b {

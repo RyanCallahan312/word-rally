@@ -70,6 +70,17 @@ header span {
   border: 1px solid var(--edge);
   border-radius: var(--cut);
 }
+.room :is(.lobby, .ready) .member {
+  padding: 7px 12px;
+  gap: 10px;
+}
+.room :is(.lobby, .ready) .avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-weight: 900;
+}
 .room .avatar,
 .room .primary,
 .room .alphabet button,
@@ -442,7 +453,10 @@ header span {
 }
 .room .countdown strong {
   color: var(--spark);
-  -webkit-text-stroke: 3px var(--night);
+  -webkit-text-stroke: 0.025em var(--night);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  text-shadow: 0 0.025em var(--night);
 }
 .room .countdown h2 {
   background: var(--night);
@@ -626,6 +640,18 @@ header span {
   }
 }
 @media (max-height: 730px) {
+  .room :is(.lobby, .ready) .roster:has(> :nth-child(8)) {
+    gap: 4px;
+  }
+  .room.small:has(.ready .member:nth-child(5)) .story-art {
+    max-width: 40%;
+  }
+  .room.small:has(.ready .member:nth-child(7)) .story-art {
+    display: none;
+  }
+  .room.small .ready:has(.member:nth-child(7)) {
+    gap: 8px;
+  }
   .small .card.phone {
     padding-block: 8px;
   }

@@ -1,4 +1,4 @@
-/* Scarlet Vow | Two rivals duel in a bamboo grove, trading ink and fire before a final bow. */
+/* Scarlet Vow | Rival beams collide over the canyon before a crimson dawn. */
 @import url("/art/anime.css");
 :root {
   --backdrop: url("/art/v64-bg.webp");
@@ -126,266 +126,286 @@
   letter-spacing: 0.04em;
 }
 .room .countdown strong {
-  display: grid;
-  place-items: center;
-  position: relative;
-  isolation: isolate;
-  font:
-    900 min(25vh, 35vw)/1 Impact,
-    "Arial Black",
-    sans-serif;
-  width: 1.72em;
-  aspect-ratio: 1;
+  font-size: min(34vh, 48vw);
   color: #fff8e8;
-  -webkit-text-stroke: 0;
-  text-shadow: 0.028em 0.035em #211719;
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 24%, #ef392a, #ad0e13 72%);
-  box-shadow:
-    0 0 0 0.025em #f8e6c8,
-    0.025em 0.035em 0 0.09em #110d0f;
-  animation: strike64 1s ease-out infinite;
+  -webkit-text-stroke: 0.06em #af1119;
+  paint-order: stroke fill;
+  text-shadow: 0.04em 0.05em #160c10;
 }
-.room .countdown strong::before,
-.room .countdown strong::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
+.room .member .avatar {
+  background: #a80d19;
+  color: var(--paper);
 }
-.room .countdown strong::before {
-  inset: -9% -6%;
-  border-radius: 50%;
-  border: solid #100d0e;
-  border-width: 0.075em 0.016em 0.045em 0.1em;
-  rotate: 32deg;
-}
-.room .countdown strong::after {
-  inset: 32% -18%;
-  background: #100c0e;
-  rotate: -17deg;
-  clip-path: polygon(
-    0 66%,
-    33% 41%,
-    19% 44%,
-    100% 0,
-    74% 28%,
-    96% 16%,
-    25% 87%,
-    32% 74%,
-    2% 100%,
-    12% 76%
-  );
-  animation: draw64 1s ease-out infinite;
-}
-@keyframes strike64 {
-  0% {
-    scale: 0.86;
-  }
-  12% {
-    scale: 1.035;
-  }
-  25%,
-  100% {
-    scale: 1;
-  }
-}
-@keyframes draw64 {
-  0% {
-    transform: scaleX(0.2);
-  }
-  16%,
-  100% {
-    transform: scaleX(1);
-  }
+.room .member:nth-child(even) .avatar {
+  background: #97ebff;
+  color: #101529;
 }
 
-/* One timeline for each pair. Mirror the travel around the point of contact. */
-.story-art > i::before {
-  --side: 1;
-}
-.story-art > i::after {
-  --side: -1;
-}
+/* Charge from the heels. The second beat tightens the shot and picks up
+   the tremor without interrupting the pose. */
 .story-art > i:first-child {
-  --lead-origin: 14% 95%;
-  --lead-move: scale(1.018, 1.045) rotate(1deg);
-  --accent-origin: 86% 95%;
-  --accent-move: scale(1.02, 1.038) rotate(-1.2deg);
-  --pan: translateX(-0.55%) scale(1.07) rotate(-0.7deg);
+  --lead-origin: 23% 88%;
+  --accent-origin: 80% 88%;
+  --lead-move: scale(1.009, 0.976) skewX(-0.8deg);
+  --accent-move: scale(1.008, 0.98) skewX(0.8deg);
+  --lead-time: 0.84s;
+  --accent-time: 0.91s;
+  --pan: scale(1.065);
 }
-.room:is([data-scene="0"], [data-scene="1"], [data-scene="2"])
-  .story-art
-  i:nth-child(5) {
-  inset: -10% -70%;
-  background: repeating-linear-gradient(
-    -9deg,
-    transparent 0 40px,
-    #fff9e277 41px,
-    transparent 42px 67px
-  );
-  mask: linear-gradient(90deg, transparent, #000, transparent);
-  animation: gust64 3.7s linear infinite;
-  opacity: 0;
+.room[data-scene="1"] .story-art i:first-child {
+  --lead-tremor: tremor61 0.084s;
+  --accent-tremor: tremor61 0.073s;
 }
-.room[data-scene="2"] .story-art i:nth-child(5) {
-  animation-duration: 1.2s;
+.room:is([data-scene="0"], [data-scene="1"]) .story-art i:nth-child(5) {
+  background:
+    radial-gradient(circle at 17% 52%, #ffffdf, #ff601782 7%, transparent 22%),
+    radial-gradient(circle at 69% 48%, white, #30dfff91 7%, transparent 22%);
+  mix-blend-mode: screen;
+  animation: charge64 1.6s ease-in-out infinite;
 }
-@keyframes gust64 {
-  20% {
-    transform: translateX(-28%);
-    opacity: 0;
-  }
-  38% {
-    opacity: 0.62;
-  }
-  62% {
-    transform: translateX(28%);
-    opacity: 0;
-  }
-}
-.story-art > i:nth-child(2) {
-  --camera-cycle: push64 2.4s ease-in-out infinite;
-  --lead-cycle: charge64 2.4s ease-in-out infinite;
-  --accent-cycle: var(--lead-cycle);
-  --lead-origin: 24% 88%;
-  --accent-origin: 76% 88%;
+.room[data-scene="1"] .story-art i:nth-child(5) {
+  animation-duration: 0.62s;
 }
 @keyframes charge64 {
   0%,
   100% {
-    transform: translateX(calc(-3% * var(--side)));
+    opacity: 0.28;
   }
-  21% {
-    transform: translate(calc(-5% * var(--side)), 2%) scaleY(0.96);
+  60% {
+    opacity: 0.98;
   }
-  43% {
-    transform: translate(calc(6% * var(--side)), -2%)
-      rotate(calc(4deg * var(--side))) scale(1.06);
+  72% {
+    opacity: 0.68;
   }
-  58% {
-    transform: translate(calc(5% * var(--side)), 0) scale(1.04);
-  }
-}
-@keyframes push64 {
-  0%,
-  100% {
-    transform: scale(1.04);
-  }
-  44% {
-    transform: scale(1.14);
-  }
-}
-.story-art > i:nth-child(3) {
-  --camera-cycle: push64 2s ease-out infinite;
-  --lead-cycle: clash64 2s ease-out infinite;
-  --accent-cycle: var(--lead-cycle);
-  --lead-origin: 46% 47%;
-  --accent-origin: 54% 47%;
-}
-@keyframes clash64 {
-  0%,
-  100% {
-    transform: translateX(calc(-2% * var(--side)));
-  }
-  19% {
-    transform: translateX(calc(-4% * var(--side)));
-  }
-  27%,
-  35% {
-    transform: translateX(calc(1.4% * var(--side))) scale(1.045);
-  }
-  30%,
-  38% {
-    transform: translateY(calc(1% * var(--side))) scale(1.03);
-  }
-  56% {
-    transform: translate(calc(-3.6% * var(--side)), 2%)
-      rotate(calc(-3deg * var(--side)));
-  }
-}
-.room[data-scene="3"] .story-art i:nth-child(5) {
-  inset: 47% -18% auto;
-  height: 2%;
-  rotate: -31deg;
-  background: white;
-  box-shadow:
-    0 0 4px 2px #ffddd0,
-    0 0 18px 7px #f31d16;
-  opacity: 0;
-  animation: slash64 2s ease-out infinite;
-}
-@keyframes slash64 {
-  22% {
-    transform: translateX(-76%) scaleY(0.2);
-    opacity: 0;
-  }
-  28% {
-    transform: none;
-    opacity: 1;
-  }
-  43% {
-    transform: translateX(68%) scaleY(0.1);
-    opacity: 0;
+  81% {
+    opacity: 0.9;
   }
 }
 .story-art > i:nth-child(6) {
   background:
-    radial-gradient(ellipse 5px 2px at 20% 60%, #ffbd52, transparent) 0 0 / 87px
+    radial-gradient(ellipse 2px 5px at 20% 60%, #fff8b1, transparent) 0 0 / 87px
       116px,
-    radial-gradient(ellipse 3px 5px at 69% 42%, #ff3226 40%, transparent) 0 0 /
+    radial-gradient(ellipse 3px 6px at 69% 42%, #ff6222, transparent) 0 0 /
       174px 116px;
-  mix-blend-mode: normal;
-  opacity: 0.88;
-  animation-duration: 7s;
+  animation-duration: 2.8s;
+  opacity: 0.85;
 }
-.room[data-scene="3"] .story-art i:nth-child(6) {
-  inset: -33% 0;
-  background: repeating-conic-gradient(
-    #fff2bc 0 0.8deg,
-    transparent 1deg 13deg,
-    #ff6838 14deg 14.5deg,
-    transparent 15deg 29deg
-  );
-  mask: radial-gradient(transparent 18%, #000 31%, transparent 40%);
-  opacity: 0;
-  animation: burst64 2s ease-out infinite;
+.room[data-scene="1"] .story-art i:nth-child(6) {
+  animation-duration: 1.3s;
 }
-@keyframes burst64 {
-  26% {
-    scale: 0.15;
-    opacity: 0;
+
+/* Pivot both sides on the hot core. Move the camera and the light together
+   so the contact point never splits, including during pointer parallax. */
+.story-art > i:is(:nth-child(2), :nth-child(3)) {
+  --mx: 0;
+  --my: 0;
+  --lead-origin: 50% 53%;
+  --accent-origin: var(--lead-origin);
+  --lead-move: scale(0.981, 1.015);
+  --accent-move: scale(1.013, 0.993);
+  --lead-time: 0.52s;
+  --accent-time: 0.64s;
+  --lead-tremor: tremor61 0.062s;
+  --accent-tremor: tremor61 0.079s;
+}
+.room:is([data-scene="2"], [data-scene="3"]) .story-art {
+  --struggle: struggle64 2.4s ease-in-out infinite;
+}
+.room[data-scene="2"] .story-art {
+  --drift: var(--struggle);
+  --core: 50% 53%;
+  --pulse: 0.38s;
+  --wave: 1.35s;
+}
+/* Keep the outgoing frame at its last offset through the wipe. */
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(2) {
+  --camera-cycle: var(--struggle);
+  scale: 1.07;
+}
+@keyframes struggle64 {
+  0%,
+  100% {
+    transform: translateX(-2%);
   }
-  29% {
+  35% {
+    transform: translateX(1%);
+  }
+  48% {
+    transform: translateX(0.25%);
+  }
+  72% {
+    transform: translateX(2%);
+  }
+}
+.room[data-scene="3"] .story-art {
+  --core: 71% 51%;
+  --pulse: 0.21s;
+  --wave: 0.82s;
+}
+.story-art > i:nth-child(3) {
+  --camera-cycle: shake64 0.27s linear infinite;
+  --lead-origin: 70% 51%;
+  --lead-move: scale(0.968, 1.032);
+  --accent-move: scale(0.986, 1.014);
+  --lead-time: 0.28s;
+  --accent-time: 0.17s;
+  --lead-tremor: tremor61 0.046s;
+  --accent-tremor: tremor61 0.051s;
+}
+@keyframes shake64 {
+  0%,
+  100% {
+    transform: scale(1.06);
+  }
+  20% {
+    transform: translate(0.38%, -0.56%) scale(1.065);
+  }
+  45% {
+    transform: translate(-0.22%, 0.34%) scale(1.06);
+  }
+  70% {
+    transform: translate(0.21%, 0.46%) scale(1.067);
+  }
+  85% {
+    transform: translate(-0.3%, -0.34%) scale(1.062);
+  }
+}
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(5) {
+  background:
+    radial-gradient(ellipse 26% 4% at var(--core), white, transparent),
+    radial-gradient(
+      circle at var(--core),
+      white 3%,
+      #ffe98a99 9%,
+      transparent 24%
+    );
+  mix-blend-mode: screen;
+  animation:
+    var(--drift, none),
+    flare64 var(--pulse) ease-in-out infinite alternate;
+}
+@keyframes flare64 {
+  from {
+    opacity: 0.45;
+  }
+  to {
     opacity: 1;
   }
-  51% {
-    scale: 1.75;
+}
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(5)::before,
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(5)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--core);
+  background: radial-gradient(
+    circle at var(--core),
+    transparent 18%,
+    #ffb84566 19%,
+    white 19.3%,
+    transparent 20%
+  );
+  animation: wave64 var(--wave) ease-out infinite;
+}
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(5)::after {
+  animation-delay: calc(var(--wave) * -0.5);
+}
+@keyframes wave64 {
+  from {
+    scale: 0.22;
+  }
+  to {
+    scale: 2.1;
     opacity: 0;
   }
 }
-.story-art > i:nth-child(4) {
-  --lead-origin: 30% 95%;
-  --accent-origin: 70% 95%;
-  --lead-cycle: bow64 8s ease-in-out infinite;
-  --accent-cycle: bow64 8s 0.25s ease-in-out infinite;
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(6) {
+  inset: 0;
+  opacity: 0.55;
+  background: repeating-conic-gradient(
+    from 8deg at var(--core),
+    #fff6c4 0 0.24deg,
+    transparent 0.4deg 9deg,
+    #ff8a54 9.1deg 9.5deg,
+    transparent 9.6deg 23deg
+  );
+  mask: radial-gradient(
+    circle at var(--core),
+    transparent 12%,
+    black 37%,
+    transparent 70%
+  );
+  transform-origin: var(--core);
+  animation: crackle64 var(--pulse) linear infinite;
 }
-@keyframes bow64 {
-  28%,
-  62% {
-    transform: rotate(calc(5deg * var(--side))) scaleY(0.964);
+@keyframes crackle64 {
+  from {
+    scale: 0.82;
+    opacity: 0;
   }
+  37% {
+    opacity: 0.65;
+  }
+  to {
+    scale: 1.18;
+    opacity: 0;
+  }
+}
+[data-hit] .room:is([data-scene="2"], [data-scene="3"]) .story-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  transform-origin: var(--core);
+  background:
+    radial-gradient(
+      ellipse 20% 3% at var(--core),
+      #fff,
+      #ffef97 35%,
+      transparent
+    ),
+    radial-gradient(
+      circle at var(--core),
+      #fffdf4 2%,
+      #ffce6b 5%,
+      #ff281881 11%,
+      transparent 22%
+    );
+  animation: surge64 0.45s ease-out both;
+}
+@keyframes surge64 {
+  from {
+    transform: translateX(-26%) scale(0.55, 0.3);
+    opacity: 0;
+  }
+  24% {
+    transform: translateX(-13%) scale(1.1, 0.45);
+    opacity: 0.92;
+  }
+  55% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+/* Dawn: soften the push-in, let the scarf lift and the column breathe. */
+.story-art > i:nth-child(4) {
+  --pan: translateX(1%) scale(1.085);
+  --pan-time: 12s;
+  --lead-origin: 24% 85%;
+  --lead-move: skewX(0.7deg) scaleY(1.009);
+  --accent-origin: 50% 45%;
+  --accent-move: scale(1.05, 1.02);
+  --accent-time: 2s;
+}
+.room[data-scene="4"] .story-art i:nth-child(5) {
+  background: radial-gradient(ellipse 8% 72% at 50% 0, #ffdf82, transparent);
+  mix-blend-mode: screen;
+  animation: flare64 2.3s ease-in-out infinite alternate;
 }
 .room[data-scene="4"] .story-art i:nth-child(6) {
-  inset: -232px -174px 0 0;
-  background:
-    radial-gradient(ellipse 6px 3px at 30% 30%, #af121a 56%, transparent) 0 0 /
-      174px 116px,
-    radial-gradient(ellipse 4px 7px at 80% 70%, #f43c29 42%, transparent) 0 0 /
-      87px 232px;
-  animation: petals64 12s linear infinite;
-}
-@keyframes petals64 {
-  to {
-    transform: translate3d(174px, 232px, 0);
-  }
+  animation-duration: 11s;
 }

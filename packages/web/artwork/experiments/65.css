@@ -122,22 +122,16 @@
   background: repeating-conic-gradient(
     from -12deg,
     #ffad5b 0 24deg,
-    transparent 24deg 90deg
+    transparent 24.3deg 27deg,
+    #ffcc85 27.3deg 29deg,
+    transparent 29.3deg 90deg
   );
-  mask: radial-gradient(transparent 68%, #000 68.5%);
-  animation: lock65 1s ease-out infinite;
+  mask: radial-gradient(transparent 69%, #000 69.5%);
+  animation: orbit65 14s linear infinite;
 }
-@keyframes lock65 {
-  from {
-    rotate: -12deg;
-    scale: 1.08;
-    opacity: 0.45;
-  }
-  28%,
-  100% {
-    rotate: 0deg;
-    scale: 1;
-    opacity: 1;
+@keyframes orbit65 {
+  to {
+    transform: rotate(1turn);
   }
 }
 .room[data-scene="3"] .story-art i:nth-child(6) {
