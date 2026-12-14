@@ -1,6 +1,6 @@
-import * as Game from "@starter/core/game";
-import { Admission, Failure, Nickname } from "@starter/core/protocol";
-import type { AdmissionData, FailureData } from "@starter/core/protocol";
+import * as Game from "@word-rally/core/game";
+import { Admission, Failure, Nickname } from "@word-rally/core/protocol";
+import type { AdmissionData, FailureData } from "@word-rally/core/protocol";
 import { Array as Arr, DateTime, Effect, Schema } from "effect";
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));

@@ -22,11 +22,11 @@ const scope = process.env["WORD_RALLY_MUTATION_SCOPE"];
 export default defineConfig({
   resolve: {
     alias: {
-      "@starter/core/game": core("game/campaign.ts"),
-      "@starter/core/puzzle": core("puzzle/rack.ts"),
-      "@starter/core/catalog": core("puzzle/catalog.ts"),
-      "@starter/core/protocol": core("protocol/wire.ts"),
-      "@starter/core/scoring": core("scoring/points.ts"),
+      "@word-rally/core/game": core("game/campaign.ts"),
+      "@word-rally/core/puzzle": core("puzzle/rack.ts"),
+      "@word-rally/core/catalog": core("puzzle/catalog.ts"),
+      "@word-rally/core/protocol": core("protocol/wire.ts"),
+      "@word-rally/core/scoring": core("scoring/points.ts"),
     },
   },
   test: {

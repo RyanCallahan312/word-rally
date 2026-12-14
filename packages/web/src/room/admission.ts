@@ -5,8 +5,8 @@ import {
   Failure,
   Grant,
   Nickname,
-} from "@starter/core/protocol";
-import type { AdmissionData } from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
+import type { AdmissionData } from "@word-rally/core/protocol";
 import { Effect, Option, Schema, Struct } from "effect";
 import type { HttpClient } from "effect/http";
 import { HttpClientRequest, HttpClientResponse } from "effect/http";

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 import { BunRuntime, BunStdio } from "@effect/platform-bun";
-import { Theme } from "@starter/core/protocol";
-import type { Code, ThemeData } from "@starter/core/protocol";
+import { Theme } from "@word-rally/core/protocol";
+import type { Code, ThemeData } from "@word-rally/core/protocol";
 import { Console, Deferred, Effect, MutableList, String as Str } from "effect";
 import type {
   ConsoleMessage,

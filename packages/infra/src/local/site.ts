@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os";
 
 import { BunHttpServer } from "@effect/platform-bun";
-import { Theme } from "@starter/core/protocol";
+import { Theme } from "@word-rally/core/protocol";
 import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 

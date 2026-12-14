@@ -1,4 +1,4 @@
-import { Theme } from "@starter/core/protocol";
+import { Theme } from "@word-rally/core/protocol";
 import { Schema } from "effect";
 
 // Invariant: The first theme, Classic, uses app.css alone.

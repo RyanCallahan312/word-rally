@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { it, layer } from "@effect/vitest";
-import { Theme } from "@starter/core/protocol";
+import { Theme } from "@word-rally/core/protocol";
 import { Deferred, Effect, Fiber, FileSystem, Layer } from "effect";
 import { Digest } from "effect/crypto";
 import { expect } from "vitest";

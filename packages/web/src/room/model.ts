@@ -8,8 +8,8 @@ import {
   Theme,
   ThemePool,
   Tile,
-} from "@starter/core/protocol";
-import type { ReceiptData, SnapshotData } from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
+import type { ReceiptData, SnapshotData } from "@word-rally/core/protocol";
 import {
   Array as Arr,
   Duration,

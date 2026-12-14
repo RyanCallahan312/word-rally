@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { lobby, snapshot } from "@starter/core/game";
-import { Code, Receipt, Snapshot } from "@starter/core/protocol";
+import { lobby, snapshot } from "@word-rally/core/game";
+import { Code, Receipt, Snapshot } from "@word-rally/core/protocol";
 import { DateTime, Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator, Story } from "effect/ui/testing";

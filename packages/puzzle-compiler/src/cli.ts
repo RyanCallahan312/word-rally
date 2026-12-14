@@ -1,5 +1,5 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { levels } from "@starter/core/puzzle";
+import { levels } from "@word-rally/core/puzzle";
 import {
   Array as Arr,
   Console,

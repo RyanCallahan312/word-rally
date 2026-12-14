@@ -1,4 +1,4 @@
-import type { SnapshotData, TileData } from "@starter/core/protocol";
+import type { SnapshotData, TileData } from "@word-rally/core/protocol";
 import { Array as Arr, Match, Option, Order, Struct, pipe } from "effect";
 import { Html } from "effect/ui/html";
 import { Button, Input } from "effect/ui/kit";

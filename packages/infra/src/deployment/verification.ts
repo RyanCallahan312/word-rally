@@ -100,7 +100,7 @@ export const buildRevision = Effect.gen(function* buildRevision() {
 
   // Why: The release process starts before the protocol package is built.
   const { Theme } = yield* Effect.tryPromise({
-    try: () => import("@starter/core/protocol"),
+    try: () => import("@word-rally/core/protocol"),
     catch: unreadable,
   });
 

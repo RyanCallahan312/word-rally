@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { lobby, snapshot } from "@starter/core/game";
-import { Code, Command, Receipt } from "@starter/core/protocol";
 import { LocalMachine, Machine } from "@typeonce/effect-machine";
 import { MachineTest } from "@typeonce/effect-machine/testing";
+import { lobby, snapshot } from "@word-rally/core/game";
+import { Code, Command, Receipt } from "@word-rally/core/protocol";
 import {
   DateTime,
   Deferred,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Admission, Receipt } from "@starter/core/protocol";
-import { points } from "@starter/core/scoring";
+import { Admission, Receipt } from "@word-rally/core/protocol";
+import { points } from "@word-rally/core/scoring";
 import axeSource from "axe-core";
 import { Console, Deferred, Effect, MutableList, Schema, pipe } from "effect";
 import { chromium, firefox, webkit } from "playwright-core";

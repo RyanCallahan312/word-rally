@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { lobby, snapshot } from "@starter/core/game";
-import { Code, Command, Receipt, Theme } from "@starter/core/protocol";
-import type { ThemeData, ThemePoolData } from "@starter/core/protocol";
+import { lobby, snapshot } from "@word-rally/core/game";
+import { Code, Command, Receipt, Theme } from "@word-rally/core/protocol";
+import type { ThemeData, ThemePoolData } from "@word-rally/core/protocol";
 import { DateTime, Deferred, Effect, Fiber, MutableList } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Story } from "effect/ui/testing";

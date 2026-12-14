@@ -1,10 +1,10 @@
 import type * as Rivet from "@alchemy.run/rivet";
-import { catalog } from "@starter/core/catalog";
-import * as Game from "@starter/core/game";
-import { Command, Receipt, commandJson } from "@starter/core/protocol";
-import type { CommandData, OutcomeData } from "@starter/core/protocol";
-import { Puzzle, difficulty, levels } from "@starter/core/puzzle";
-import type { PieceData, PuzzleData } from "@starter/core/puzzle";
+import { catalog } from "@word-rally/core/catalog";
+import * as Game from "@word-rally/core/game";
+import { Command, Receipt, commandJson } from "@word-rally/core/protocol";
+import type { CommandData, OutcomeData } from "@word-rally/core/protocol";
+import { Puzzle, difficulty, levels } from "@word-rally/core/puzzle";
+import type { PieceData, PuzzleData } from "@word-rally/core/puzzle";
 import type { DateTime } from "effect";
 import {
   Array as Arr,

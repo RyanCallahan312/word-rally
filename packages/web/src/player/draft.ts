@@ -1,5 +1,5 @@
-import { Letter } from "@starter/core/protocol";
-import type { TileData } from "@starter/core/protocol";
+import { Letter } from "@word-rally/core/protocol";
+import type { TileData } from "@word-rally/core/protocol";
 import {
   Array as Arr,
   Iterable,

@@ -1,4 +1,4 @@
-import { difficulty, levels } from "@starter/core/puzzle";
+import { difficulty, levels } from "@word-rally/core/puzzle";
 import { Array as Arr, Option, Schema, pipe } from "effect";
 import { CliError } from "effect/cli";
 
@@ -240,6 +240,6 @@ export class InvalidCompiledPuzzleError extends Schema.TaggedError<
   candidateId: Schema.NonEmptyString,
 }) {
   override get [CliError.userMessage]() {
-    return `Compiled puzzle ${this.candidateId} failed @starter/core Puzzle schema validation`;
+    return `Compiled puzzle ${this.candidateId} failed @word-rally/core Puzzle schema validation`;
   }
 }

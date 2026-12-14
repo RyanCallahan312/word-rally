@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 
-import { catalog } from "@starter/core/catalog";
-import { Code } from "@starter/core/protocol";
-import type { PuzzleData } from "@starter/core/puzzle";
-import { target as scoreTarget } from "@starter/core/scoring";
+import { catalog } from "@word-rally/core/catalog";
+import { Code } from "@word-rally/core/protocol";
+import type { PuzzleData } from "@word-rally/core/puzzle";
+import { target as scoreTarget } from "@word-rally/core/scoring";
 import {
   Array as Arr,
   Effect,

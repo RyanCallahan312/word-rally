@@ -1,4 +1,4 @@
-import { Code } from "@starter/core/protocol";
+import { Code } from "@word-rally/core/protocol";
 import { Effect, Layer, Option, Result, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, Url, UrlParams } from "effect/http";

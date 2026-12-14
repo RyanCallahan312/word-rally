@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { it } from "@effect/vitest";
-import { Theme } from "@starter/core/protocol";
+import { Theme } from "@word-rally/core/protocol";
 import { RpcCallError } from "alchemy/Rpc";
 import {
   Deferred,

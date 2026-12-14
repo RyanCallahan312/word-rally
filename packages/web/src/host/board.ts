@@ -1,4 +1,4 @@
-import type { SnapshotData } from "@starter/core/protocol";
+import type { SnapshotData } from "@word-rally/core/protocol";
 import {
   Array as Arr,
   Duration,

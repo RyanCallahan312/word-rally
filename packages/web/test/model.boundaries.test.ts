@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Code, Command, Receipt, Snapshot } from "@starter/core/protocol";
+import { Code, Command, Receipt, Snapshot } from "@word-rally/core/protocol";
 import { Schema, Struct } from "effect";
 
 import { Entry, Seat } from "../src/room/admission.ts";

@@ -1,6 +1,6 @@
-import { difficulty, make } from "@starter/core/puzzle";
-import type { PuzzleData } from "@starter/core/puzzle";
-import { target } from "@starter/core/scoring";
+import { difficulty, make } from "@word-rally/core/puzzle";
+import type { PuzzleData } from "@word-rally/core/puzzle";
+import { target } from "@word-rally/core/scoring";
 import {
   Array as Arr,
   Effect,

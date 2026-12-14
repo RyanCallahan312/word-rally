@@ -9,8 +9,8 @@ import {
   Snapshot,
   Theme,
   messageJson,
-} from "@starter/core/protocol";
-import type { ThemeData } from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
+import type { ThemeData } from "@word-rally/core/protocol";
 import { Deferred, Effect, MutableList, Schema } from "effect";
 import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import { PNG } from "pngjs";

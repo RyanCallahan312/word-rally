@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:effect",
-    "@starter/core": "workspace:*",
+    "@word-rally/core": "workspace:*",
     "effect": "catalog:effect"
   },
   "devDependencies": {

@@ -8,7 +8,7 @@ import {
   lobby,
   receipt,
   snapshot,
-} from "@starter/core/game";
+} from "@word-rally/core/game";
 import {
   Admission,
   Admit,
@@ -19,13 +19,13 @@ import {
   admitJson,
   commandJson,
   messageJson,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import type {
   AdmissionData,
   AdmissionResponse,
   MessageData,
-} from "@starter/core/protocol";
-import { make } from "@starter/core/puzzle";
+} from "@word-rally/core/protocol";
+import { make } from "@word-rally/core/puzzle";
 import {
   Clock,
   DateTime,

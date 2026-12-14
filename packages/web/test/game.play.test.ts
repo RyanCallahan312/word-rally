@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { Code, Snapshot } from "@starter/core/protocol";
+import { Code, Snapshot } from "@word-rally/core/protocol";
 import { Effect, Layer, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Query } from "effect/ui";

@@ -5,12 +5,12 @@ import {
   Connection,
   Failure,
   Grant,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import type {
   AdmissionData,
   FailureData,
   GrantData,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import { Effect, Layer, Redacted, Result, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";

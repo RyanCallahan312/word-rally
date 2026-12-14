@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { BunPath, BunRuntime, BunStdio } from "@effect/platform-bun";
-import { points } from "@starter/core/scoring";
+import { points } from "@word-rally/core/scoring";
 import {
   Array as Arr,
   Console,

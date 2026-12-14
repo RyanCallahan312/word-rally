@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { catalog } from "@starter/core/catalog";
-import { difficulty } from "@starter/core/puzzle";
-import type { PuzzleData } from "@starter/core/puzzle";
-import { target } from "@starter/core/scoring";
+import { catalog } from "@word-rally/core/catalog";
+import { difficulty } from "@word-rally/core/puzzle";
+import type { PuzzleData } from "@word-rally/core/puzzle";
+import { target } from "@word-rally/core/scoring";
 import { Array as Arr, Effect, Option, Random, Schema, pipe } from "effect";
 
 import { Meter, matchesBoard } from "./browser.ts";

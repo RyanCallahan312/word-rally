@@ -164,9 +164,9 @@ const build = Effect.gen(function* build() {
             name: "protocol-only",
             setup(builder) {
               builder.onResolve(
-                { filter: /^@starter\/core(?:\/|$)/u },
+                { filter: /^@word-rally\/core(?:\/|$)/u },
                 ({ path }) => {
-                  if (path !== "@starter/core/protocol") {
+                  if (path !== "@word-rally/core/protocol") {
                     throw new BuildError({ message: `Server import ${path}` });
                   }
                 }

@@ -1,3 +1,4 @@
+import { Machine } from "@typeonce/effect-machine";
 import {
   Code,
   Command,
@@ -5,8 +6,7 @@ import {
   Outcome,
   Receipt,
   Snapshot,
-} from "@starter/core/protocol";
-import { Machine } from "@typeonce/effect-machine";
+} from "@word-rally/core/protocol";
 import { Schema } from "effect";
 import type { Effect, Stream } from "effect";
 import { UiSchema } from "effect/ui";

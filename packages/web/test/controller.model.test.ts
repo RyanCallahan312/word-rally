@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Code, Command, Receipt, Snapshot } from "@starter/core/protocol";
 import { Machine } from "@typeonce/effect-machine";
 import { MachineTest } from "@typeonce/effect-machine/testing";
+import { Code, Command, Receipt, Snapshot } from "@word-rally/core/protocol";
 import { Arbitrary, Effect, Result, Schema, Struct } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";

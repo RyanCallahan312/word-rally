@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Tile } from "@starter/core/protocol";
+import { Tile } from "@word-rally/core/protocol";
 import { Arbitrary, Schema } from "effect";
 
 import {

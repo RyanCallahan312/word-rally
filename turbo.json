@@ -47,7 +47,7 @@
     },
     "//#test:tools": {
       "dependsOn": [
-        "@starter/core#test",
+        "@word-rally/core#test",
         "puzzle-compiler#test",
         "word-rally-web#test",
         "word-rally-infra#test"

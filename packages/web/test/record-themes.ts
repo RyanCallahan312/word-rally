@@ -4,8 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { catalog } from "@starter/core/catalog";
-import { decide, lobby, advance, receipt, snapshot } from "@starter/core/game";
+import { catalog } from "@word-rally/core/catalog";
+import {
+  decide,
+  lobby,
+  advance,
+  receipt,
+  snapshot,
+} from "@word-rally/core/game";
 import {
   Admit,
   Connection,
@@ -13,9 +19,9 @@ import {
   Command,
   commandJson,
   messageJson,
-} from "@starter/core/protocol";
-import type { MessageData, CommandData } from "@starter/core/protocol";
-import { make } from "@starter/core/puzzle";
+} from "@word-rally/core/protocol";
+import type { MessageData, CommandData } from "@word-rally/core/protocol";
+import { make } from "@word-rally/core/puzzle";
 import { Queue, Effect, Schema, DateTime } from "effect";
 import { chromium } from "playwright-core";
 import type { Browser, Frame, Page, WebSocketRoute } from "playwright-core";

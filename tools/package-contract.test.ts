@@ -136,9 +136,9 @@ describe("package artifact and runtime contract", () => {
 
     const script = [
       `const mod = await import(${JSON.stringify(url)});`,
-      'const wire = await import("@starter/core/protocol");',
-      'const {points} = await import("@starter/core/scoring");',
-      'const {catalog} = await import("@starter/core/catalog");',
+      'const wire = await import("@word-rally/core/protocol");',
+      'const {points} = await import("@word-rally/core/scoring");',
+      'const {catalog} = await import("@word-rally/core/catalog");',
       'if (!mod.advance || points("PLANT") !== 7 || !catalog.length || !wire.Command || "catalog" in wire) throw new Error("Invalid game exports");',
     ].join(" ");
 

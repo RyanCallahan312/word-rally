@@ -592,7 +592,7 @@ it("validates schemas, cross-field constraints, and CLI error messages strictly"
   assert.ok(Schema.is(InvalidCompiledPuzzleError)(invalidPuzzleErr));
   assert.equal(
     invalidPuzzleErr[CliError.userMessage],
-    "Compiled puzzle L1-STARE failed @starter/core Puzzle schema validation"
+    "Compiled puzzle L1-STARE failed @word-rally/core Puzzle schema validation"
   );
 });
 

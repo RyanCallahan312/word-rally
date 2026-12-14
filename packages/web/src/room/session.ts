@@ -1,3 +1,4 @@
+import { LocalMachine } from "@typeonce/effect-machine";
 import {
   Admit,
   Command as Action,
@@ -6,13 +7,12 @@ import {
   admitJson,
   commandJson,
   messageJson,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import type {
   CommandData,
   ConnectionData,
   MessageData,
-} from "@starter/core/protocol";
-import { LocalMachine } from "@typeonce/effect-machine";
+} from "@word-rally/core/protocol";
 import {
   Clock,
   Context,

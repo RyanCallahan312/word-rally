@@ -1,4 +1,4 @@
-import type { Theme } from "@starter/core/protocol";
+import type { Theme } from "@word-rally/core/protocol";
 import { Schema } from "effect";
 
 const BaseAsset = Schema.Literals([

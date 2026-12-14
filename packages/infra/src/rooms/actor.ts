@@ -1,5 +1,5 @@
 import * as Rivet from "@alchemy.run/rivet";
-import * as Game from "@starter/core/game";
+import * as Game from "@word-rally/core/game";
 import {
   Admission,
   Code,
@@ -9,14 +9,14 @@ import {
   admitJson,
   commandJson,
   messageJson,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import type {
   AdmissionData,
   CommandData,
   FailureData,
   GrantData,
   ReceiptData,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import {
   Config,
   DateTime,

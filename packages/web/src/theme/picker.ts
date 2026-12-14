@@ -1,5 +1,5 @@
-import { Theme } from "@starter/core/protocol";
-import type { ThemeData, ThemePoolData } from "@starter/core/protocol";
+import { Theme } from "@word-rally/core/protocol";
+import type { ThemeData, ThemePoolData } from "@word-rally/core/protocol";
 import { Array as Arr } from "effect";
 import { Button } from "effect/ui/kit";
 

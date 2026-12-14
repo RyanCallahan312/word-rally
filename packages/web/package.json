@@ -10,8 +10,8 @@
   "dependencies": {
     "@fontsource-variable/nunito": "5.2.7",
     "@fontsource/lilita-one": "5.2.6",
-    "@starter/core": "workspace:*",
     "@typeonce/effect-machine": "catalog:effect",
+    "@word-rally/core": "workspace:*",
     "effect": "catalog:effect",
     "qrcode-generator": "2.0.4",
     "three": "0.183.2"

@@ -24,7 +24,7 @@
       },
     },
     "packages/core": {
-      "name": "@starter/core",
+      "name": "@word-rally/core",
       "version": "0.0.0",
       "dependencies": {
         "@typeonce/effect-machine": "catalog:effect",
@@ -48,9 +48,9 @@
         "@distilled.cloud/cloudflare": "catalog:infrastructure",
         "@effect/platform-bun": "catalog:effect",
         "@effect/vitest": "catalog:testing",
-        "@starter/core": "workspace:*",
         "@types/bun": "catalog:typescript",
         "@varlock/proton-pass-plugin": "catalog:tooling",
+        "@word-rally/core": "workspace:*",
         "alchemy": "catalog:infrastructure",
         "effect": "catalog:effect",
         "typescript": "catalog:typescript",
@@ -62,7 +62,7 @@
       "name": "puzzle-compiler",
       "dependencies": {
         "@effect/platform-bun": "catalog:effect",
-        "@starter/core": "workspace:*",
+        "@word-rally/core": "workspace:*",
         "effect": "catalog:effect",
       },
       "devDependencies": {
@@ -77,8 +77,8 @@
       "dependencies": {
         "@fontsource-variable/nunito": "5.2.7",
         "@fontsource/lilita-one": "5.2.6",
-        "@starter/core": "workspace:*",
         "@typeonce/effect-machine": "catalog:effect",
+        "@word-rally/core": "workspace:*",
         "effect": "catalog:effect",
         "qrcode-generator": "2.0.4",
         "three": "0.183.2",
@@ -599,8 +599,6 @@
 
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 
-    "@starter/core": ["@starter/core@workspace:packages/core"],
-
     "@stryker-mutator/api": ["@stryker-mutator/api@10.1.1", "", { "dependencies": { "mutation-testing-metrics": "3.8.4", "mutation-testing-report-schema": "3.8.4", "tslib": "~2.8.0", "typed-inject": "~5.0.0" } }, "sha512-3s/ECsrD1Tf1WEB7amBk0HxjN7zgkabKvmqnI2C831rTNszJ6o2HoV9PVxtElDEWxb2+t4iavK5x25G+DTUOUA=="],
 
     "@stryker-mutator/core": ["@stryker-mutator/core@10.1.1", "", { "dependencies": { "@inquirer/prompts": "^8.0.0", "@stryker-mutator/api": "10.1.1", "@stryker-mutator/instrumenter": "10.1.1", "@stryker-mutator/util": "10.1.1", "ajv": "~8.20.0", "chalk": "~5.6.0", "commander": "~14.0.0", "diff-match-patch": "1.0.5", "emoji-regex": "~10.6.0", "execa": "~9.6.0", "json-rpc-2.0": "^1.7.0", "lodash.groupby": "~4.6.0", "minimatch": "~10.2.4", "mutation-server-protocol": "~0.4.0", "mutation-testing-elements": "3.8.4", "mutation-testing-metrics": "3.8.4", "mutation-testing-report-schema": "3.8.4", "npm-run-path": "~6.0.0", "progress": "~2.0.3", "rxjs": "~7.8.1", "semver": "^7.6.3", "source-map": "~0.7.4", "tree-kill": "~1.2.2", "tslib": "2.8.1", "typed-inject": "~5.0.0", "typed-rest-client": "~2.3.0" }, "bin": { "stryker": "bin/stryker.js" } }, "sha512-4xJAOCw9utJMLyrTk9gINi434tBxnyuwt8lU/InyoKagKd2/zh/2ui7ncWoD0qZeJrxClYzblg8iUh5ewBAB3Q=="],
@@ -712,6 +710,8 @@
     "@vitest/spy": ["@vitest/spy@5.1.2", "", {}, "sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA=="],
 
     "@webgpu/types": ["@webgpu/types@0.1.74", "", {}, "sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA=="],
+
+    "@word-rally/core": ["@word-rally/core@workspace:packages/core"],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 

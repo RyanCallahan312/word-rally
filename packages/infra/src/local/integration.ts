@@ -1,5 +1,5 @@
 import { BunSocket } from "@effect/platform-bun";
-import { catalog } from "@starter/core/catalog";
+import { catalog } from "@word-rally/core/catalog";
 import {
   Admission,
   AdmissionResponse,
@@ -11,15 +11,15 @@ import {
   admitJson,
   commandJson,
   messageJson,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import type {
   AdmissionData,
   CommandData,
   ConnectionData,
   MessageData,
   SnapshotData,
-} from "@starter/core/protocol";
-import { points } from "@starter/core/scoring";
+} from "@word-rally/core/protocol";
+import { points } from "@word-rally/core/scoring";
 import {
   Array as Arr,
   Console,

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { catalog } from "@starter/core/catalog";
-import * as Game from "@starter/core/game";
-import { Command, Admission } from "@starter/core/protocol";
-import { Puzzle, levels, make } from "@starter/core/puzzle";
-import type { PuzzleData } from "@starter/core/puzzle";
+import { catalog } from "@word-rally/core/catalog";
+import * as Game from "@word-rally/core/game";
+import { Command, Admission } from "@word-rally/core/protocol";
+import { Puzzle, levels, make } from "@word-rally/core/puzzle";
+import type { PuzzleData } from "@word-rally/core/puzzle";
 import {
   DateTime,
   Effect,

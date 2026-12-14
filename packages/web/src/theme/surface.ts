@@ -1,4 +1,4 @@
-import type { ThemeData } from "@starter/core/protocol";
+import type { ThemeData } from "@word-rally/core/protocol";
 import { Context, Effect, Stream, Schema } from "effect";
 import type { Scope } from "effect";
 import { Subscription } from "effect/ui";

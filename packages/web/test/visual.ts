@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 
-import { advance, decide, lobby, snapshot } from "@starter/core/game";
-import type { PlanningError } from "@starter/core/game";
-import { Code, Command, Connection, messageJson } from "@starter/core/protocol";
-import { make } from "@starter/core/puzzle";
+import { advance, decide, lobby, snapshot } from "@word-rally/core/game";
+import type { PlanningError } from "@word-rally/core/game";
+import {
+  Code,
+  Command,
+  Connection,
+  messageJson,
+} from "@word-rally/core/protocol";
+import { make } from "@word-rally/core/puzzle";
 import { DateTime, Deferred, Effect, FileSystem, Path, Schema } from "effect";
 import type { Cause } from "effect";
 import pixelmatch from "pixelmatch";

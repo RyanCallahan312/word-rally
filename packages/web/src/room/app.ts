@@ -1,5 +1,5 @@
-import { Command } from "@starter/core/protocol";
-import type { CommandData, SnapshotData } from "@starter/core/protocol";
+import { Command } from "@word-rally/core/protocol";
+import type { CommandData, SnapshotData } from "@word-rally/core/protocol";
 import { Array as Arr, Boolean as Bool, Clock, Equal, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Subscription, UiStruct } from "effect/ui";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import * as Game from "@starter/core/game";
+import * as Game from "@word-rally/core/game";
 import {
   Admission,
   Admit,
@@ -11,13 +11,13 @@ import {
   admitJson,
   commandJson,
   messageJson,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import type {
   AdmissionData,
   CommandData,
   GrantData,
   MessageData,
-} from "@starter/core/protocol";
+} from "@word-rally/core/protocol";
 import {
   Cause,
   ConfigProvider,
