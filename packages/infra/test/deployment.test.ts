@@ -1,10 +1,16 @@
 import { layer } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option, Redacted, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { expect } from "vitest";
 
 import { SmokeError, verifyGateway } from "../src/deployment/smoke.ts";
-import { previewStage, targetFor } from "../src/deployment/target.ts";
+import {
+  InvalidStage,
+  previewStage,
+  stackName,
+  Target,
+  targetFor,
+} from "../src/deployment/target.ts";
 import { httpFixture } from "./support/http-fixture.ts";
 
 const loginRedirect = (hostname: string) =>
@@ -59,9 +65,75 @@ layer(Digest.layerWebCrypto)((test) => {
           "preview-*.bad",
           "preview-../production",
           "preview-a.b",
+          "prefix-preview-room",
+          "preview-room-",
+          "preview--room",
         ]) {
-          yield* Effect.flip(targetFor(invalid));
+          const error = yield* Effect.flip(targetFor(invalid));
+          expect(error).toBeInstanceOf(InvalidStage);
+          expect(Schema.is(InvalidStage)(error)).toBe(true);
+          expect(Redacted.isRedacted(error.cause)).toBe(true);
+          expect(error.message).toContain("bun run plan:preview");
         }
+      })
+  );
+
+  test.effect(
+    "an invalid stage yields a recoverable diagnostic without echoing the supplied value",
+    () =>
+      Effect.gen(function* privateStage() {
+        const input = "preview-branch/private-stage-value";
+
+        const failure = yield* targetFor(input).pipe(
+          Effect.catchTag("InvalidStage", Effect.succeed)
+        );
+
+        expect(failure).toBeInstanceOf(InvalidStage);
+        expect(String(failure)).toContain("bun run plan:preview");
+        expect(String(failure)).not.toContain(input);
+        expect(JSON.stringify(failure)).not.toContain(input);
+      })
+  );
+
+  test.effect(
+    "preserves short DNS labels and disambiguates lookalike preview digests",
+    () =>
+      Effect.gen(function* labels() {
+        expect(stackName).toBe("word-rally");
+
+        for (const branch of [
+          "a",
+          "9",
+          "a--f",
+          "a--0123456789ab-more",
+          "a--zzzzzzzzzzzz",
+        ]) {
+          const stage = yield* previewStage(branch);
+          expect(stage).toBe(`preview-${branch}`);
+          const target = yield* targetFor(stage);
+          expect(target.stage).toBe(stage);
+          expect(target.hostname).toBe(
+            `${branch}-preview-wordrally.devryan.io`
+          );
+          expect(
+            Option.isNone(
+              Schema.decodeOption(Target)({ ...target, stage: "local" })
+            )
+          ).toBe(true);
+        }
+
+        expect(yield* previewStage("a--0123456789ab")).toMatch(
+          /^preview-a-0123456789ab--[0-9a-f]{12}$/u
+        );
+        expect(yield* previewStage("feature/_Beta__")).toMatch(
+          /^preview-feature-beta--[0-9a-f]{12}$/u
+        );
+        expect(yield* previewStage(`${"a".repeat(30)}/test`)).toMatch(
+          /^preview-a{30}--[0-9a-f]{12}$/u
+        );
+        expect(Option.isNone(Schema.decodeUnknownOption(Target)({}))).toBe(
+          true
+        );
       })
   );
 

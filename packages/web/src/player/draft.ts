@@ -1,82 +1,96 @@
+import { Letter } from "@starter/core/protocol";
 import type { TileData } from "@starter/core/protocol";
-import { Schema } from "effect";
+import {
+  Array as Arr,
+  Iterable,
+  Option,
+  Result,
+  Schema,
+  String as Str,
+  Struct,
+  pipe,
+} from "effect";
+import { UiStruct } from "effect/ui";
 
-const letter = Schema.String.check(Schema.isPattern(/^[A-Z]$/u));
+const isLetter = Schema.is(Letter);
+const Picked = Schema.Struct({ id: Schema.Int, face: Letter });
 
 export const Draft = Schema.Struct({
   order: Schema.Array(Schema.Int),
-  picked: Schema.Array(Schema.Struct({ id: Schema.Int, face: letter })),
+  picked: Schema.Array(Picked),
   picker: Schema.NullOr(Schema.Int),
 });
 
 export type DraftData = typeof Draft.Type;
 
-export const fresh = (tiles: readonly TileData[] = []): DraftData => ({
-  order: tiles.map((t) => t.id),
-  picked: [],
-  picker: null,
-});
+export const fresh = (tiles: readonly TileData[] = []) =>
+  Draft.make({
+    order: pipe(tiles, Arr.map(Struct.get("id"))),
+    picked: [],
+    picker: null,
+  });
 
 export const word = (draft: DraftData) =>
-  draft.picked.map((t) => t.face).join("");
+  pipe(draft.picked, Arr.map(Struct.get("face")), Arr.join(""));
+
+export const isPicked = (picked: DraftData["picked"], id: number) =>
+  pipe(
+    picked,
+    Arr.some((tile) => tile.id === id)
+  );
 
 export const tap = (draft: DraftData, id: number, face: string) => {
-  if (draft.picked.some((t) => t.id === id)) {
+  if (isPicked(draft.picked, id)) {
     return draft;
   }
 
-  if (!Schema.is(letter)(face)) {
-    return { ...draft, picker: id };
+  if (!isLetter(face)) {
+    return UiStruct.evolve(draft, { picker: id });
   }
 
-  return { ...draft, picked: [...draft.picked, { id, face }], picker: null };
+  return UiStruct.evolve(draft, {
+    picked: Arr.append({ id, face }),
+    picker: null,
+  });
 };
-
-const wild = Schema.is(Schema.Literal("?"));
 
 export const typeWord = (
   tiles: readonly TileData[],
   draft: DraftData,
   value: string
 ) => {
-  const picked: DraftData["picked"][number][] = [];
-  const used = new Set<number>();
+  const letters = Iterable.filter(Str.toUpperCase(value), isLetter);
 
-  for (const face of value.toUpperCase()) {
-    if (!Schema.is(letter)(face)) {
-      continue;
-    }
+  const pick = (picked: DraftData["picked"], face: string) => {
+    const matches = (wanted: string) => (tile: Pick<TileData, "id" | "face">) =>
+      tile.face === wanted && !isPicked(picked, tile.id);
 
-    const previous = draft.picked[picked.length];
-    const free = (tile: TileData) => !used.has(tile.id);
-    const exact = tiles.find((tile) => free(tile) && tile.face === face);
+    // Invariant: preserve tapped tile identities across reveals and edits.
+    return Arr.get(draft.picked, picked.length).pipe(
+      Option.filter(matches(face)),
+      Option.orElse(() => Arr.findFirst(tiles, matches(face))),
+      Option.orElse(() => Arr.findFirst(tiles, matches("?"))),
+      Option.match({
+        onNone: () => picked,
+        onSome: ({ id }) => Arr.append(picked, { id, face }),
+      })
+    );
+  };
 
-    const candidate =
-      exact ?? tiles.find((tile) => free(tile) && wild(tile.face));
-
-    const id =
-      previous && previous.face === face && !used.has(previous.id)
-        ? previous.id
-        : candidate?.id;
-
-    if (id !== undefined) {
-      used.add(id);
-      picked.push({ id, face });
-    }
-  }
-
-  return { ...draft, picked, picker: null };
+  return UiStruct.evolve(draft, {
+    picked: Iterable.reduce(letters, [], pick),
+    picker: null,
+  });
 };
 
-export const shuffle = (draft: DraftData) => {
-  const [first, ...rest] = draft.order;
+export const shuffle = (draft: DraftData) =>
+  Arr.matchLeft(draft.order, {
+    onEmpty: () => draft,
+    onNonEmpty: (first, rest) => {
+      const [even, odd] = Arr.partition(rest, (id, index) =>
+        index % 2 === 0 ? Result.succeed(id) : Result.fail(id)
+      );
 
-  if (first === undefined) {
-    return draft;
-  }
-
-  const odd = rest.filter((_, i) => i % 2 === 1);
-  const even = rest.filter((_, i) => i % 2 === 0);
-
-  return { ...draft, order: [...even, ...odd, first] };
-};
+      return UiStruct.evolve(draft, { order: [...even, ...odd, first] });
+    },
+  });

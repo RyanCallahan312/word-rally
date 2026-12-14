@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 308">
+<title>Rip Riot cut paper eye</title>
+<defs>
+<pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)"><path d="M0 0V5" stroke="#f6f0e0" stroke-width="3"/></pattern>
+<pattern id="halftone" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(23)"><circle cx="3" cy="3" r="2" fill="#1b1718"/></pattern>
+</defs>
+<path fill="#d2fd2d" d="M5 172 34 130 105 62 184 36 234 33 314 73 392 130 426 160 403 185 356 232 290 271 224 294 135 269 44 207Z"/>
+<path fill="url(#halftone)" d="M11 160 130 61 298 76 410 143 365 209 222 289 178 260 68 208Z"/>
+<path fill="#1b1718" d="M17 168Q106 54 215 59T402 158Q239 360 17 168"/>
+<path fill="#f6f0e0" d="M44 169Q141 62 227 84T387 157Q258 311 44 169"/>
+<path fill="url(#halftone)" d="M45 168Q225 11 390 159L339 149Q220 109 86 174Z"/>
+<circle cx="210" cy="163" r="84" fill="#191616"/>
+<circle cx="210" cy="163" r="74" fill="url(#hatch)"/>
+<circle cx="210" cy="163" r="57" fill="#191616"/>
+<path d="m210 112 12 29 36 2-27 21 5 37-29-20-29 19 9-32-23-26 31 2Z" fill="#ff4c98"/>
+<path d="M72 108 25 59M112 79 87 28M167 69 157 12M222 63 228 9M285 78 305 23M333 103 367 46M371 131l39-36" fill="none" stroke="#f6f0e0" stroke-width="9"/>
+</svg>

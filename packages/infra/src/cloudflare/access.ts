@@ -4,7 +4,7 @@ import { Config, Effect, Redacted, Schema } from "effect";
 import type { Target } from "../deployment/target.ts";
 
 const Email = Schema.String.check(
-  Schema.isPattern(/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/u)
+  Schema.isPattern(/^[^@\s,;*]+@[^@\s,;*]+\.[^@\s,;*]+$/u)
 );
 
 export const isAccessLogin = (
@@ -20,6 +20,9 @@ export const isAccessLogin = (
 
   return (
     url.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    url.port === "" &&
     url.hostname.endsWith(".cloudflareaccess.com") &&
     url.pathname === `/cdn-cgi/access/login/${hostname}`
   );

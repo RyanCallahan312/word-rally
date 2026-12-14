@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 55" preserveAspectRatio="none">
+<defs><g id="car"><path d="M0 48V11Q0 3 7 3H141Q148 3 148 11V48Z" fill="#9e3438" stroke="#0d1a31" stroke-width="3"/><path fill="#f6cb83" d="M2 10H146V32H2Z"/><path d="M5 21H142" stroke="#14223e" stroke-width="16" stroke-dasharray="3 13"/><path d="M4 41H144" stroke="#f6cb83" stroke-width="2"/><path stroke="#111c34" stroke-width="7" d="M13 51H39M110 51H137"/></g></defs>
+<use href="#car" transform="translate(0 0) "/>
+<use href="#car" transform="translate(152 0) "/>
+<use href="#car" transform="translate(304 0) "/>
+<path d="M451 3L464 6 478 25V49H451V44H457V11Z" fill="#a32030" stroke="#102441" stroke-width="3"/>
+<circle cx="477" cy="31" r="5" fill="#fff6bb"/>
+</svg>

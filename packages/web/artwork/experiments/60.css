@@ -1,0 +1,309 @@
+/* Midnight Matinée | A watchful cat grins above a crooked town where each answer lights a new row of film. */
+@import url("/art/museum.css");
+:root {
+  --scene: #151416 url("/art/v60-night.svg") center/100% 100% no-repeat;
+  --panel: #141216;
+  --fg: #fff2c9;
+  --rule: #e2d6ac;
+  --gold: #f8ebbc;
+  --accent-ink: #130e10;
+  --display: bold 1.4rem/1 Georgia, serif;
+  --depth3d: 14px;
+  --left3d: #8e8365;
+  --right3d: #8a795e;
+  --top3d: #dac28d;
+  --bottom3d: #64513d;
+  --back3d: #131014;
+}
+header {
+  color: #141114;
+}
+header b {
+  font-size: 1.7rem;
+  transform: rotate(-5deg) skewX(-12deg);
+  font-variant: small-caps;
+}
+.room header .link,
+header span {
+  background: #161316;
+  color: #fff1cb;
+  transform: rotate(-3deg);
+  border-radius: 0;
+}
+.room header .link:last-child {
+  transform: rotate(3deg);
+}
+.room .card {
+  outline: 1px solid var(--gold);
+  outline-offset: -7px;
+  box-shadow: 8px 9px #0a0908;
+}
+.board {
+  background: none;
+  border: none;
+  position: relative;
+  margin: 0 auto;
+  padding: 0 1%;
+}
+.board .stats {
+  background: #141115;
+  padding: 1.4vh 2.4vw;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 5px #080907;
+}
+.board .stats h2 {
+  font-style: italic;
+}
+.board .rack {
+  perspective: 830px;
+  gap: 4px;
+}
+.rack .tile {
+  border: 2px solid #151116;
+  border-radius: 7% 7% 38% 31%;
+  font-family: Georgia, serif;
+  color: #181215;
+  box-shadow: inset 0 0 9px #ad9362;
+  transform: rotateY(calc(10deg + 20deg * var(--mx, 0)))
+    rotateX(calc(-19deg + 10deg * var(--my, 0)));
+}
+.rack .tile:nth-child(even) {
+  border-radius: 1px 1px 54% 21%;
+}
+.rack .tile small {
+  right: 18%;
+  bottom: 13%;
+}
+.rack .tile:disabled {
+  background: #d54139;
+  color: white;
+  opacity: 1;
+}
+.board:not(.done) .rack {
+  margin: 15vh auto 2vh;
+}
+.board:not(.done) .tile {
+  --off: calc(var(--index, 0) - (var(--letters, 6) - 1) * 0.5);
+  width: min(7.3vw, 11vh);
+  font-size: min(4.71vw, 7.15vh);
+  transform-origin: 50% 0;
+  transform: translateY(calc(-0.27vh * var(--off) * var(--off)))
+    rotate(calc(-5deg * var(--off)))
+    rotateX(calc(-19deg + 10deg * var(--my, 0)))
+    rotateY(calc(9deg * var(--off) + 12deg * var(--mx, 0)));
+}
+[data-hit] .board .tile {
+  animation: grin60 0.44s ease-out;
+}
+@keyframes grin60 {
+  50% {
+    translate: 0 -12px;
+  }
+}
+.board .clue {
+  font:
+    italic 1.06rem Georgia,
+    serif;
+  letter-spacing: 0;
+}
+.board .slots {
+  width: min(88%, 960px);
+  gap: 0 8px;
+  border: 10px solid #141114;
+  border-left: 12px dashed #f7e9c4;
+  border-right: 12px dashed #f7e9c4;
+  outline: 6px solid #141114;
+  background: #141114;
+  padding: 0 12px;
+}
+.board .slot {
+  padding: 0.6vh 0;
+  background: #272427;
+  border: 1px solid #141114;
+  border-bottom: 1px dashed #f2e2bb66;
+  border-radius: 0;
+}
+.board .slot b {
+  font:
+    italic bold clamp(17px, 3.2vh, 26px)/1 Georgia,
+    serif;
+  letter-spacing: 0.04em;
+}
+.board .slot small {
+  font:
+    400 clamp(12px, 1.9vh, 16px)/1.1 Georgia,
+    serif;
+}
+.board .slot.found {
+  background: #fff1c8;
+  transform: rotate(-1.5deg);
+}
+.board .slot.found:nth-child(even) {
+  transform: rotate(1.5deg);
+}
+.board.done {
+  background: #141114;
+  padding: 8px 2%;
+}
+.board.done .stats {
+  box-shadow: none;
+}
+.room .countdown h2 {
+  transform: rotate(-4deg);
+}
+.room .countdown strong {
+  transform: skew(-9deg);
+}
+.small .phone .rack {
+  perspective: 500px;
+  row-gap: 10px;
+}
+.small .phone .tile {
+  --depth3d: 9px;
+}
+.small .personal {
+  transform: rotate(-2deg);
+}
+@media (max-width: 800px) {
+  .room header b {
+    font-size: 1rem;
+  }
+  .room .board {
+    background: #141114;
+    padding: 6px;
+  }
+  .board:not(.done) .rack {
+    margin: 4vh auto;
+  }
+  .board:not(.done) .tile {
+    width: 13vw;
+    font-size: 8vw;
+  }
+  .board .slots {
+    width: 98%;
+    border-width: 6px;
+    padding: 0;
+  }
+  .room.small .phone {
+    margin-top: 23vh;
+  }
+  .room .card.phone:has(.picker) {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 680px) {
+  .room.small .phone {
+    margin-top: 4vh;
+  }
+}
+
+/* Open one eye, then the other, before the storm rolls in. */
+.story-art {
+  --frame: center/100% 100% no-repeat;
+  background: #151416 url("/art/v60-night.svg") var(--frame);
+}
+.story-art > i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition:
+    opacity 0.55s,
+    clip-path 0.58s,
+    scale 0.4s;
+}
+.story-art > i:first-child {
+  opacity: calc(var(--charge) * 0.86);
+  background: linear-gradient(
+    110deg,
+    #ec5123,
+    #482049 35%,
+    #782433 68%,
+    #d91b2a
+  );
+  mix-blend-mode: multiply;
+}
+.story-art > i:nth-child(2) {
+  opacity: 1;
+  clip-path: inset(0);
+  background: url("/art/v60-lids.svg") var(--frame);
+}
+.room[data-scene="1"] .story-art > i:nth-child(2) {
+  clip-path: inset(0 0 0 50%);
+}
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(2) {
+  clip-path: inset(0 0 0 100%);
+}
+.story-art > i:nth-child(3) {
+  background: url("/art/v60-eyes.svg") var(--frame);
+  filter: drop-shadow(0 0 5px #ffbf00) drop-shadow(0 0 22px #ff5f26);
+}
+.room[data-scene="1"] .story-art > i:nth-child(3) {
+  clip-path: inset(0 50% 0 0);
+  opacity: 0.76;
+}
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(3) {
+  opacity: 1;
+  clip-path: inset(0);
+}
+.room[data-scene="4"] .story-art > i:nth-child(3) {
+  filter: drop-shadow(0 0 9px #58e3ff) drop-shadow(0 0 34px #00eeff);
+}
+.story-art > i:nth-child(4) {
+  background: url("/art/v60-storm.svg") center/cover no-repeat;
+  filter: drop-shadow(0 0 16px #ff963f);
+  clip-path: inset(0 0 100% 0);
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:nth-child(4) {
+  opacity: 1;
+  clip-path: inset(0);
+}
+.story-art > i:nth-child(5) {
+  background: repeating-conic-gradient(
+    from 3deg at 50% 27%,
+    #ffc 0 0.5deg,
+    transparent 1deg 13deg
+  );
+  mask: radial-gradient(ellipse at 50% 27%, transparent 35%, black 88%);
+}
+.room[data-scene="4"] .story-art > i:nth-child(5) {
+  opacity: 0.83;
+}
+.room[data-scene="4"] .story-art > i:first-child {
+  background: linear-gradient(150deg, #2052b5, #104865 46%, #453484);
+}
+.room:not([data-scene="0"]) header b {
+  color: #ffedbc;
+  text-shadow: 2px 2px 0 #100d17;
+  -webkit-text-stroke: 4px #100d17;
+  paint-order: stroke;
+}
+.room[data-scene="4"] .board .slot.found {
+  box-shadow: inset 0 0 0 3px #39e2ee;
+}
+@media (max-width: 800px) {
+  .room.small .story-art {
+    --frame: center top/auto 58vh no-repeat;
+  }
+  .room.small .story-art > i:nth-child(4) {
+    background-size: 100% auto;
+    background-position: center top;
+  }
+  .room.small .phone {
+    margin-top: max(0px, calc(20vh - 60px));
+  }
+  .room.small header b {
+    color: #ffe9b7;
+    text-shadow: 2px 2px #100d17;
+    -webkit-text-stroke: 4px #100d17;
+    paint-order: stroke;
+  }
+}
+@media (max-height: 690px) {
+  .room.small .phone .rack {
+    margin: 16px auto;
+  }
+}

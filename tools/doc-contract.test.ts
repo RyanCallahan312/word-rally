@@ -117,7 +117,12 @@ describe("repository doc and metadata contracts", () => {
     const rootScripts = new Set(Object.keys(rootManifest.scripts ?? {}));
 
     const workspaceScripts = new Set(
-      workspacePackages.flatMap((pkg) => Object.keys(pkg.scripts ?? {}))
+      workspacePackages.flatMap((pkg) =>
+        Object.keys(pkg.scripts ?? {}).flatMap((script) => [
+          script,
+          `${pkg.name}#${script}`,
+        ])
+      )
     );
 
     for (const task of Object.keys(turbo.tasks)) {

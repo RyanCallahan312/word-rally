@@ -1,15 +1,24 @@
 import assert from "node:assert/strict";
 
-import { it, test } from "@effect/vitest";
+import { it } from "@effect/vitest";
 import { catalog } from "@starter/core/catalog";
 import * as Game from "@starter/core/game";
 import { Command, Admission } from "@starter/core/protocol";
-import { DateTime, Effect, Schema, SynchronizedRef } from "effect";
+import {
+  DateTime,
+  Effect,
+  Option,
+  Random,
+  Schema,
+  Struct,
+  SynchronizedRef,
+} from "effect";
 import { Digest } from "effect/crypto";
 
 import { play } from "../src/rooms/play.ts";
 import {
   Room,
+  alarmFor,
   attach,
   empty,
   reconcile,
@@ -42,86 +51,508 @@ const seat = (room: RoomData, name: string) => {
 
 const host = seat(empty("game", at), "");
 
-test("counts unclaimed seats, expires reservations and rejects a ninth player", () => {
-  let room = host;
+it.effect(
+  "saved reservations require the full room, seat and ticket before they can be restored",
+  () =>
+    Effect.gen(function* savedReservations() {
+      const reservation = reserve(host, join("Ada"), "ada", "fresh", at);
+      const saved = yield* Schema.encodeEffect(Room)(reservation.room);
+      const [display, pending] = saved.seats;
+      assert.ok(display && pending?.ticket);
+      const { ticket } = pending;
+      const decode = Schema.decodeUnknownOption(Room);
+      const restored = yield* Schema.decodeEffect(Room)(saved);
+      assert.equal(alarmFor(restored), 60_000);
+      assert.equal(
+        attach(restored, ticket.digest, "new", at)?.game.players[0]?.name,
+        "Ada"
+      );
 
-  for (let i = 0; i < 7; i += 1) {
-    room = seat(room, `Player${i}`);
-  }
+      for (const field of Struct.keys(saved)) {
+        assert.ok(Option.isNone(decode(Struct.omit(saved, [field]))), field);
+      }
 
-  const last = reserve(room, join("Last"), "last", "ticket", at).room;
-  assert.equal(
-    reserve(last, join("last"), "other", "next", at).reply,
-    "Name taken"
-  );
-  assert.equal(
-    reserve(last, join("Ninth"), "other", "next", at).reply,
-    "Room full"
-  );
-  const freed = reconcile(last, DateTime.add(at, { minutes: 1 }), []);
-  assert.equal(freed.seats.length, 8);
-  assert.equal(attach(freed, "ticket", "late", at), undefined);
-  assert.equal(
-    reconcile(last, DateTime.add(at, { minutes: 30 }), []).game.phase,
-    "Expired"
-  );
+      for (const field of Struct.keys(pending)) {
+        assert.ok(
+          Option.isNone(
+            decode({
+              ...saved,
+              seats: [display, Struct.omit(pending, [field])],
+            })
+          ),
+          field
+        );
+      }
+
+      for (const malformed of [
+        Struct.omit(ticket, ["digest"]),
+        Struct.omit(ticket, ["until"]),
+        { ...ticket, digest: "" },
+        { ...ticket, until: "tomorrow" },
+        "consumed",
+      ]) {
+        assert.ok(
+          Option.isNone(
+            decode({
+              ...saved,
+              seats: [display, { ...pending, ticket: malformed }],
+            })
+          )
+        );
+      }
+
+      for (const malformed of [
+        { ...pending, claimed: "false" },
+        { ...pending, player: "" },
+        { ...pending, socket: "" },
+        { ...pending, credential: null },
+        { ...pending, window: "now" },
+        { ...pending, count: -1 },
+        { ...pending, count: 1.5 },
+      ]) {
+        assert.ok(
+          Option.isNone(decode({ ...saved, seats: [display, malformed] }))
+        );
+      }
+    })
+);
+
+const journal = (
+  history = new Map<string, unknown>()
+): Parameters<typeof play>[0] => ({
+  read: (key) => Effect.sync(() => history.get(key)),
+  record: (key, entry) =>
+    Effect.sync(() => {
+      history.set(key, entry);
+    }),
 });
 
-test("replay releases former players and unclaimed seats while retaining disconnected players", () => {
-  const joined = seat(seat(host, "Jay"), "June");
-  const pending = reserve(joined, join("Late"), "held", "unused", at).room;
+it.effect(
+  "the saved roster preserves distinct lowercase names across a Unicode uppercase collision",
+  () =>
+    Effect.gen(function* caseFolding() {
+      const current = seat(seat(host, "Maß"), "Mass");
+      const archived = yield* Schema.encodeEffect(Room)(current);
+      const restored = yield* Schema.decodeEffect(Room)(archived);
+      assert.deepEqual(
+        restored.game.players.map((player) => player.name),
+        ["Maß", "Mass"]
+      );
+      assert.equal(
+        reserve(restored, join("MASS"), "another", "duplicate", at).reply,
+        "Name taken"
+      );
+    })
+);
 
-  const start = Command.cases.StartCampaign.make({
-    campaign: "game",
-    version: 1,
-    id: "start",
-  });
+it.effect(
+  "an attached phone cannot keep a lobby alive after the unclaimed host ticket expires",
+  () =>
+    Effect.gen(function* unclaimedHost() {
+      const created = reserve(
+        empty("saved", at),
+        Admission.cases.Create.make({}),
+        "display",
+        "host-ticket",
+        at
+      );
 
-  const game = Game.decide(
-    pending.game,
-    null,
-    start,
-    at,
-    catalog.slice(0, 1)
-  ).state;
+      const withPhone = seat(created.room, "Ada");
 
-  const leaving = pending.seats.find((s) => s.player === "Jay");
-  assert.ok(leaving);
+      const closed = yield* reconcile(withPhone, DateTime.makeUnsafe(60_000), [
+        "socket-Ada",
+      ]);
 
-  const current = reconcile(
-    depart({ ...pending, game }, leaving),
-    DateTime.add(at, { seconds: 100 }),
-    ["socket-"]
-  );
+      assert.equal(closed.game.phase, "Expired");
+      assert.deepEqual(closed.seats, []);
+    })
+);
 
-  assert.equal(current.game.players.length, 2);
+it.effect("treats a room without a host as expired before creation", () =>
+  Effect.gen(function* vacant() {
+    const room = yield* reconcile(empty("new", at), at, []);
+    assert.equal(room.game.phase, "Expired");
+    assert.deepEqual(room.seats, []);
+  })
+);
 
-  const replay = Command.cases.PlayAgain.make({
-    campaign: "game",
-    version: 1,
-    id: "again",
-  });
+it.effect(
+  "unclaimed host tickets set the first wake and expire exactly at the deadline",
+  () =>
+    Effect.gen(function* pendingHost() {
+      const pending = reserve(
+        empty("waiting", at),
+        Admission.cases.Create.make({}),
+        "host",
+        "ticket",
+        at
+      ).room;
 
-  const next = Game.decide(
-    current.game,
-    null,
-    replay,
-    DateTime.add(at, { seconds: 100 }),
-    [],
-    "new"
-  );
+      assert.equal(alarmFor(pending), 60_000);
 
-  const lobby = resetRoster({ ...current, game: next.state });
-  assert.equal(lobby.game.phase, "Lobby");
-  assert.deepEqual(
-    lobby.game.players.map((p) => [p.name, p.online]),
-    [["June", false]]
-  );
-  assert.equal(lobby.seats.length, 2);
-  assert.deepEqual(reserve(lobby, join("Jay"), "new", "fresh", at).reply, {
-    player: "Jay",
-  });
-});
+      const before = yield* reconcile(pending, DateTime.makeUnsafe(59_999), []);
+
+      assert.equal(before.game.phase, "Lobby");
+      assert.equal(before.seats.length, 1);
+
+      const expired = yield* reconcile(
+        before,
+        DateTime.add(at, { seconds: 60 }),
+        []
+      );
+
+      assert.equal(expired.game.phase, "Expired");
+      assert.deepEqual(expired.seats, []);
+    })
+);
+
+it.effect(
+  "admission throttles the 41st reservation until the 10 second boundary",
+  () =>
+    Effect.gen(function* admissionWindow() {
+      const create = Admission.cases.Create.make({});
+      let current: RoomData = host;
+
+      for (let i = 2; i <= 40; i += 1) {
+        const collision = reserve(current, create, "candidate", "ticket", at);
+        assert.equal(collision.reply, "Room exists");
+        assert.equal(collision.room.attempts, i);
+        current = collision.room;
+      }
+
+      const denied = reserve(
+        current,
+        join("Ada"),
+        "ada",
+        "ticket",
+        DateTime.makeUnsafe(9999)
+      );
+
+      assert.equal(denied.reply, "Too many attempts");
+      assert.deepEqual(denied.room.seats, host.seats);
+
+      const admitted = reserve(
+        denied.room,
+        join("Ada"),
+        "ada",
+        "ticket",
+        DateTime.add(at, { seconds: 10 })
+      );
+
+      assert.deepEqual(admitted.reply, { player: "Ada" });
+      assert.equal(admitted.room.attempts, 1);
+      const [display] = host.seats;
+      assert.ok(display);
+      const expired = yield* Game.expire(host.game);
+      assert.deepEqual(
+        depart({ ...admitted.room, game: expired }, display).seats,
+        []
+      );
+    })
+);
+
+it.effect(
+  "a corrupt persisted receipt cannot be overwritten or replayed as a conflict",
+  () =>
+    Effect.gen(function* invalidHistory() {
+      const [display] = host.seats;
+      assert.ok(display);
+
+      const command = Command.cases.StartCampaign.make({
+        campaign: "game",
+        id: "start",
+      });
+
+      const key = "receipt/secret-/start";
+
+      const history = new Map<string, unknown>([
+        [key, { fingerprint: "stale", receipt: null }],
+      ]);
+
+      const failed = yield* Effect.flip(
+        play(journal(history), host, display, command, at, "next")
+      );
+
+      assert.ok(Schema.isSchemaError(failed));
+      assert.equal(history.size, 1);
+      assert.deepEqual(history.get(key), {
+        fingerprint: "stale",
+        receipt: null,
+      });
+    }).pipe(Effect.provide(Digest.layerWebCrypto))
+);
+
+it.effect(
+  "counts unclaimed seats, expires reservations and rejects a ninth player",
+  () =>
+    Effect.gen(function* reservations() {
+      let room = host;
+
+      for (let i = 0; i < 7; i += 1) {
+        room = seat(room, `Player${i}`);
+      }
+
+      const last = reserve(room, join("Last"), "last", "ticket", at).room;
+      assert.equal(
+        reserve(last, join("last"), "other", "next", at).reply,
+        "Name taken"
+      );
+      assert.equal(
+        reserve(last, join("Ninth"), "other", "next", at).reply,
+        "Room full"
+      );
+
+      const freed = yield* reconcile(
+        last,
+        DateTime.add(at, { minutes: 1 }),
+        []
+      );
+
+      assert.equal(freed.seats.length, 8);
+      assert.equal(attach(freed, "ticket", "late", at), undefined);
+
+      const idle = yield* reconcile(
+        last,
+        DateTime.add(at, { minutes: 30 }),
+        []
+      );
+
+      assert.equal(idle.game.phase, "Expired");
+      assert.deepEqual(idle.seats, []);
+    })
+);
+
+it.effect("only a claimed seat can resume after the campaign starts", () =>
+  Effect.gen(function* resumeAfterStart() {
+    const joined = seat(host, "Jay");
+    const pending = reserve(joined, join("Late"), "held", "unused", at).room;
+
+    const { state: game } = yield* Game.decide(
+      pending.game,
+      null,
+      Command.cases.StartCampaign.make({ campaign: "game", id: "start" }),
+      at,
+      catalog.slice(0, 1)
+    );
+
+    const now = DateTime.add(at, { seconds: 3 });
+    const room = yield* reconcile({ ...pending, game }, now, ["socket-"]);
+
+    const resume = (credential: string) =>
+      reserve(
+        room,
+        Admission.cases.Resume.make({ credential }),
+        credential,
+        "fresh",
+        now
+      );
+
+    assert.equal(room.game.phase, "Playing");
+    assert.equal(room.game.players[0]?.online, false);
+    assert.equal(attach(room, "unused", "late", now), undefined);
+
+    const refused = resume("held");
+    assert.equal(refused.reply, "Already playing");
+    assert.deepEqual(refused.room.seats, room.seats);
+    assert.equal(resume("unknown").reply, "Expired");
+
+    const returning = resume("secret-Jay");
+    assert.deepEqual(returning.reply, { player: "Jay" });
+    const back = attach(returning.room, "fresh", "replacement", now);
+    assert.equal(back?.game.players[0]?.online, true);
+  })
+);
+
+it.effect(
+  "replay releases former players and unclaimed seats while retaining disconnected players",
+  () =>
+    Effect.gen(function* replayRoster() {
+      const joined = seat(seat(host, "Jay"), "June");
+      const pending = reserve(joined, join("Late"), "held", "unused", at).room;
+
+      const start = Command.cases.StartCampaign.make({
+        campaign: "game",
+        version: 1,
+        id: "start",
+      });
+
+      const { state: game } = yield* Game.decide(
+        pending.game,
+        null,
+        start,
+        at,
+        catalog.slice(0, 1)
+      );
+
+      const leaving = pending.seats.find((s) => s.player === "Jay");
+      assert.ok(leaving);
+
+      const current = yield* reconcile(
+        depart({ ...pending, game }, leaving),
+        DateTime.add(at, { seconds: 100 }),
+        ["socket-"]
+      );
+
+      assert.equal(current.game.players.length, 2);
+
+      const replay = Command.cases.PlayAgain.make({
+        campaign: "game",
+        version: 1,
+        id: "again",
+      });
+
+      const next = yield* Game.decide(
+        current.game,
+        null,
+        replay,
+        DateTime.add(at, { seconds: 100 }),
+        [],
+        "new"
+      );
+
+      const lobby = resetRoster({ ...current, game: next.state });
+      assert.equal(lobby.game.phase, "Lobby");
+      assert.deepEqual(
+        lobby.game.players.map((p) => [p.name, p.online]),
+        [["June", false]]
+      );
+      assert.equal(lobby.seats.length, 2);
+      assert.deepEqual(reserve(lobby, join("Jay"), "new", "fresh", at).reply, {
+        player: "Jay",
+      });
+    })
+);
+
+it.effect("rejected commands cannot influence the next puzzle deal", () =>
+  Effect.gen(function* reproducibleDeal() {
+    const lobby = seat(host, "Ada");
+
+    const start = Command.cases.StartCampaign.make({
+      campaign: "game",
+      id: "start",
+    });
+
+    const run = (rejected: boolean) =>
+      Effect.gen(function* launch() {
+        const log = journal();
+        let room: RoomData = lobby;
+
+        if (rejected) {
+          const [display, player] = room.seats;
+          assert.ok(display && player);
+
+          const unauthorized = yield* play(
+            log,
+            room,
+            player,
+            start,
+            at,
+            "unused"
+          );
+
+          assert.equal(unauthorized.reply.outcome, "Wrong role");
+
+          const outdated = Command.cases.StartCampaign.make({
+            campaign: "past",
+            id: "late",
+          });
+
+          const stale = yield* play(
+            log,
+            unauthorized.room,
+            display,
+            outdated,
+            at,
+            "unused"
+          );
+
+          assert.equal(stale.reply.outcome, "Round closed");
+
+          const guess = Command.cases.SubmitGuess.make({
+            campaign: "game",
+            round: "game.1",
+            word: "CAT",
+            id: "guess",
+          });
+
+          const [currentHost] = stale.room.seats;
+          assert.ok(currentHost);
+
+          const invalid = yield* play(
+            log,
+            stale.room,
+            currentHost,
+            guess,
+            at,
+            "unused"
+          );
+
+          assert.equal(invalid.reply.outcome, "Wrong role");
+          ({ room } = invalid);
+        }
+
+        const [display] = room.seats;
+        assert.ok(display);
+        const dealt = yield* play(log, room, display, start, at, "unused");
+        assert.equal(dealt.reply.outcome, "OK");
+
+        return dealt.room.game;
+      }).pipe(Random.withSeed("ordered-deal"));
+
+    assert.deepEqual(yield* run(true), yield* run(false));
+  }).pipe(Effect.provide(Digest.layerWebCrypto))
+);
+
+it.effect("a failed campaign plan leaves the command ID free for retry", () =>
+  Effect.gen(function* retry() {
+    const room = seat(host, "Jay");
+
+    const start = Command.cases.StartCampaign.make({
+      campaign: "game",
+      id: "start",
+    });
+
+    const countdown = yield* Game.decide(
+      room.game,
+      null,
+      start,
+      at,
+      catalog.slice(0, 1)
+    );
+
+    const now = DateTime.add(at, { seconds: 100 });
+
+    const current = yield* reconcile({ ...room, game: countdown.state }, now, [
+      "socket-",
+      "socket-Jay",
+    ]);
+
+    const display = current.seats.find((member) => member.player === null);
+    assert.ok(display);
+
+    const command = Command.cases.PlayAgain.make({
+      campaign: "game",
+      id: "again",
+    });
+
+    const history = new Map<string, unknown>();
+    const storage = journal(history);
+
+    const replay = (campaign: string) =>
+      play(storage, current, display, command, now, campaign);
+
+    const failure = yield* Effect.flip(replay("x".repeat(81)));
+
+    assert.ok("boundary" in failure);
+    assert.equal(failure.boundary, "event");
+    assert.equal(history.size, 0);
+
+    const next = yield* replay("night");
+    assert.equal(next.reply.outcome, "OK");
+    assert.equal(next.room.game.campaign, "night");
+    assert.equal(history.size, 1);
+  }).pipe(Effect.provide(Digest.layerWebCrypto))
+);
 
 it.effect("scores a simultaneous discovery once across reconnect", () =>
   Effect.gen(function* race() {
@@ -130,13 +561,26 @@ it.effect("scores a simultaneous discovery once across reconnect", () =>
     const start = Command.cases.StartCampaign.make({ ...base, id: "start" });
     const now = DateTime.add(at, { seconds: 3 });
 
-    const game = Game.advance(
-      Game.decide(joined.game, null, start, at, catalog.slice(2, 5)).state,
-      now
+    const countdown = yield* Game.decide(
+      joined.game,
+      null,
+      start,
+      at,
+      catalog.slice(2, 5)
     );
 
-    const live = yield* SynchronizedRef.make<RoomData>({ ...joined, game });
-    const history = new Map<string, unknown>();
+    const starting = { ...joined, game: countdown.state };
+    assert.equal(alarmFor(starting), 3000);
+
+    const playing = yield* reconcile(starting, now, [
+      "socket-",
+      "socket-Jay",
+      "socket-June",
+    ]);
+
+    assert.equal(alarmFor(playing), 40_500);
+    const live = yield* SynchronizedRef.make<RoomData>(playing);
+    const storage = journal();
 
     const send = (name: string) =>
       SynchronizedRef.modifyEffect(live, (room) =>
@@ -152,13 +596,7 @@ it.effect("scores a simultaneous discovery once across reconnect", () =>
           });
 
           const { reply, room: updated } = yield* play(
-            {
-              read: (key) => Effect.succeed(history.get(key)),
-              record: (key, entry) =>
-                Effect.sync(() => {
-                  history.set(key, entry);
-                }),
-            },
+            storage,
             room,
             member,
             command,
@@ -182,6 +620,7 @@ it.effect("scores a simultaneous discovery once across reconnect", () =>
     );
 
     const restored = yield* Schema.decodeEffect(Room)(saved);
+    assert.equal(alarmFor(restored), 78_000);
 
     const resumed = reserve(
       restored,

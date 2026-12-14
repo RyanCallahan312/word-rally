@@ -1,3 +1,5 @@
+import { Iterable, Number as Num, Option, Record, pipe } from "effect";
+
 const groups = [
   [1, "AEILNORSTU"],
   [2, "DG"],
@@ -8,16 +10,22 @@ const groups = [
   [10, "QZ"],
 ] as const;
 
-const values = Object.fromEntries(
-  groups.flatMap(([value, letters]) =>
-    [...letters].map((letter) => [letter, value] as const)
-  )
+const values = pipe(
+  groups,
+  Iterable.flatMap(([value, letters]) =>
+    pipe(
+      letters,
+      Iterable.map((letter) => [letter, value] as const)
+    )
+  ),
+  Record.fromEntries
 );
 
+const letterValue = (letter: string) =>
+  Option.getOrElse(Record.get(values, letter), () => 0);
+
 export const points = (word: string) =>
-  [...word].reduce((total, letter) => total + (values[letter] ?? 0), 0);
+  pipe(word, Iterable.map(letterValue), Num.sumAll);
 
 export const target = (words: readonly string[], percent: number) =>
-  Math.ceil(
-    (words.reduce((sum, word) => sum + points(word), 0) * percent) / 100
-  );
+  Math.ceil((pipe(words, Iterable.map(points), Num.sumAll) * percent) / 100);

@@ -1,0 +1,85 @@
+/* Scarlet Vow | Two rivals duel in a bamboo grove, trading ink and fire before a final bow. */
+@import url("/art/anime.css");
+:root {
+  --atlas: url("/art/v64-scene.webp");
+  --paper: #fff9f0;
+  --night: #171415;
+  --edge: #625753;
+  --spark: #f3342f;
+  --blot: #ffffff;
+  --shade: #630808;
+  --setting:
+    radial-gradient(#ffffff1d 1px, transparent 1.3px) 0 0/6px 6px,
+    linear-gradient(
+      116deg,
+      #0d0d0d 26%,
+      #252222 26.1% 39%,
+      #b80c1e 39.1% 51%,
+      #242021 51.1%
+    );
+  --cut: 0;
+  --title: "Scarlet Vow";
+  --intro: "The challenge";
+  --first: "No retreat";
+  --half: "First strike";
+  --goal: "Scarlet impact";
+  --bonus: "Mutual respect";
+}
+
+@media (min-width: 801px) {
+  .room:not(.small):has(.board) {
+    grid-template-columns: minmax(0, 1fr) var(--art-width);
+    grid-template-areas: "head head" "stats stats" "words art" "words rack" "words clue" "results results";
+  }
+}
+:root {
+  --spark: #c7191c;
+}
+.room header b,
+.room .slot b,
+.story-art::after {
+  font-style: italic;
+  letter-spacing: 0.04em;
+  font-weight: 1000;
+}
+.room .stats,
+.room .slot {
+  border: 3px solid var(--paper);
+}
+.room .stats .timer {
+  color: #ff6862;
+  font-style: italic;
+}
+.room .fill {
+  background: #ff413e;
+}
+.room .story-art {
+  border: 3px solid #fff;
+  box-shadow: 6px 6px 0 #050505;
+}
+.room .rack .tile {
+  background: var(--paper);
+  color: #131313;
+  box-shadow: 3px 4px #070708;
+  transform: rotate(-3deg);
+  font-style: italic;
+}
+.room .rack .tile:nth-child(odd) {
+  transform: rotate(3deg);
+}
+.room .rack .tile:is(:hover, :focus-visible):enabled {
+  transform: rotate(-10deg) scale(1.1);
+}
+.room .rack .tile:disabled,
+.room .rack .tile:is(:hover, :focus-visible):enabled {
+  background: var(--spark);
+  color: white;
+}
+.room .slot.found {
+  border-color: #070708;
+  box-shadow: inset 0 0 0 1px #fff;
+}
+.room .countdown strong {
+  color: white;
+  -webkit-text-stroke-color: var(--spark);
+}

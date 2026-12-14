@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 338">
+<title>Rip Riot photocopied megaphone mouth</title>
+<defs>
+  <pattern width="8" height="8" id="dot" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><circle cx="4" cy="4" r="2.3" fill="#181717"/></pattern>
+  <pattern width="5" height="5" id="streak" patternUnits="userSpaceOnUse" patternTransform="rotate(22)"><path d="M0 0V5" stroke="#191817" stroke-width="3"/></pattern>
+</defs>
+<path fill="#efecdd" d="M10 98 40 67 126 20 203 36 268 7 389 74 423 87 400 137 335 213 301 276 247 316 203 332 162 314 108 267 81 200 29 157Z"/>
+<path fill="#171616" d="M22 98Q43 83 70 68T127 27L205 44 268 17 348 65 409 94 388 142 345 172 302 244Q286 288 211 319Q157 318 101 233L78 180 31 134Z"/>
+<path fill="#ff4c98" d="M30 102Q70 94 110 51T205 58Q256 10 297 49T398 98Q346 141 283 154L121 159Q68 150 30 102"/>
+<path fill="url(#dot)" d="M33 107Q82 95 100 67T172 39L201 55 126 70 107 123ZM194 75Q277 14 300 59L374 90 283 92ZM66 147 119 198 149 273 96 228Z"/>
+<path fill="#171616" d="M64 119Q191 56 355 108L283 232 225 268 145 240Z"/>
+<path fill="#efecdd" d="M87 121 110 111 122 135 107 140ZM117 110 147 102 156 132 130 136ZM154 99 194 94 193 131 164 132ZM201 94 246 94 238 131 201 131ZM253 94 284 100 273 132 246 131ZM293 101 323 109 304 135 279 132ZM327 112 343 115 328 137 311 136Z"/>
+<path fill="url(#dot)" d="M88 123Q207 81 342 117L334 130Q210 95 97 133Z"/>
+<path fill="#ff4c98" d="M84 170Q141 227 212 206T354 156L300 233Q231 363 129 256Z"/>
+<path fill="url(#dot)" d="M84 174Q117 228 180 229L171 268 115 228ZM344 165Q259 213 223 233L206 293Q287 274 344 165Z"/>
+<path fill="#efecdd" d="m126 182 13 2 12 22-11-7ZM146 187l18 2 4 25-9-3ZM170 189h23v29h-18ZM201 190l23-2-2 27-21 4ZM231 187l21-2-6 22-19 5ZM260 182l19-5-10 19-15 7ZM284 173l18-9-10 16-12 9Z"/>
+<path fill="#d2fd2d" stroke="#181717" stroke-width="7" d="m224 143-85 35 54 10-32 29 68-14-43 79 116-113-45-9 24-17Z"/>
+<path fill="url(#streak)" d="m202 188 19 4-13 28 65-50-24-5-56 16Z"/>
+<path fill="#efecdd" d="m98 88 37-29 27-6-36 29ZM297 77l26 7 22 8-42-4ZM136 237l37 22-13 2Z"/>
+</svg>

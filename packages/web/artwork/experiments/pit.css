@@ -1,0 +1,329 @@
+/* Shared layout and race cues for concepts 16 through 20. */
+:root {
+  --accent: var(--yellow);
+  --surface: var(--cream);
+  --paper: var(--ink);
+  --road: var(--ink);
+  --post: #fff;
+  --win: var(--aqua);
+  --letters: var(--ink);
+  --fuel: var(--accent);
+  --ease: cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+body {
+  background: var(--scene);
+  background-attachment: fixed;
+  color: var(--post);
+}
+.home {
+  background: transparent;
+}
+.logo {
+  animation: roll-in 0.6s var(--ease);
+}
+.card,
+.board {
+  color: var(--paper);
+  background: var(--surface);
+}
+header {
+  gap: 0.5em;
+  margin-inline: auto;
+  height: clamp(65px, 11vh, 104px);
+  max-width: 1100px;
+}
+header b {
+  display: block;
+  width: clamp(106px, 20vh, 180px);
+  height: 100%;
+  transform: none;
+  color: transparent;
+  font-size: 0;
+  background: url("/word-rally.svg") left center/contain no-repeat;
+}
+header span {
+  margin-left: auto;
+  background: var(--road);
+  color: var(--post);
+  font-size: 0.94rem;
+  font-weight: 1000;
+}
+header span::before {
+  content: "ROOM ";
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+}
+header .link {
+  font-size: 16px;
+  color: var(--post);
+}
+.home > .link,
+.home > .link:enabled:hover {
+  background: var(--road);
+  color: var(--post);
+}
+.primary:enabled,
+.secondary:enabled {
+  background: var(--accent);
+  color: var(--letters);
+}
+.secondary:enabled {
+  background: var(--win);
+}
+input,
+.alphabet button,
+.tools button {
+  color: var(--ink);
+}
+.divider,
+.away {
+  color: inherit;
+}
+.member:nth-child(n) .avatar {
+  color: transparent;
+  background: center/contain no-repeat
+    var(--face, url("/assets/racers/bolt.svg"));
+  border: 0;
+  width: 44px;
+  height: 42px;
+}
+.member:nth-child(2) {
+  --face: url("/assets/racers/cat.svg");
+}
+.member:nth-child(3) {
+  --face: url("/assets/racers/shark.svg");
+}
+.member:nth-child(4) {
+  --face: url("/assets/racers/bunny.svg");
+}
+.member:nth-child(5) {
+  --face: url("/assets/racers/orbit.svg");
+}
+.member:nth-child(6) {
+  --face: url("/assets/racers/flame.svg");
+}
+.member:nth-child(7) {
+  --face: url("/assets/racers/wings.svg");
+}
+.member:nth-child(8) {
+  --face: url("/assets/racers/ram.svg");
+}
+.member {
+  animation: roll-in 0.4s var(--ease) backwards;
+}
+.member span,
+.personal b {
+  font: 1.3rem Rally;
+}
+.results .member span {
+  font-size: 1rem;
+}
+.team .roster:has(:nth-child(6)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lobby {
+  margin-top: 2vh;
+}
+.board {
+  margin: 0 auto;
+  padding: 1.8vh 2.8%;
+  max-width: 1100px;
+}
+.stats {
+  gap: 10px;
+}
+.stats .timer.urgent {
+  color: #ff6381;
+  background: #381238;
+  padding: 3px 8px;
+  border-radius: 12px;
+}
+.fill {
+  background: var(--fuel);
+}
+.countdown strong {
+  animation: ignite 0.82s var(--ease) 3;
+}
+.clue {
+  font-size: 0.95rem;
+  font-weight: 1000;
+}
+.slot {
+  position: relative;
+}
+.slot b {
+  line-height: 1.05;
+}
+.slot:not(.found) small {
+  font-size: 0.76rem;
+}
+.slot.found {
+  background: var(--win);
+  color: var(--letters);
+  animation: ignite 0.44s var(--ease);
+}
+.slot.found::after {
+  content: "✦";
+  position: absolute;
+  right: 6%;
+  top: 12%;
+  font: 1.6rem/1 Rally;
+  animation: twinkle 0.6s ease-out both;
+  color: var(--fuel);
+  pointer-events: none;
+}
+.tile {
+  color: var(--letters);
+  background: var(--accent);
+}
+.tile.decoy {
+  background: #ff977f;
+  color: var(--ink);
+}
+.board .tile {
+  animation: deal 0.45s var(--ease) backwards;
+  animation-delay: calc(45ms * var(--n, 0));
+}
+.tile:nth-child(2) {
+  --n: 1;
+}
+.tile:nth-child(3) {
+  --n: 2;
+}
+.tile:nth-child(4) {
+  --n: 3;
+}
+.tile:nth-child(5) {
+  --n: 4;
+}
+.tile:nth-child(6) {
+  --n: 5;
+}
+.tile:nth-child(7) {
+  --n: 6;
+}
+.tile:nth-child(8) {
+  --n: 7;
+}
+.tile:nth-child(9) {
+  --n: 8;
+}
+.results {
+  animation: roll-in 0.55s var(--ease);
+  padding: 1.25vh 0;
+}
+.controller .personal {
+  background: var(--road);
+  color: var(--post);
+  padding: 14px 10px;
+  border-radius: 20px;
+}
+.personal p {
+  margin-top: 5px;
+}
+.phone .stats {
+  gap: 5px;
+}
+.phone .tile:disabled {
+  box-shadow: inset 0 4px #0002;
+  background: #d7cee0;
+  color: #574f65;
+  transform: translateY(4px);
+}
+.small header {
+  height: 80px;
+}
+.small header b {
+  width: 116px;
+}
+.small header span {
+  font-size: 0.8rem;
+  padding-inline: 0.55rem;
+}
+.ready h2,
+.controller > .card:not(.phone) h2 {
+  margin-bottom: 16px;
+}
+.controller > .card:not(.phone) h2::before {
+  content: "";
+  display: block;
+  background: url("/assets/events/finish.svg") center/contain no-repeat;
+  height: 145px;
+  margin-bottom: 15px;
+}
+@media (min-width: 781px) {
+  .board:has(.slot:nth-child(13)) .slot {
+    padding-block: 0.45vh;
+  }
+  .board:has(.slot:nth-child(13)) .slot b {
+    font-size: min(3.2vh, 2.2vw);
+  }
+  .board .rack:has(.tile:nth-child(8)) .tile {
+    width: min(8vw, 11vh);
+  }
+}
+@media (max-width: 780px) {
+  .team .roster:has(:nth-child(6)) {
+    grid-template-columns: 1fr;
+  }
+  .board .rack {
+    gap: 1vw;
+  }
+  .board .rack .tile {
+    width: min(11vw, 54px);
+  }
+  .board .rack:has(.tile:nth-child(8)) .tile {
+    width: 8.4vw;
+  }
+  .board .rack .tile small {
+    font-size: 0.3em;
+  }
+  .board .slot small {
+    font-size: 12px;
+  }
+  .board .slot b {
+    font-size: 1rem;
+  }
+  header {
+    height: 76px;
+  }
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: perspective(350px) translateY(-32px) rotateX(-78deg) scale(0.7);
+  }
+}
+@keyframes ignite {
+  0% {
+    opacity: 0.4;
+    scale: 0.7;
+  }
+  41% {
+    opacity: 1;
+    scale: 1.1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(35%, -140%) rotate(125deg);
+  }
+}

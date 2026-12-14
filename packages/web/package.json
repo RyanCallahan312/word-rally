@@ -11,14 +11,21 @@
     "@fontsource-variable/nunito": "5.2.7",
     "@fontsource/lilita-one": "5.2.6",
     "@starter/core": "workspace:*",
+    "@typeonce/effect-machine": "catalog:effect",
     "effect": "catalog:effect",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "three": "0.183.2"
   },
   "devDependencies": {
     "@effect/platform-bun": "catalog:effect",
     "@effect/vitest": "catalog:testing",
     "@types/bun": "catalog:typescript",
+    "@types/pngjs": "6.0.5",
+    "@types/three": "0.183.1",
+    "axe-core": "4.11.1",
+    "pixelmatch": "7.1.0",
     "playwright-core": "1.58.2",
+    "pngjs": "7.0.0",
     "vitest": "catalog:testing"
   }
 }

@@ -1,3 +1,5 @@
+import { Button, Input } from "effect/ui/kit";
+
 import { Msg } from "../room/model.ts";
 import type { State, UI } from "../room/model.ts";
 
@@ -30,7 +32,7 @@ const how = (h: UI) =>
           "Watch for decoys. A ? reveals itself halfway through or when you solve a word that needs it."
         )
       ),
-      h.button.class("primary").on("click", Msg.Help()).children("Got it")
+      Button(h, { onPress: Msg.Help() }).class("primary").children("Got it")
     );
 
 const join = (h: UI, s: State) =>
@@ -42,7 +44,10 @@ const join = (h: UI, s: State) =>
         .attr("for", "entry")
         .children(s.joining ? "Your nickname" : "Room code"),
       h.div.class("joinrow").children(
-        h.input
+        Input(h, {
+          props: { value: s.joining ? s.name : s.code },
+          onUpdate: s.joining ? Msg.Name : Msg.Code,
+        })
           .id("entry")
           .attrs({
             type: "text",
@@ -52,14 +57,9 @@ const join = (h: UI, s: State) =>
             spellcheck: "false",
             placeholder: s.joining ? "Name" : "ABCD",
             "aria-label": s.joining ? "Nickname" : "Room code",
-          })
-          .value(s.joining ? s.name : s.code)
-          .on("input", ({ value }) =>
-            s.joining ? Msg.Name({ value }) : Msg.Code({ value })
-          ),
-        h.button
+          }),
+        Button(h, { props: { type: "submit" } })
           .class("secondary")
-          .attr("type", "submit")
           .children(s.joining ? "Join game" : "Join by code")
       )
     );
@@ -80,9 +80,8 @@ export const home = (h: UI, s: State) =>
                     .class("host-action")
                     .children(
                       h.p("One screen. Up to 8 players."),
-                      h.button
+                      Button(h, { onPress: Msg.Host() })
                         .class("primary")
-                        .on("click", Msg.Host())
                         .children("Host a game", h.span(" →")),
                       h.div.class("divider").children("or join on your phone")
                     ),
@@ -94,13 +93,14 @@ export const home = (h: UI, s: State) =>
                     .children(s.feedback)
                 : null,
               s.joining
-                ? h.button
+                ? Button(h, { onPress: Msg.Back() })
                     .class("link")
-                    .on("click", Msg.Back())
                     .children("Change room")
                 : null
             ),
       s.help
         ? null
-        : h.button.class("link").on("click", Msg.Help()).children("How to play")
+        : Button(h, { onPress: Msg.Help() })
+            .class("link")
+            .children("How to play")
     );

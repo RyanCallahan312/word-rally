@@ -1,29 +1,20 @@
 import { networkInterfaces } from "node:os";
 
 import { BunHttpServer } from "@effect/platform-bun";
+import { Theme } from "@starter/core/protocol";
 import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { Bindings, handle } from "../cloudflare/gateway.ts";
+import { siteAssets } from "../platform/platform.ts";
 import { GameRoom, poolName } from "../rooms/rooms.ts";
-import { namespace } from "./local.ts";
 import { LocalError } from "./session.ts";
 import type { Local } from "./session.ts";
-
-const assets = Schema.Literals([
-  "index.html",
-  "licenses.txt",
-  "app.js",
-  "app.css",
-  "favicon.svg",
-  "word-rally.svg",
-  "speedway.svg",
-  "lilita-one-latin-400-normal.woff2",
-  "nunito-latin-wght-normal.woff2",
-]);
+import { namespace } from "./stack.ts";
 
 const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u;
 const virtual = /(?:virtual|vEthernet|docker|vmware|wsl|tailscale|utun)/iu;
+const assets = siteAssets(Theme);
 
 export const selectLan = (
   interfaces: ReturnType<typeof networkInterfaces>,
@@ -87,7 +78,7 @@ export const site = Effect.fn("Local.site")(function* site(
     const path = new URL(req.url, origin).pathname;
     const file = path === "/" ? "index.html" : path.slice(1);
 
-    if (!Schema.is(assets)(file)) {
+    if (!assets.accepts(file)) {
       return HttpServerResponse.empty({ status: 404 });
     }
 

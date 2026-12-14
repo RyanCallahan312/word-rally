@@ -1,16 +1,242 @@
+import { CloudflareEnvironment } from "@alchemy.run/cloudflare";
+import { fromApiToken } from "@distilled.cloud/cloudflare/Credentials";
 import { it, layer } from "@effect/vitest";
-import { Effect, Fiber } from "effect";
+import { Effect, Fiber, Redacted, Struct } from "effect";
+import type { Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { expect } from "vitest";
 
 import { isAccessLogin } from "../src/cloudflare/access.ts";
 import { serve } from "../src/cloudflare/gateway.ts";
-import { guardHostname, HostnameError } from "../src/cloudflare/host.ts";
+import {
+  checkHostname,
+  guardHostname,
+  HostnameError,
+} from "../src/cloudflare/host.ts";
 import { targetFor } from "../src/deployment/target.ts";
 import { httpFixture } from "./support/http-fixture.ts";
 
+const accountId = "a".repeat(32);
+const apiToken = Redacted.make("fixture");
+const timestamp = "2026-01-01T00:00:00Z";
+
+const zone = {
+  id: "b".repeat(32),
+  name: "devryan.io",
+  status: "active",
+  account: { id: accountId },
+  paused: false,
+  activated_on: timestamp,
+  created_on: timestamp,
+  modified_on: timestamp,
+  development_mode: 0,
+  meta: {},
+  name_servers: [],
+  original_dnshost: "fixture",
+  original_name_servers: [],
+  original_registrar: "fixture",
+  owner: {},
+  plan: {},
+};
+
+const owned = {
+  id: "c".repeat(32),
+  cert_id: "d".repeat(32),
+  environment: "production",
+  enabled: true,
+  hostname: "staging-wordrally.devryan.io",
+  service: "wordrally-staging",
+  zone_id: zone.id,
+  zone_name: zone.name,
+};
+
+const preflight = (
+  requests: string[],
+  active: Schema.Json = zone,
+  domains: readonly Schema.Json[] = [owned],
+  total = domains.length,
+  pages = 1,
+  failAt = 0,
+  byHostname: readonly Schema.Json[] = [owned]
+) =>
+  targetFor("staging").pipe(
+    Effect.flatMap(checkHostname),
+    Effect.provideService(
+      CloudflareEnvironment,
+      Effect.succeed({
+        type: "apiToken",
+        apiToken,
+        accountId,
+        source: { type: "stored" },
+      })
+    ),
+    Effect.provide([
+      fromApiToken({ accountId, apiToken }),
+      httpFixture((request) => {
+        requests.push(`${request.method} ${request.url}`);
+
+        if (requests.length === failAt) {
+          return Response.json(
+            {
+              success: false,
+              errors: [{ code: 10_000, message: "private provider response" }],
+              messages: [],
+            },
+            { status: 403 }
+          );
+        }
+
+        const url = new URL(request.url);
+        const byWorker = url.searchParams.has("service");
+
+        const bindings = byWorker ? domains : byHostname;
+        const zones = Array.isArray(active) ? active : [active];
+        const result = url.pathname.endsWith("/zones") ? zones : bindings;
+
+        return Response.json({
+          success: true,
+          errors: [],
+          messages: [],
+          result,
+          result_info: byWorker
+            ? {
+                total_count: total,
+                total_pages: pages,
+              }
+            : undefined,
+        });
+      }),
+    ])
+  );
+
 layer(Digest.layerWebCrypto)((test) => {
+  test.effect(
+    "the real preflight checks both filtered domain lists on the configured account",
+    () =>
+      Effect.gen(function* accountBindings() {
+        const requests: string[] = [];
+        yield* preflight(requests);
+        const base = "GET https://api.cloudflare.com/client/v4";
+        const bindings = `${base}/accounts/${accountId}/workers/domains`;
+        expect(requests).toEqual([
+          `${base}/zones?name=devryan.io&status=active`,
+          `${bindings}?hostname=staging-wordrally.devryan.io`,
+          `${bindings}?service=wordrally-staging`,
+        ]);
+
+        for (const mismatch of [
+          null,
+          Struct.omit(zone, ["id"]),
+          { ...zone, account: null },
+          { ...zone, account: {} },
+          [zone, { ...zone, id: "another-zone", account: {} }],
+          { ...zone, account: { id: "wrong" } },
+          { ...zone, name: "other.example" },
+          { ...zone, status: "pending" },
+          { ...zone, paused: true },
+        ]) {
+          const calls: string[] = [];
+          const failure = yield* Effect.flip(preflight(calls, mismatch));
+          expect(failure.message).toContain(
+            "Expected an active devryan.io zone"
+          );
+          expect(calls).toEqual(requests.slice(0, 1));
+        }
+
+        const sibling = { ...owned, hostname: "other.devryan.io" };
+
+        const mixed = [
+          owned,
+          { ...owned, id: "other-binding", zone_id: "other-zone" },
+        ];
+
+        for (const invalid of [
+          preflight([], zone, mixed, 2, 1, 0, mixed),
+          preflight([], zone, []),
+          preflight([], zone, [owned, sibling]),
+          preflight([], zone, [sibling]),
+          preflight([], zone, [{ ...owned, zone_id: "wrong" }]),
+          preflight([], zone, [owned], 2),
+          preflight([], zone, [owned], 1, 2),
+        ]) {
+          const failure = yield* Effect.flip(invalid);
+          expect(failure).toBeInstanceOf(HostnameError);
+          expect(failure.message).toContain(owned.hostname);
+        }
+      })
+  );
+
+  test.effect(
+    "incomplete provider bindings stop preflight before any DNS request",
+    () =>
+      Effect.gen(function* partialBindings() {
+        const partial = { ...owned, id: "private binding detail" };
+
+        for (const row of [
+          null,
+          Struct.omit(partial, ["hostname"]),
+          Struct.omit(partial, ["service"]),
+          Struct.omit(partial, ["zone_id"]),
+        ]) {
+          for (const source of ["hostname", "service"]) {
+            const calls: string[] = [];
+            const byWorker = source === "service" ? [row] : [owned];
+            const byHost = source === "hostname" ? [row] : [owned];
+
+            const error = yield* preflight(
+              calls,
+              zone,
+              byWorker,
+              1,
+              1,
+              0,
+              byHost
+            ).pipe(Effect.catchTag("HostnameError", Effect.succeed));
+
+            expect(error).toBeInstanceOf(HostnameError);
+            expect(error).toMatchObject({
+              message: `Cannot confirm all Worker bindings for ${owned.hostname}.`,
+            });
+            expect(JSON.stringify(error)).not.toContain(
+              "private binding detail"
+            );
+            expect(calls.length).toBeGreaterThanOrEqual(2);
+
+            for (const call of calls) {
+              expect(call).toMatch(/^GET https:\/\/api\.cloudflare\.com\//u);
+            }
+          }
+        }
+      })
+  );
+
+  test.effect(
+    "Cloudflare preflight stops at the first denied lookup without exposing the response",
+    () =>
+      Effect.gen(function* rejectedLookup() {
+        const messages = [
+          "Could not list Cloudflare zones for devryan.io.",
+          "Could not list Worker bindings for staging-wordrally.devryan.io.",
+          "Could not list domains for wordrally-staging.",
+        ];
+
+        for (const [index, message] of messages.entries()) {
+          const calls: string[] = [];
+
+          const error = yield* Effect.flip(
+            preflight(calls, zone, [owned], 1, 1, index + 1)
+          );
+
+          expect(error.message).toBe(message);
+          expect(JSON.stringify(error)).not.toContain(
+            "private provider response"
+          );
+          expect(calls).toHaveLength(index + 1);
+        }
+      })
+  );
+
   test.effect(
     "refuses foreign Workers and additional domains before querying DNS",
     () => {
@@ -18,15 +244,20 @@ layer(Digest.layerWebCrypto)((test) => {
 
       return Effect.gen(function* collisions() {
         const target = yield* targetFor("staging");
-        const owned = { hostname: target.hostname, service: target.worker };
-        yield* guardHostname(target, [owned]);
-        yield* Effect.flip(
-          guardHostname(target, [{ ...owned, service: "different" }])
+        const binding = { hostname: target.hostname, service: target.worker };
+        yield* guardHostname(target, [binding]);
+
+        const conflict = yield* Effect.flip(
+          guardHostname(target, [{ ...binding, service: "different" }])
+        );
+
+        expect(conflict.message).toBe(
+          `Conflicting Cloudflare binding for ${target.hostname} or ${target.worker}. Refusing to change domains.`
         );
         yield* Effect.flip(
           guardHostname(target, [
-            owned,
-            { ...owned, hostname: "other.devryan.io" },
+            binding,
+            { ...binding, hostname: "other.devryan.io" },
           ])
         );
         expect(requests).toEqual([]);
@@ -53,6 +284,9 @@ layer(Digest.layerWebCrypto)((test) => {
             Effect.provide(
               httpFixture((request) => {
                 expect(request.redirect).toBe("error");
+                expect(request.headers.get("accept")).toBe(
+                  "application/dns-json"
+                );
                 expect(request.url).toBe(
                   "https://cloudflare-dns.com/dns-query?name=staging-wordrally.devryan.io&type=A"
                 );
@@ -64,16 +298,20 @@ layer(Digest.layerWebCrypto)((test) => {
 
         yield* check(Response.json({ Status: 3 }));
         yield* check(Response.json({ Status: 3, Answer: [] }));
+        yield* check(Response.json({ Status: 3, TC: false }));
 
         for (const response of [
+          Response.json({ Status: 3, TC: true }),
           Response.json({ Status: 0 }),
           Response.json({ Status: 2 }),
           Response.json({ Status: 3, Answer: [{ type: 5 }] }),
           Response.json({ Status: 3 }, { status: 503 }),
           new Response("invalid"),
         ]) {
-          expect(yield* Effect.flip(check(response))).toBeInstanceOf(
-            HostnameError
+          const failure = yield* Effect.flip(check(response));
+          expect(failure).toBeInstanceOf(HostnameError);
+          expect(failure.message).toBe(
+            `Cannot confirm that ${target.hostname} is unused. Refusing to replace DNS.`
           );
         }
       })
@@ -86,6 +324,17 @@ layer(Digest.layerWebCrypto)((test) => {
     expect(isAccessLogin(hostname, 302, login)).toBe(true);
     expect(isAccessLogin(hostname, 200, login)).toBe(false);
     expect(isAccessLogin(hostname, 302, undefined)).toBe(false);
+
+    for (const other of [
+      login.replace("https:", "http:"),
+      login.replace("team.", "user@team."),
+      login.replace(".com/", ".com:8443/"),
+      login.replace("team.", "wrong.example:pin@team."),
+      login.replace("team.", ""),
+    ]) {
+      expect(isAccessLogin(hostname, 302, other)).toBe(false);
+    }
+
     expect(
       isAccessLogin(
         hostname,

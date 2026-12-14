@@ -1,40 +1,91 @@
 import { Code } from "@starter/core/protocol";
-import { Effect, Fiber, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Result, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { FetchHttpClient, Url, UrlParams } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
+import { Socket } from "effect/socket";
 import { Query } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 
 import { Game } from "./room/app.ts";
-import { loadSeat, services } from "./room/session.ts";
+import { normalizeCode } from "./room/model.ts";
+import { canResume, services } from "./room/session.ts";
+import { browserScreen } from "./theme/browser.ts";
+import { Screen } from "./theme/surface.ts";
 
-const { origin, search } = window.location;
-const scanned = new URLSearchParams(search).get("room")?.toUpperCase();
-const code = Schema.is(Code)(scanned) ? scanned : "";
-const prior = loadSeat(sessionStorage);
+const { origin, href } = window.location;
 
-const app = Effect.gen(function* mount() {
-  const random = yield* SecureRandom.SecureRandom;
-
-  const props = {
-    origin,
-    code,
-    restore: !!prior && (!code || prior.code === code),
-    tab: yield* random.uuidV4(),
-  };
-
-  const mounted = BrowserHost.mount(Game, props, document.body).pipe(
-    Layer.provide([services(origin, sessionStorage), Query.layer()])
+// Why: request keyboard resizing in Chromium without sending WebKit an unsupported viewport key.
+if ("virtualKeyboard" in navigator) {
+  const viewport = document.querySelector<HTMLMetaElement>(
+    'meta[name="viewport"]'
   );
 
-  return yield* Layer.launch(mounted);
-}).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+  if (viewport) {
+    viewport.content += ", interactive-widget=resizes-content";
+  }
+}
 
-const run = Effect.runFork(app);
+const storage = Layer.suspend(() =>
+  Result.try(() => window.sessionStorage).pipe(
+    Result.match({
+      onSuccess: (store) => KeyValueStore.layerStorage(() => store),
+      onFailure: () => KeyValueStore.layerMemory,
+    })
+  )
+);
 
-window.addEventListener("pagehide", () => Effect.runFork(Fiber.interrupt(run)));
+const room = services(origin).pipe(
+  Layer.provide([
+    FetchHttpClient.layer,
+    Socket.layerWebSocketConstructorGlobal,
+    storage,
+  ])
+);
 
-window.addEventListener("pageshow", (event) => {
-  if (event.persisted) {
+const transition = (event: "pagehide" | "pageshow") =>
+  Stream.fromEventListener<PageTransitionEvent>(window, event, {
+    once: true,
+    bufferSize: 1,
+  }).pipe(Stream.runHead);
+
+const mount = Effect.gen(function* mount() {
+  const random = yield* SecureRandom.SecureRandom;
+
+  const code = Url.fromString(href).pipe(
+    Result.getSuccess,
+    Option.map(Url.urlParams),
+    Option.flatMap(UrlParams.getFirst("room")),
+    Option.map(normalizeCode),
+    Option.filter(Schema.is(Code)),
+    Option.getOrElse(() => "")
+  );
+
+  yield* BrowserHost.mountEffect(
+    Game,
+    {
+      origin,
+      code,
+      restore: yield* canResume(code),
+      tab: yield* random.uuidV4(),
+    },
+    document.body
+  );
+
+  return yield* transition("pagehide");
+}).pipe(
+  Effect.scoped,
+  Effect.provideService(Screen, browserScreen(window)),
+  Effect.provide([room, Query.layer(), SecureRandom.layerWebCrypto])
+);
+
+const app = Effect.gen(function* app() {
+  const hidden = yield* mount;
+
+  if (Option.exists(hidden, (event) => event.persisted)) {
+    yield* transition("pageshow");
     window.location.reload();
   }
 });
+
+Effect.runFork(app);

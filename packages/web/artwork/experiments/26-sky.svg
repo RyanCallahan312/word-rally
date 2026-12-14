@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+<title>The ascending city</title>
+<defs>
+ <linearGradient id="morning" x2=".2" y2="1"><stop stop-color="#b9b0ff"/><stop offset=".5" stop-color="#ffd7d2"/><stop offset="1" stop-color="#ffecd2"/></linearGradient>
+ <radialGradient id="pearl" cx=".25" cy=".22" r=".87"><stop stop-color="#feffff"/><stop offset=".5" stop-color="#9ef8e6"/><stop offset=".87" stop-color="#3bb4ce"/><stop offset="1" stop-color="#7463ce"/></radialGradient>
+ <linearGradient id="cloud" x2="0" y2=".95"><stop stop-color="white"/><stop offset="1" stop-color="#ffa8ae"/></linearGradient>
+ <g id="arch">
+  <path fill="#fa8791" d="M0 48V340L83 394V97Z"/>
+  <path fill="#ffebd1" fill-rule="evenodd" d="M82 96 249 0V293L82 394ZM121 376V184Q121 135 166 109T210 139V326Z"/>
+  <path fill="#b76aab" d="M121 370V185Q121 135 166 109T210 139V318L168 294V176Q168 138 121 185Z"/>
+  <path fill="#fff6ea" d="M0 48 169-48 249 0 82 96Z"/>
+  <path fill="#f9bac4" d="M0 137 83 186V212L0 163Z"/>
+  <path fill="#ef6977" d="M0 163 83 212V222L0 173Z"/>
+  <path fill="none" stroke="#eee2ff" stroke-width="5" d="m43 101 134-75"/>
+  <circle cx="139" cy="-6" r="43" fill="url(#pearl)"/>
+  <path d="M37 88v102M59 101v102M37 101l22 13m-22 2 22 13m-22 2 22 13m-22 2 22 13m-22 2 22 13m-22 2 22 13m-22 2 22 13" stroke="#fff7ea" stroke-width="4"/>
+ </g>
+ <g id="mist"><path d="M0 0q-5-32 26-37 14-52 62-33t65 41q31-17 58 11T252 0Z" fill="url(#cloud)"/></g>
+ <g id="steps"><path d="M0 0 80-46 110-29 30 17Z" fill="#fffce0"/><path d="M0 0V29L30 46V17Z" fill="#d36296"/><path d="M30 17 110-29V0L30 46Z" fill="#feac8c"/></g>
+ <path id="spark" d="M0-24Q3 0 22 0Q0 3 0 24Q-3 0-22 0Q0-3 0-24" fill="#fff"/>
+</defs>
+<path fill="url(#morning)" d="M0 0H1600V900H0Z"/>
+<circle cx="302" cy="280" r="171" fill="#fff5bb"/>
+<circle cx="302" cy="280" r="197" fill="none" stroke="#fff5cc" stroke-width="3"/>
+<use href="#mist" transform="translate(38 327) scale(1.25)"/>
+<use href="#mist" transform="translate(1070 175) scale(.7)"/>
+<use href="#mist" transform="translate(1300 527) scale(2)"/>
+<use href="#mist" transform="translate(564 490) scale(.72)"/>
+<use href="#arch" transform="translate(1401 263) scale(1.44)"/>
+<use href="#arch" transform="translate(-116 465) scale(1.12)"/>
+<use href="#arch" transform="translate(840 753) scale(1.55)"/>
+<use href="#arch" transform="translate(220 840) scale(1.4)"/>
+<use href="#arch" transform="translate(1351 790) scale(1.15)"/>
+<use href="#steps" x="495" y="891"/><use href="#steps" x="546" y="868"/><use href="#steps" x="597" y="845"/><use href="#steps" x="648" y="822"/><use href="#steps" x="699" y="799"/><use href="#steps" x="750" y="776"/><use href="#steps" x="801" y="753"/><use href="#steps" x="852" y="730"/><use href="#steps" x="903" y="707"/>
+<use href="#mist" transform="translate(-80 930) scale(3)"/>
+<use href="#mist" transform="translate(1163 957) scale(1.56)"/>
+<circle cx="110" cy="164" r="28" fill="url(#pearl)"/><circle cx="1311" cy="687" r="32" fill="url(#pearl)"/>
+<use href="#spark" transform="translate(148 220)scale(1)"/><use href="#spark" transform="translate(738 203)scale(0.56)"/><use href="#spark" transform="translate(751 222)scale(1)"/><use href="#spark" transform="translate(1518 138)scale(0.56)"/><use href="#spark" transform="translate(280 585)scale(1)"/><use href="#spark" transform="translate(524 104)scale(0.56)"/><use href="#spark" transform="translate(55 710)scale(1)"/><use href="#spark" transform="translate(1334 572)scale(0.56)"/><use href="#spark" transform="translate(666 725)scale(1)"/><use href="#spark" transform="translate(96 117)scale(0.56)"/>
+</svg>

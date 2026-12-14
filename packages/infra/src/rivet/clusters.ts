@@ -72,16 +72,20 @@ const isDelete = Schema.is(Schema.Literal("DELETE"));
 
 const failure = (message: string) => new ClusterError({ message });
 
-const allowsFreeRunner = ({ plans }: typeof PriceList.Type) =>
-  plans.some(
-    (item) =>
-      item.plan === production.plan &&
-      item.prices[production.cloud][production.region] === 0 &&
-      item.monthly_cents === 0 &&
-      !item.runners.billed &&
-      item.runners.max_nodes >= 1 &&
-      item.runners.machine_types.includes("e2-small")
+const allowsFreeRunner = ({ plans }: typeof PriceList.Type) => {
+  const free = plans.filter((item) => item.plan === production.plan);
+  const [item] = free;
+
+  return (
+    free.length === 1 &&
+    item &&
+    item.prices[production.cloud][production.region] === 0 &&
+    item.monthly_cents === 0 &&
+    !item.runners.billed &&
+    item.runners.max_nodes >= 1 &&
+    item.runners.machine_types.includes("e2-small")
   );
+};
 
 export const verifyOwner = Effect.fn("Rivet.verifyOwner")(function* verify(
   owner: typeof Owner.Type,
@@ -214,15 +218,20 @@ const make = Effect.gen(function* makeRivetClusters() {
       Effect.mapError(
         ClusterError.wrap("Cannot confirm free runner allocation")
       ),
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" })
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.timeout("30 seconds")
     );
 
     if (
       pool &&
-      (pool.node_count !== 1 ||
+      (!Schema.is(Schema.Literal("default"))(pool.pool) ||
+        pool.region !== production.region ||
+        pool.node_count !== 1 ||
         !Schema.is(Schema.Literal("e2-small"))(pool.machine_type))
     ) {
-      return yield* failure("Unexpected Rivet runner count or machine type");
+      return yield* failure(
+        "Unexpected Rivet runner pool, region, count or machine type"
+      );
     }
   });
 

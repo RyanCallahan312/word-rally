@@ -1,0 +1,80 @@
+/* Burning Orbit | A stranded pilot threads an asteroid field and dives through a wormhole to get home. */
+@import url("/art/anime.css");
+:root {
+  --atlas: url("/art/v65-scene.webp");
+  --paper: #e0fcff;
+  --night: #0c1639;
+  --edge: #4061ae;
+  --spark: #52e8ff;
+  --blot: #07133f;
+  --shade: #d4432a;
+  --setting:
+    radial-gradient(circle at 16% 28%, #ffffffb3 0.7px, transparent 1px)
+      center/73px 63px,
+    radial-gradient(circle, #75deff8c 0.8px, transparent 1.6px) center/145px
+      100px,
+    radial-gradient(ellipse at 60% 25%, #32317d, transparent 62%), #080f2b;
+  --cut: 13px;
+  --title: "Burning Orbit";
+  --intro: "Pilot adrift";
+  --first: "Signal acquired";
+  --half: "Gate approach";
+  --goal: "Warp speed";
+  --bonus: "Home at last";
+}
+
+.room .stats {
+  border-radius: 4px 32px;
+  padding-inline: 22px;
+}
+.room header b::before {
+  background: #fa6542;
+  border-radius: 50%;
+  box-shadow: 0.18em 0 var(--spark);
+}
+.room .timer,
+.room .meter,
+.story-art::before,
+.story-art::after {
+  font-family: Consolas, monospace;
+}
+.room .track {
+  height: 14px;
+  mask-image: repeating-linear-gradient(
+    90deg,
+    black 0 1.8%,
+    transparent 1.8% 2%
+  );
+}
+.room .slot {
+  border-radius: 32px;
+  background: linear-gradient(90deg, #172451, #102052);
+  border-color: #5c7ccf;
+}
+.room .slot.found {
+  background: #ff8057;
+  color: #121238;
+  box-shadow: inset 0 -4px #b64232;
+}
+.room .story-art {
+  border: 4px solid #344271;
+  outline: 2px solid #6b86db;
+  box-shadow: 0 0 25px #66b8ff60;
+}
+.room[data-scene="3"] .story-art i:nth-child(6) {
+  animation-duration: 1.8s;
+}
+.room .rack .tile {
+  transform: rotateX(18deg) rotateY(7deg);
+  background: linear-gradient(180deg, #e4f5ff 68%, #8dc0f5 69%);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--paper);
+}
+.room .rack .tile:is(:hover, :focus-visible):enabled {
+  transform: rotateX(-9deg) translateY(-5px);
+  background: var(--spark);
+}
+.room .rack .tile:disabled {
+  transform: rotateX(35deg);
+  background: var(--spark);
+}

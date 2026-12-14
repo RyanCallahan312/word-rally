@@ -8,12 +8,24 @@ import type { Target } from "../deployment/target.ts";
 import { zoneName } from "../deployment/target.ts";
 
 const Binding = Schema.Struct({
-  hostname: Schema.String,
-  service: Schema.String,
+  hostname: Schema.NonEmptyString,
+  service: Schema.NonEmptyString,
 });
+
+const isBindingList = Schema.is(Schema.Array(Binding));
+
+const isZoneList = Schema.is(
+  Schema.Array(
+    Schema.Struct({
+      id: Schema.NonEmptyString,
+      account: Schema.Struct({ id: Schema.NonEmptyString }),
+    })
+  )
+);
 
 const NXDomain = Schema.Struct({
   Status: Schema.Literal(3),
+  TC: Schema.optional(Schema.Literal(false)),
   Answer: Schema.optional(Schema.Tuple([])),
 });
 
@@ -98,10 +110,16 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
         )
       );
 
+    const zone = isZoneList(result)
+      ? result.find(
+          (item) => item.name === zoneName && item.account.id === accountId
+        )
+      : undefined;
+
     if (
-      !result.some(
-        (item) => item.name === zoneName && item.account.id === accountId
-      )
+      !zone ||
+      !Schema.is(Schema.Literal("active"))(zone.status) ||
+      zone.paused
     ) {
       return yield* new HostnameError({
         message: `Expected an active ${zoneName} zone in the configured Cloudflare account.`,
@@ -131,6 +149,23 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
           HostnameError.wrap(`Could not list domains for ${target.worker}.`)
         )
       );
+
+    // Safety: Each lookup must give a complete, consistent view of the same binding.
+    if (
+      !isBindingList(byHost.result) ||
+      !isBindingList(byWorker.result) ||
+      byHost.result.length !== byWorker.result.length ||
+      [byHost, byWorker].some(
+        ({ result: bindings, resultInfo }) =>
+          (resultInfo?.totalCount ?? bindings.length) !== bindings.length ||
+          (resultInfo?.totalPages ?? 1) > 1 ||
+          bindings.some((binding) => binding.zoneId !== zone.id)
+      )
+    ) {
+      return yield* new HostnameError({
+        message: `Cannot confirm all Worker bindings for ${target.hostname}.`,
+      });
+    }
 
     yield* guardHostname(target, [...byHost.result, ...byWorker.result]);
   }

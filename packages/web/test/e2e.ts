@@ -1,17 +1,32 @@
 import assert from "node:assert/strict";
 
-import { BunRuntime } from "@effect/platform-bun";
-import { Code } from "@starter/core/protocol";
-import { Cause, Console, Effect, Schema } from "effect";
-import { chromium } from "playwright-core";
-import type { Browser, Page } from "playwright-core";
+import { BunRuntime, BunStdio } from "@effect/platform-bun";
+import { Theme } from "@starter/core/protocol";
+import type { Code, ThemeData } from "@starter/core/protocol";
+import { Console, Deferred, Effect, MutableList, String as Str } from "effect";
+import type {
+  ConsoleMessage,
+  Locator,
+  Page,
+  Response,
+  WebError,
+} from "playwright-core";
 
-const origin = "http://127.0.0.1:6351";
+import {
+  browser,
+  click,
+  join,
+  localOrigin,
+  playwright,
+  readCode,
+  readPuzzle,
+  waitFor,
+} from "./browser.ts";
 
-const emptyLobby = (code: typeof Code.Type) =>
+const emptyLobby = (code: typeof Code.Type, address: string) =>
   `- heading "Scan to join" [level=2]
 - img "Join room ${code}"
-- paragraph: Or enter this code at 127.0.0.1:6351
+- paragraph: Or enter this code at ${address}
 - strong: ${code}
 - heading "Your team · 0/8" [level=2]
 - text: Waiting for players
@@ -37,141 +52,248 @@ const nameTaken = (code: typeof Code.Type) =>
   - button "Change room"
   - button "How to play"`;
 
-const click = (page: Page, name: string) =>
-  page.getByRole("button", { name }).click();
-
 const feedback = (page: Page, message: string) =>
-  page
-    .getByRole("alert")
-    .and(page.getByText(message, { exact: true }))
-    .waitFor();
+  waitFor(
+    page.getByRole("alert").and(page.getByText(message, { exact: true }))
+  );
 
-const join = async (page: Page, name: string) => {
-  await page.getByLabel("Nickname").fill(name);
-  await click(page, "Join game");
-};
+const snapshot = (locator: Locator) => playwright(() => locator.ariaSnapshot());
 
-const ready = async (page: Page) => {
-  await page.getByRole("heading", { name: "You're in, Kai!" }).waitFor();
-  assert.equal(await page.locator(".ready").ariaSnapshot(), readyPhone);
-};
+const themed = (page: Page, id: ThemeData) =>
+  waitFor(page.locator(`.room[data-theme="${id}"]`));
 
-const validate = async (page: Page, code: typeof Code.Type) => {
+const selectTheme = Effect.fn("E2E.selectTheme")(function* selectTheme(
+  host: Page,
+  name: string,
+  id: ThemeData
+) {
+  yield* click(host, "Settings");
+  const picker = host.getByRole("dialog", { name: "Room theme" });
+  yield* waitFor(picker);
+  assert.equal(
+    yield* playwright(() => picker.locator(".swatch[aria-pressed]").count()),
+    Theme.literals.length
+  );
+  yield* playwright(() =>
+    picker.getByRole("button", { name, exact: true }).click()
+  );
+  yield* themed(host, id);
+  yield* waitFor(
+    picker.getByRole("button", { name, exact: true, pressed: true })
+  );
+  yield* click(host, "Done");
+});
+
+const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
+  host: Page,
+  phone: Page
+) {
+  const puzzle = yield* readPuzzle(host, phone, 1);
+  const [word] = puzzle.answers;
+  assert.ok(word);
+  const guess = phone.getByLabel("Your guess");
+  yield* playwright(() => guess.fill(word));
+  yield* selectTheme(host, "Safecracker", "22");
+  yield* themed(phone, "22");
+  assert.equal(yield* playwright(() => guess.inputValue()), word);
+  yield* selectTheme(host, "Afterimage", "49");
+  yield* themed(phone, "49");
+  yield* waitFor(phone.locator(".tile:has(.prism)").first());
+  assert.equal(yield* playwright(() => guess.inputValue()), word);
+  yield* selectTheme(host, "Classic", "classic");
+  yield* themed(phone, "classic");
+  assert.equal(yield* playwright(() => guess.inputValue()), word);
+
+  yield* selectTheme(host, "Cityfall", "61");
+  yield* waitFor(phone.locator('.room[data-scene="0"] > .story-art'));
+  yield* click(phone, "Send");
+  yield* waitFor(host.locator(".found").first());
+  const scored = '.room[data-scene]:not([data-scene="0"])';
+  yield* waitFor(host.locator(scored));
+
+  const beat = yield* playwright(() =>
+    host
+      .locator(scored)
+      .evaluate(({ dataset: { scene } }: HTMLElement) => scene)
+  );
+
+  assert.ok(beat);
+  const sameScene = `.room[data-scene="${beat}"] > .story-art`;
+
+  yield* waitFor(phone.locator(sameScene));
+  yield* selectTheme(host, "Moonrail", "41");
+  yield* themed(phone, "41");
+  yield* waitFor(host.locator(sameScene));
+  yield* waitFor(phone.locator(sameScene));
+});
+
+const ready = Effect.fn("E2E.ready")(function* ready(page: Page) {
+  yield* waitFor(page.getByRole("heading", { name: "You're in, Kai!" }));
+  yield* themed(page, "07");
+  assert.equal(
+    yield* playwright(() =>
+      page.getByRole("button", { name: "Settings" }).count()
+    ),
+    0
+  );
+  assert.equal(yield* snapshot(page.locator(".ready")), readyPhone);
+});
+
+const validate = Effect.fn("E2E.validate")(function* validate(
+  page: Page,
+  code: typeof Code.Type
+) {
   const field = page.getByLabel("Room code");
-  await field.fill("ping");
-  await click(page, "Join by code");
-  await feedback(page, "Enter the four letters on the display.");
-  await field.fill(code.toLowerCase());
-  await click(page, "Join by code");
-  await join(page, "!Kai");
-  await feedback(
+  yield* playwright(() => field.fill("ping"));
+  yield* click(page, "Join by code");
+  yield* feedback(page, "Enter the four letters on the display.");
+  yield* playwright(() => field.fill(Str.toLowerCase(code)));
+  yield* click(page, "Join by code");
+  yield* join(page, "!Kai");
+  yield* feedback(
     page,
     "Use 1–16 letters or numbers. Spaces, _ and - are fine inside."
   );
-};
+});
 
-const transfer = async (page: Page) => {
-  // A same-origin popup inherits the opener's tab storage, just like a duplicated tab.
-  const opened = page.waitForEvent("popup");
-  await page.evaluate(() => {
-    window.open(location.href, "_blank");
-  });
-  const replacement = await opened;
-  await ready(replacement);
-  await feedback(page, "Seat opened elsewhere");
+const transfer = Effect.fn("E2E.transfer")(function* transfer(page: Page) {
+  const opened = yield* Deferred.make<Page>();
 
-  return replacement;
-};
-
-const exercise = async (browser: Browser) => {
-  const diagnostics: string[] = [];
-  const admissions: number[] = [];
-
-  const open = async (width: number, height: number, path = "/") => {
-    const context = await browser.newContext({ viewport: { width, height } });
-    context.setDefaultTimeout(15_000);
-    context.on("weberror", (event) => diagnostics.push(event.error().message));
-    context.on("console", (event) => {
-      if (event.type() === "warning" || event.type() === "error") {
-        diagnostics.push(
-          event.type() === "error" && event.text().includes("409 (Conflict)")
-            ? event.location().url
-            : event.text()
-        );
-      }
-    });
-    context.on("response", (response) => {
-      if (response.url().endsWith("/admissions")) {
-        admissions.push(response.status());
-      }
-    });
-    const page = await context.newPage();
-    await page.goto(origin + path);
-
-    return page;
+  const onPopup = (popup: Page) => {
+    Deferred.doneUnsafe(opened, Effect.succeed(popup));
   };
 
-  const host = await open(1280, 720);
-  await click(host, "Host a game");
-
-  const code = Schema.decodeUnknownSync(Code)(
-    await host.locator(".code").textContent()
+  // The same-origin popup inherits the opener's tab storage. Listen before opening it.
+  const replacement = yield* Effect.acquireUseRelease(
+    Effect.sync(() => page.once("popup", onPopup)),
+    () =>
+      playwright(() =>
+        page.evaluate(() => {
+          window.open(location.href, "_blank");
+        })
+      ).pipe(
+        Effect.andThen(Deferred.await(opened)),
+        Effect.timeout("15 seconds")
+      ),
+    () => Effect.sync(() => page.off("popup", onPopup))
   );
 
-  const lobby = host.locator(".lobby");
-  assert.equal(await lobby.ariaSnapshot(), emptyLobby(code));
+  yield* ready(replacement);
+  yield* feedback(page, "Seat opened elsewhere");
 
-  const first = await open(360, 640, `/?room=${code}`);
-  await join(first, "Kai");
-  await ready(first);
-  await host.getByText("Kai", { exact: true }).waitFor();
-  const other = await open(320, 568);
-  await validate(other, code);
-  assert.deepEqual(admissions, [200]);
-  await join(other, "kai");
-  await feedback(other, "Name taken");
-  assert.equal(await other.getByRole("main").ariaSnapshot(), nameTaken(code));
+  return replacement;
+});
 
-  const replacement = await transfer(first);
-  assert.equal(await host.getByRole("listitem").count(), 1);
-  await click(replacement, "Leave");
-  await replacement.getByLabel("Room code").waitFor();
-  await host.getByText("Waiting for players").waitFor();
-  assert.equal(await lobby.ariaSnapshot(), emptyLobby(code));
+const exercise = Effect.gen(function* exercise() {
+  const target = yield* localOrigin;
+  const { origin } = target;
+  const edge = yield* browser;
+  const diagnostics = MutableList.make<string>();
+  const admissions = MutableList.make<number>();
 
-  await join(other, "Kai");
-  await ready(other);
-  await click(host, "Start game");
-  await other.getByLabel("Your guess").waitFor();
-  await join(first, "Pat");
-  await feedback(first, "Already playing");
-  await click(host, "Leave");
-  await feedback(other, "Room closed");
-  await host.getByLabel("Room code").waitFor();
-  await other.reload();
-  await other.getByLabel("Room code").waitFor();
-  assert.equal(await other.getByRole("alert").count(), 0);
+  const onError = (event: WebError) =>
+    MutableList.append(diagnostics, event.error().message);
 
-  const url = `${origin}/api/rooms/${code}/admissions`;
-  assert.deepEqual(admissions, [200, 409, 200, 200, 409]);
-  assert.deepEqual(diagnostics, [url, url]);
-};
+  const onConsole = (event: ConsoleMessage) => {
+    if (event.type() === "warning" || event.type() === "error") {
+      MutableList.append(
+        diagnostics,
+        event.type() === "error" && event.text().includes("409 (Conflict)")
+          ? event.location().url
+          : event.text()
+      );
+    }
+  };
 
-const playwright = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (cause) => new Cause.UnknownError(cause),
+  const onResponse = (response: Response) => {
+    if (response.url().endsWith("/admissions")) {
+      MutableList.append(admissions, response.status());
+    }
+  };
+
+  const open = Effect.fn("E2E.open")(function* open(
+    width: number,
+    height: number,
+    path = "/"
+  ) {
+    const context = yield* playwright(() =>
+      edge.newContext({ viewport: { width, height } })
+    );
+
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        context.setDefaultTimeout(15_000);
+        context.on("weberror", onError);
+        context.on("console", onConsole);
+        context.on("response", onResponse);
+      }),
+      () =>
+        Effect.sync(() => {
+          context.off("weberror", onError);
+          context.off("console", onConsole);
+          context.off("response", onResponse);
+        })
+    );
+
+    const page = yield* playwright(() => context.newPage());
+    yield* playwright(() => page.goto(origin + path));
+
+    return page;
   });
 
+  const host = yield* open(1280, 720);
+  yield* click(host, "Host a game");
+
+  const code = yield* readCode(host);
+
+  const lobby = host.locator(".lobby");
+  assert.equal(yield* snapshot(lobby), emptyLobby(code, target.host));
+  yield* themed(host, "classic");
+  yield* selectTheme(host, "Canyon Run", "07");
+
+  const first = yield* open(360, 640, `/?room=${code}`);
+  yield* join(first, "Kai");
+  yield* ready(first);
+  yield* waitFor(host.getByText("Kai", { exact: true }));
+  const other = yield* open(320, 568);
+  yield* validate(other, code);
+  assert.deepEqual(MutableList.toArray(admissions), [200]);
+  yield* join(other, "kai");
+  yield* feedback(other, "Name taken");
+  assert.equal(yield* snapshot(other.getByRole("main")), nameTaken(code));
+
+  const replacement = yield* transfer(first);
+  assert.equal(yield* playwright(() => host.getByRole("listitem").count()), 1);
+  yield* click(replacement, "Leave");
+  yield* waitFor(replacement.getByLabel("Room code"));
+  yield* waitFor(host.getByText("Waiting for players"));
+  assert.equal(yield* snapshot(lobby), emptyLobby(code, target.host));
+
+  yield* join(other, "Kai");
+  yield* ready(other);
+  yield* click(host, "Start game");
+  yield* restyleRound(host, other);
+  yield* join(first, "Pat");
+  yield* feedback(first, "Already playing");
+  yield* click(host, "Leave");
+  yield* feedback(other, "Room closed");
+  yield* waitFor(host.getByLabel("Room code"));
+  yield* playwright(() => other.reload());
+  yield* waitFor(other.getByLabel("Room code"));
+  assert.equal(yield* playwright(() => other.getByRole("alert").count()), 0);
+
+  const url = `${origin}/api/rooms/${code}/admissions`;
+  assert.deepEqual(MutableList.toArray(admissions), [200, 409, 200, 200, 409]);
+  assert.deepEqual(MutableList.toArray(diagnostics), [url, url]);
+});
+
 BunRuntime.runMain(
-  Effect.acquireUseRelease(
-    playwright(() => chromium.launch({ channel: "msedge", headless: true })),
-    (browser) => playwright(() => exercise(browser)),
-    (browser) => playwright(() => browser.close()).pipe(Effect.orDie)
-  ).pipe(
+  exercise.pipe(
+    Effect.scoped,
+    Effect.provide(BunStdio.layer),
     Effect.andThen(
       Console.log(
-        "Host and phone snapshots, validation, seat transfer, nickname reuse, late join and closure passed."
+        "Host and phone snapshots, shared themes, draft preservation, validation, seat transfer, nickname reuse, late join and closure passed."
       )
     )
   )

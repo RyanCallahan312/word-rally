@@ -1,0 +1,340 @@
+/* Stage layout for the five WebGL studies. The game controls also work without a GPU. */
+:root {
+  --ink: #131529;
+  --rail: #17152d;
+  --paper: white;
+  --sub: #efeaf4;
+  --face: #fff;
+  --edge: #fff6;
+  --win: #6deabb;
+  --lamp: var(--win);
+  --memo: var(--paper);
+  --cut: 18px;
+  --metal: var(--lamp);
+}
+body {
+  background: var(--back);
+  color: var(--paper);
+  background-attachment: fixed;
+}
+.home {
+  background: none;
+}
+.home .logo {
+  width: min(87vw, 50dvh);
+  transform: perspective(660px) rotateY(calc(-12deg * var(--mx, 0)))
+    rotateX(calc(8deg * var(--my, 0)));
+}
+.home > .link,
+.home > .link:enabled:hover,
+header span {
+  background: var(--rail);
+  color: var(--paper);
+}
+header {
+  max-width: 965px;
+  margin: auto;
+  height: clamp(70px, 11vh, 108px);
+}
+header b {
+  color: transparent;
+  font-size: 0;
+  width: 140px;
+  height: 100%;
+  background: url("/word-rally.svg") left center/contain no-repeat;
+  transform: none;
+}
+header span {
+  margin-left: auto;
+  font-size: 0.95rem;
+  letter-spacing: 0.16em;
+  border: 1px solid var(--edge);
+}
+header .link {
+  font-size: 16px;
+  color: var(--memo);
+}
+.card,
+.controller .personal {
+  border: 2px solid var(--edge);
+  border-radius: var(--cut);
+  background: var(--rail);
+  color: var(--paper);
+  box-shadow: var(--lift, 0 16px 35px #0003);
+}
+input,
+.tools button,
+.alphabet button {
+  color: var(--ink);
+}
+button,
+input {
+  border-radius: min(14px, var(--cut));
+}
+.primary:enabled,
+.secondary:enabled {
+  background: var(--metal);
+  color: var(--ink);
+}
+.secondary:enabled {
+  background: var(--win);
+}
+.warning {
+  color: var(--memo);
+}
+.divider,
+.away {
+  color: var(--sub);
+}
+.lobby {
+  max-width: 940px;
+}
+.member {
+  border-color: var(--edge);
+}
+.member span,
+.personal b {
+  font: 1.19rem Rally;
+}
+.member small,
+.code,
+.personal b {
+  color: var(--sub);
+}
+.member .avatar {
+  background: var(--win);
+  color: var(--ink);
+}
+.results .member span {
+  font-size: 1rem;
+}
+.countdown {
+  min-height: 73vh;
+}
+.countdown strong {
+  color: var(--lamp);
+  text-shadow: 0 10px 0 var(--ink);
+  animation: call-in 0.83s cubic-bezier(0.2, 0.93, 0.36, 1.34) 3;
+}
+.countdown h2 {
+  color: var(--memo);
+  background: var(--rail);
+  border-radius: var(--cut);
+  padding: 0.3em 0.95em;
+}
+.board {
+  margin: 0 auto;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  max-width: 970px;
+  padding: 1.3vh 0.9vw 0;
+}
+.stats,
+.results {
+  padding: 1.5vh 1.65vw;
+  border-radius: var(--cut);
+  background: var(--rail);
+  border: 2px solid var(--edge);
+  box-shadow: var(--lift);
+}
+.stats .timer,
+.stats strong {
+  color: var(--sub);
+}
+.stats .timer.urgent {
+  background: #90042b;
+  color: #fff;
+  padding: 4px;
+}
+.board .stats h2 {
+  font-size: min(2.9vw, 4.95vh);
+}
+.track {
+  overflow: hidden;
+  height: 13px;
+  background: #8c8a9f55;
+  border: 0;
+}
+.fill {
+  background: var(--lamp);
+  border-radius: inherit;
+}
+.board .rack {
+  margin: 3.8vh auto;
+  gap: 1vw;
+}
+.board .tile {
+  width: min(10.6vw, 19.3vh);
+  aspect-ratio: 1;
+}
+.board.done .tile {
+  width: min(7vw, 11vh);
+}
+.board.done .rack {
+  margin: 1.9vh auto;
+}
+.clue {
+  font: 1.14rem Rally;
+  letter-spacing: 0.025em;
+  color: var(--memo);
+}
+.slots {
+  gap: 1.35vh 11px;
+  margin-top: 2vh;
+}
+.slot,
+.done .slot {
+  color: var(--paper);
+  border: 1.5px solid var(--edge);
+  background: var(--rail);
+  padding: 0.88vh 6px;
+  position: relative;
+  border-radius: calc(var(--cut) * 0.7);
+}
+.slot.found {
+  color: var(--ink);
+  background: var(--win);
+  animation: call-in 0.45s cubic-bezier(0.2, 0.93, 0.36, 1.34);
+}
+.slot small {
+  font-weight: 950;
+}
+.done .slot {
+  padding-block: 0.5vh;
+}
+.results {
+  margin-top: 2vh;
+}
+.controller .personal {
+  padding: 12px 10px;
+  margin: 20px 0 0;
+}
+.controller .personal p {
+  margin-top: 4px;
+}
+.phone {
+  padding: 16px 12px;
+}
+.phone .stats {
+  border: 0;
+  padding: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+.phone .rack:has(.tile:nth-child(6):last-child),
+.phone .rack:has(.tile:nth-child(9)) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  justify-items: center;
+  margin: 14px auto 18px;
+}
+.phone .rack:has(.tile:nth-child(6):last-child) .tile,
+.phone .rack:has(.tile:nth-child(9)) .tile {
+  width: 100%;
+  max-width: 102px;
+  height: auto;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+.phone .rack:has(.tile:nth-child(9)) .tile {
+  max-width: clamp(48px, 9dvh, 88px);
+}
+.phone .tile {
+  font-size: 1.6rem;
+}
+.small header b {
+  width: 115px;
+}
+.small header {
+  height: 76px;
+}
+.small header span {
+  font-size: 0.83rem;
+}
+.ready h2,
+.controller > .card > h2 {
+  margin-bottom: 16px;
+}
+.controller > .card:not(.phone) {
+  margin-top: 12vh;
+  padding-block: 55px;
+}
+:root:not([data-gl]) .rack .tile {
+  color: var(--ink);
+  background: var(--win);
+  border-color: var(--ink);
+  box-shadow: 0 4px var(--ink);
+}
+:root:not([data-gl]) .rack .tile:disabled {
+  color: #524363;
+  background: #ddd8ea;
+  box-shadow: none;
+}
+:root:not([data-gl]) .rack .tile.decoy {
+  background: var(--pink);
+}
+.board .rack .tile {
+  font-size: min(5vw, 7vh);
+}
+.board.done .rack .tile {
+  font-size: min(3.7vw, 5.2vh);
+}
+[data-gl] .rack .tile,
+[data-gl] .rack .tile:enabled:hover,
+[data-gl] .rack .tile:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: transparent;
+  text-shadow: none;
+  box-shadow: none;
+}
+[data-gl] .rack .tile:focus-visible {
+  outline: 3px solid var(--lamp);
+}
+@keyframes call-in {
+  from {
+    transform: perspective(550px) rotateX(-70deg) scale(0.52);
+    opacity: 0.25;
+  }
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 780px) {
+  .board .stats h2 {
+    font-size: 1.2rem;
+  }
+  .board {
+    width: 94%;
+  }
+  .board .tile {
+    width: 12vw;
+  }
+  .board .slots {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-height: 700px) {
+  .phone .rack:has(.tile:nth-child(6):last-child) .tile {
+    max-width: clamp(48px, 10dvh, 102px);
+  }
+  .phone .rack:has(.tile:nth-child(9)) .tile {
+    max-width: clamp(48px, 7.8dvh, 88px);
+  }
+}
+@media (max-height: 520px) and (min-width: 415px) {
+  .small header {
+    height: 54px;
+  }
+  .phone {
+    padding-block: 6px;
+  }
+  .phone .rack:has(.tile:nth-child(6):last-child) {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .phone .rack:has(.tile:nth-child(9)) {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}

@@ -1,0 +1,723 @@
+/* Rally OS | A pixel puppy guards a disk of mystery files as each solved word turns into a new desktop icon. */
+:root {
+  --ink: #201c36;
+  --cream: #f3ede1;
+  --yellow: #ffdc57;
+  --mint: #6affc0;
+  --blue: #3833ae;
+  --line: 2px solid var(--ink);
+  --display: 900 1.2rem/1.08 "Courier New", monospace;
+  --bevel: inset 3px 3px white, inset -3px -3px #847f9e, 2px 2px var(--ink);
+  --panel: inset 3px 3px white, inset -3px -3px #827d9a, 5px 6px var(--ink);
+  --bar: linear-gradient(90deg, #27258d, #6259e9);
+  --pup: url("/art/33-pup.svg") center/contain no-repeat;
+  font-family: Tahoma, Arial, sans-serif;
+}
+body,
+.home {
+  background: #807cd8 url("/art/33-sky.svg") center/cover fixed;
+}
+h2,
+button,
+.timer,
+.code,
+.tile {
+  letter-spacing: -0.06em;
+}
+.card,
+.board,
+.track,
+.slot,
+.tile,
+.phone .tile,
+.home > .link,
+header span,
+button,
+input,
+.invitation img {
+  border-radius: 0;
+}
+button:not(.link) {
+  font:
+    700 1.03rem Tahoma,
+    sans-serif;
+  background: var(--cream);
+  box-shadow: var(--bevel);
+}
+button:not(.link):enabled:hover {
+  transform: none;
+  box-shadow: var(--bevel);
+  background: #ffe27a;
+}
+button:not(.link):active,
+button:not(.link):disabled {
+  background: #d4cfe4;
+  transform: none;
+  box-shadow:
+    inset 2px 2px #9892ae,
+    inset -2px -2px white;
+}
+button.primary:enabled {
+  background: var(--yellow);
+}
+button.secondary:enabled {
+  background: var(--mint);
+  font-size: 0.92rem;
+}
+input,
+.invitation img {
+  box-shadow:
+    inset 2px 2px #afabc4,
+    2px 2px white;
+}
+.card {
+  box-shadow: var(--panel);
+  position: relative;
+  padding-top: 56px;
+}
+.home .card {
+  padding-top: 53px;
+}
+.card::before,
+.personal::before,
+.board .rack::before,
+.board .slots::before {
+  content: "▣  Word Rally";
+  font:
+    700 16px Tahoma,
+    sans-serif;
+  white-space: pre;
+  display: block;
+  text-align: left;
+  color: white;
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 5px;
+  padding: 6px 8px;
+  background: var(--bar);
+}
+.card::after,
+.personal::after,
+.board .rack::after,
+.board .slots::after {
+  content: "–  □  ×";
+  white-space: pre;
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  padding: 2px 5px;
+  background: var(--cream);
+  color: var(--ink);
+  font:
+    bold 14px "Courier New",
+    monospace;
+  box-shadow:
+    inset 1px 1px #fff,
+    inset -2px -2px #9996ad,
+    1px 1px var(--ink);
+}
+.home .card {
+  margin: 0 auto 5px;
+}
+.home > button.link,
+.home > button.link:enabled:hover {
+  border-radius: 0;
+  border: var(--line);
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: var(--bevel);
+  font:
+    700 0.9rem Tahoma,
+    sans-serif;
+  padding: 0.4em 0.9em;
+}
+.logo {
+  position: relative;
+  width: 100%;
+}
+.logo img {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.logo::before {
+  content: "";
+  height: min(23vh, 36vw);
+  display: block;
+  background: var(--pup);
+  animation: bound 2.3s steps(6) infinite;
+}
+.logo::after {
+  content: "Word Rally";
+  font:
+    900 min(11vw, 8vh)/1.14 "Courier New",
+    monospace;
+  letter-spacing: -0.08em;
+  color: white;
+  text-shadow:
+    3px 3px #201c36,
+    6px 6px #653cac;
+  display: inline-block;
+  background: var(--blue);
+  padding: 0 0.2em;
+}
+@media (min-width: 900px) {
+  .home {
+    display: grid;
+    grid-template-columns: min(45vw, 570px) auto;
+    gap: 18px 6vw;
+    align-content: center;
+  }
+  .logo {
+    justify-self: end;
+  }
+  .logo::before {
+    height: 45vh;
+  }
+  .home > .link {
+    grid-column: 2;
+    justify-self: center;
+  }
+}
+.room {
+  width: min(90%, 1152px);
+  padding: 0 0 3vh;
+}
+header {
+  position: relative;
+  isolation: isolate;
+  height: 52px;
+  gap: 14px;
+  justify-content: flex-start;
+}
+header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: 100vw;
+  height: 100%;
+  background: var(--cream);
+  border-bottom: 3px solid var(--ink);
+  box-shadow: inset 0 -3px #beb9bf;
+  z-index: -1;
+}
+header b {
+  font: 700 1.1rem Tahoma;
+  transform: none;
+  letter-spacing: -0.05em;
+}
+header b::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  height: 34px;
+  width: 44px;
+  background: var(--pup);
+  margin-right: 8px;
+}
+header span {
+  margin-left: auto;
+  color: var(--ink);
+  font:
+    700 1.05rem "Courier New",
+    monospace;
+  background: none;
+  box-shadow:
+    inset 2px 2px #958fa6,
+    inset -2px -2px white;
+  padding: 5px 8px;
+}
+header span::before {
+  content: "Room ";
+  font: 400 0.9rem Tahoma;
+}
+header .link {
+  font: 700 0.9rem Tahoma;
+}
+.lobby,
+.ready {
+  margin-top: 8vh;
+}
+.invitation::before {
+  content: "▣  Join session";
+}
+.team::before,
+.ready::before {
+  content: "▤  Connected users";
+}
+.team h2,
+.invitation h2 {
+  font-size: min(4vh, 7vw);
+}
+.roster {
+  background: white;
+  box-shadow: inset 2px 2px #8a849e;
+  gap: 4px;
+  padding: 8px;
+  border: var(--line);
+}
+.member {
+  padding: 4px 6px;
+}
+.member:first-child {
+  color: white;
+  background: var(--blue);
+}
+.avatar,
+.member:nth-child(even) .avatar {
+  background: var(--yellow);
+  color: var(--ink);
+  border-radius: 0;
+}
+.countdown {
+  min-height: 78vh;
+  gap: 10px;
+}
+.countdown h2 {
+  padding: 0.45em 0.9em;
+  background: var(--ink);
+  color: white;
+  font-size: min(5vh, 6.4vw);
+}
+.countdown strong {
+  font:
+    900 min(42vh, 68vw)/0.9 "Courier New",
+    monospace;
+  -webkit-text-stroke: 0;
+  color: var(--cream);
+  text-shadow:
+    6px 6px var(--ink),
+    12px 12px var(--blue);
+  animation: boot 0.833s steps(4) 3;
+}
+.countdown::after {
+  content: "";
+  width: min(86vw, 510px);
+  height: 30px;
+  border: var(--line);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 24px, #f4f0fc 24px 27px),
+    linear-gradient(var(--blue), var(--blue)) left/0% 100% no-repeat,
+    #e1dfee;
+  box-shadow:
+    inset 1px 1px var(--ink),
+    0 0 0 5px #f4edf0,
+    0 0 0 7px var(--ink);
+  animation: load 2.45s steps(18) forwards;
+}
+.board {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 3.2vh 0 0;
+  display: grid;
+  grid-template-columns: 21% 1fr 20%;
+  align-items: stretch;
+  gap: 2.2vh 2vw;
+}
+.board .stats {
+  display: contents;
+}
+.board .stats h2,
+.board .meter,
+.board .stats strong {
+  background: var(--cream);
+  border: var(--line);
+  box-shadow: var(--panel);
+  padding: 9px;
+  display: grid;
+  place-content: center;
+}
+.board .stats h2,
+.board .stats strong {
+  font:
+    900 min(4.1vh, 2.4vw) "Courier New",
+    monospace;
+  letter-spacing: -0.07em;
+}
+.board .stats .timer {
+  font-size: min(6vh, 4vw);
+  color: var(--mint);
+  background: #211f3d;
+  box-shadow:
+    inset 0 0 0 4px #f3ede1,
+    5px 6px var(--ink);
+}
+.board .stats .timer.urgent {
+  color: #ff8db9;
+  font-size: 3.5vh;
+}
+.board .meter {
+  width: 100%;
+  padding-inline: 20px;
+}
+.meter {
+  font-family: Tahoma, sans-serif;
+  font-weight: 700;
+}
+.track {
+  background: #d6cedc;
+  border: 1px solid #676480;
+}
+.fill {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--blue) 0 17px,
+    transparent 17px 20px
+  );
+}
+.board .rack,
+.slots,
+.personal {
+  position: relative;
+  box-shadow: var(--panel);
+  background: var(--cream);
+  border: var(--line);
+  margin: 0;
+}
+.board .rack {
+  grid-column: 1/3;
+  padding: 7.2vh 1vw 2.5vh;
+  gap: 1.1vw;
+  align-items: center;
+}
+.board .rack::before {
+  content: "▦  Keyboard";
+}
+.tile,
+.phone .tile {
+  font:
+    900 min(8.6vh, 5.2vw)/1 "Courier New",
+    monospace;
+  border: 2px solid var(--ink);
+  width: min(11.5vh, 7vw);
+  box-shadow: var(--bevel);
+  background: #ffdb63;
+  animation: boot 0.3s calc(0.04s * var(--index, 0)) steps(4) backwards;
+}
+.tile:nth-child(even) {
+  background: #ffa8ca;
+}
+.tile:nth-child(3n) {
+  background: #8af3d1;
+}
+.tile.decoy {
+  background: #ff805e;
+}
+.tile small {
+  font-family: Tahoma, sans-serif;
+}
+.clue {
+  align-self: center;
+  position: relative;
+  background: #fff6c9;
+  border: var(--line);
+  box-shadow: 3px 3px var(--ink);
+  font:
+    700 min(2.3vh, 1.28vw) Tahoma,
+    sans-serif;
+  padding: 10px 3px;
+  border-radius: 12px;
+  margin-bottom: 14.3vh;
+}
+.clue::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 100%;
+  height: 14vh;
+  background: var(--pup);
+  left: 0;
+  animation: bound 2.1s steps(6) infinite;
+}
+.clue::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  position: absolute;
+  top: calc(100% - 5px);
+  left: 44%;
+  background: #fff6c9;
+  border-right: var(--line);
+  border-bottom: var(--line);
+  rotate: 45deg;
+}
+:root[data-hit] .clue::before,
+:root[data-hit] .small .controller::after {
+  animation: leap 0.4s steps(5);
+}
+.slots {
+  grid-column: 1/-1;
+  padding: 6.8vh 1vw 1.7vh;
+  gap: 0 1.3vw;
+  background: #fcfaff;
+}
+.board .slots::before {
+  content: "▥  Word files";
+}
+.slot,
+.done .slot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 0 0.85vw;
+  min-height: 8.8vh;
+  padding: 0.75vh 0.6vw;
+  border: 0;
+  background: none;
+}
+.slot::before {
+  content: "?";
+  font:
+    bold 2.7vh "Courier New",
+    monospace;
+  display: grid;
+  place-items: center;
+  grid-row: 1/3;
+  width: 4.2vh;
+  height: 5.35vh;
+  background: #dbd7eb;
+  color: #585373;
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset 3px 3px white,
+    2px 2px var(--ink);
+}
+.slot.found {
+  background: none;
+  animation: none;
+}
+.slot.found::before {
+  content: "";
+  background:
+    linear-gradient(#201c36, #201c36) 70% 10%/18% 34% no-repeat,
+    linear-gradient(#efedee, #efedee) center top/68% 46% no-repeat,
+    linear-gradient(#251f36, #251f36) 50% 90%/57% 24% no-repeat,
+    var(--mint);
+  animation: boot 0.32s steps(5);
+}
+.slot.found:nth-child(2n) {
+  --mint: #ffbf42;
+}
+.slot.found:nth-child(3n) {
+  --mint: #ff97c0;
+}
+.slot b,
+.done .slot b {
+  font:
+    bold min(3.2vh, 2vw) "Courier New",
+    monospace;
+  letter-spacing: -0.03em;
+}
+.slot.found b {
+  color: white;
+  background: var(--blue);
+  padding: 0 0.23em;
+}
+.slot small {
+  font:
+    400 min(1.9vh, 1.2vw) Tahoma,
+    sans-serif;
+  overflow: hidden;
+}
+.board.done {
+  gap: 1.8vh 2vw;
+}
+.done .rack {
+  padding-block: 6.6vh 1.4vh;
+}
+.done .tile {
+  font-size: min(5vh, 4vw);
+}
+.done .slot {
+  min-height: 6.9vh;
+  padding-block: 0.25vh;
+}
+.done .slot b {
+  font-size: min(2.65vh, 1.85vw);
+}
+.done .clue {
+  margin-bottom: 10vh;
+}
+.done .clue::before {
+  height: 10vh;
+}
+.results {
+  grid-column: 1/-1;
+  margin: 0;
+  gap: 2vw;
+}
+.results .roster {
+  padding: 3px;
+  background: var(--cream);
+  box-shadow: var(--panel);
+}
+.results .member {
+  font-size: 0.8rem;
+}
+.board:has(.slot:nth-child(13)) .slot {
+  min-height: 6.5vh;
+  padding-block: 0.25vh;
+}
+.phone.card {
+  padding-top: 54px;
+}
+.phone::before {
+  content: "▦  Keyboard";
+}
+.phone .tile:enabled {
+  font:
+    bold 1.9rem "Courier New",
+    monospace;
+  background: var(--yellow);
+}
+.phone .tile:nth-child(2n):enabled {
+  background: #ff91c1;
+}
+.phone .tile:nth-child(3n):enabled {
+  background: #8af3d1;
+}
+.phone .tile:disabled {
+  font-size: 1.65rem;
+}
+.small {
+  max-width: 470px;
+  margin-top: 0;
+}
+.small .controller {
+  margin-top: 4.6vh;
+}
+.personal {
+  margin: 28px 0 0;
+  padding: 47px 10px 15px;
+}
+.personal::before {
+  content: "▤  My files";
+}
+.small .controller::after {
+  content: "";
+  display: block;
+  height: min(17vh, 42vw);
+  background: var(--pup);
+  margin-top: 6vh;
+  animation: bound 2.1s steps(6) infinite;
+}
+.small .controller:has(.tile:nth-child(7))::after {
+  height: min(13vh, 34vw);
+  margin-top: 3vh;
+}
+.small .controller:has(.tile:disabled)::after {
+  translate: calc(var(--picked, 0) * 4px) 0;
+}
+.tools button {
+  font-size: 0.9rem;
+}
+@media (max-width: 890px) {
+  .room {
+    width: 92%;
+  }
+  header {
+    gap: 5px;
+  }
+  header b {
+    font-size: 0.94rem;
+  }
+  header b::before {
+    margin-right: 4px;
+  }
+  header span::before {
+    display: none;
+  }
+  .card {
+    padding-inline: 10px;
+  }
+  .board {
+    display: block;
+  }
+  .board .stats {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .board .stats h2,
+  .board .stats strong {
+    font-size: 1.1rem;
+  }
+  .board .meter {
+    order: 3;
+  }
+  .board .rack {
+    padding-block: 52px 15px;
+  }
+  .board .tile {
+    width: 11vw;
+    font-size: 6vw;
+  }
+  .board .slots {
+    grid-template-columns: 1fr 1fr;
+    padding-top: 42px;
+  }
+  .slot,
+  .done .slot {
+    min-height: 62px;
+    gap: 0 8px;
+  }
+  .slot::before {
+    width: 20px;
+    height: 28px;
+  }
+  .slot b,
+  .done .slot b {
+    font-size: 1rem;
+  }
+  .slot small {
+    font-size: 0.67rem;
+  }
+  .board .clue {
+    margin: 18px 0;
+    font-size: 1rem;
+  }
+  .clue::before,
+  .clue::after {
+    display: none;
+  }
+  .results {
+    margin-top: 16px;
+  }
+}
+@keyframes boot {
+  0% {
+    scale: 0.65;
+    opacity: 0.5;
+  }
+  60% {
+    scale: 1.08;
+  }
+}
+@keyframes bound {
+  50% {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+@keyframes leap {
+  35% {
+    transform: translateY(-9px) rotate(12deg);
+  }
+  75% {
+    transform: translateY(1px) rotate(-6deg);
+  }
+}
+@keyframes load {
+  to {
+    background-size:
+      auto,
+      100% 100%,
+      auto;
+  }
+}

@@ -1,0 +1,566 @@
+/* Four handoff frames with a first-score cut-in. The room's score chooses
+   the exposed cel, so a restored tab can paint any moment directly. */
+:root {
+  --display: 1000 1.4rem/1 Nunito, sans-serif;
+  --ink: var(--paper);
+  --cream: var(--night);
+  --yellow: var(--spark);
+  --line: 2px solid var(--edge);
+  --depth: 0 5px var(--shade);
+  --depth3d: 12px;
+  --top3d: var(--paper);
+  --bottom3d: var(--shade);
+  --left3d: var(--shade);
+  --right3d: var(--spark);
+  --back3d: var(--night);
+}
+body {
+  color: var(--paper);
+  background: var(--setting);
+  background-attachment: fixed;
+  overflow-x: clip;
+}
+.room {
+  width: min(94%, 1560px);
+  padding: 0 0 12px;
+}
+header {
+  height: clamp(58px, 9vh, 84px);
+  gap: 6px;
+}
+header b {
+  transform: none;
+  font:
+    italic 1000 1.33rem/1 Nunito,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.05em;
+}
+header b::before {
+  content: "";
+  display: inline-block;
+  background: var(--spark);
+  width: 0.55em;
+  height: 0.85em;
+  transform: skew(-15deg);
+  margin-right: 0.45em;
+  box-shadow: 0.2em 0 var(--shade);
+}
+header span {
+  background: var(--night);
+  color: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--cut);
+  font-weight: 1000;
+}
+.room header .link {
+  color: var(--paper);
+}
+.room .card,
+.room .personal {
+  background: var(--night);
+  box-shadow: none;
+  border: 1px solid var(--edge);
+  border-radius: var(--cut);
+}
+.room .member,
+.room .empty {
+  background: var(--night);
+  color: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--cut);
+}
+.room .avatar,
+.room .primary,
+.room .alphabet button,
+.room .secondary {
+  color: var(--blot);
+  background: var(--spark);
+  box-shadow: none;
+  border-radius: var(--cut);
+  border-color: var(--night);
+}
+.room .primary:disabled {
+  background: var(--night);
+  color: var(--paper);
+  border: 2px solid var(--edge);
+  opacity: 0.68;
+}
+.room .tools button,
+.room input {
+  color: var(--paper);
+  background: var(--night);
+  border: 1px solid var(--edge);
+  box-shadow: none;
+  border-radius: var(--cut);
+}
+.room input::placeholder {
+  color: var(--paper);
+  opacity: 0.7;
+}
+.room button:focus-visible,
+.room input:focus-visible {
+  outline-color: var(--spark);
+}
+.stats {
+  background: var(--night);
+  border: 1px solid var(--edge);
+  border-radius: var(--cut);
+  padding: 5px 18px;
+}
+.stats h2 {
+  font-size: clamp(1.2rem, 3.7vh, 2.1rem);
+  letter-spacing: -0.04em;
+}
+.timer {
+  font-size: clamp(27px, 5.2vh, 60px);
+  color: var(--spark);
+  letter-spacing: -0.03em;
+}
+.meter {
+  font-size: 0.9rem;
+}
+.track {
+  height: 9px;
+  border: 0;
+  background: var(--edge);
+  border-radius: 0;
+}
+.fill {
+  background: var(--spark);
+}
+.room .clue {
+  font-size: 0.87rem;
+  letter-spacing: 0.06em;
+}
+.board {
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  background: none;
+}
+.board .rack {
+  gap: min(0.54vw, 1vh);
+  margin: 0;
+  perspective: 850px;
+}
+.rack .tile {
+  background: var(--paper);
+  color: var(--blot);
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--cut);
+  transition:
+    transform 0.2s ease-out,
+    translate 0.18s ease-out;
+}
+.rack .tile small {
+  font:
+    1000 0.27em/1 Nunito,
+    sans-serif;
+}
+.rack .tile:disabled {
+  background: var(--spark);
+  color: var(--blot);
+  opacity: 0.59;
+  translate: 0 5px;
+}
+.rack .tile.decoy {
+  background: var(--shade);
+  color: var(--paper);
+}
+.rack .tile.decoy small {
+  font-size: 0.2em;
+}
+.board .slots {
+  gap: clamp(4px, 0.88vh, 11px) min(0.65vw, 11px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.slot {
+  background: var(--night);
+  color: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: var(--cut);
+  place-content: center;
+  gap: 2px;
+  padding: 0 5px;
+  position: relative;
+}
+.slot:not(.found) b {
+  opacity: 0.6;
+}
+.slot b {
+  font-size: min(2.1vw, 3.25vh);
+  font-weight: 1000;
+  letter-spacing: 0.04em;
+}
+.slot small {
+  font:
+    800 clamp(12px, 1.84vh, 19px)/1.1 Nunito,
+    sans-serif;
+}
+.slot.found {
+  color: var(--blot);
+  background: var(--spark);
+  border-color: transparent;
+  animation: stamp61 0.32s both;
+}
+@keyframes stamp61 {
+  from {
+    transform: translateX(-9px) scale(1.08);
+    opacity: 0.4;
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+.room .results {
+  margin: 0;
+}
+.results .member {
+  padding: 5px 10px;
+}
+.results .member small {
+  font-size: 0.82rem;
+}
+.results .primary {
+  font-size: 1.25rem;
+}
+/* The illustrations share one per-theme atlas. The individual shots stay
+   still, while foreground effects animate independently of the cuts. */
+.story-art {
+  background: var(--night);
+  border-radius: var(--cut);
+  border: 2px solid var(--edge);
+}
+.story-art > i {
+  position: absolute;
+  inset: 0;
+}
+.story-art > i:nth-child(-n + 4) {
+  background-image: var(--atlas);
+  background-size: 202% 202%;
+  opacity: 0;
+}
+.story-art > i:nth-child(1) {
+  background-position: 0.3% 0.3%;
+}
+.story-art > i:nth-child(2) {
+  background-position: 99.7% 0.3%;
+}
+.story-art > i:nth-child(3) {
+  background-position: 0.3% 99.7%;
+}
+.story-art > i:nth-child(4) {
+  background-position: 99.7% 99.7%;
+}
+.room:is([data-scene="0"], [data-scene="1"]) .story-art i:first-child,
+.room[data-scene="2"] .story-art i:nth-child(2),
+.room[data-scene="3"] .story-art i:nth-child(3),
+.room[data-scene="4"] .story-art i:nth-child(4) {
+  opacity: 1;
+  animation: cut61 0.38s ease-out;
+}
+@keyframes cut61 {
+  from {
+    clip-path: polygon(0 0, 38% 0, 0 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 150% 0, 100% 100%, 0 100%);
+  }
+}
+.story-art > i:nth-child(5) {
+  background: linear-gradient(transparent 70%, #0009);
+}
+.story-art > i:nth-child(6) {
+  inset: -28%;
+  background:
+    radial-gradient(circle at 30% 30%, #fffc 1px, transparent 2px) 20% 40% /
+      87px 58px,
+    radial-gradient(circle at 16% 20%, var(--spark) 1px, transparent 2.5px)
+      center/122px 85px;
+  opacity: 0.54;
+  animation: sparks61 15s linear infinite;
+  mix-blend-mode: screen;
+}
+@keyframes sparks61 {
+  to {
+    background-position:
+      calc(20% + 174px) calc(40% - 232px),
+      calc(50% + 122px) calc(50% - 340px);
+  }
+}
+.room[data-scene="1"] .story-art i:nth-child(5),
+[data-hit] .story-art i:nth-child(5) {
+  background: repeating-conic-gradient(
+    from -8deg at 48% 56%,
+    #fff9 0 0.32deg,
+    transparent 0.55deg 5deg,
+    #fffc 5.1deg 5.3deg,
+    transparent 5.4deg 11deg
+  );
+  mask-image: radial-gradient(ellipse, transparent 38%, #000 89%);
+}
+[data-hit] .story-art i:nth-child(5) {
+  animation: impact61 0.42s ease-out;
+}
+@keyframes impact61 {
+  0% {
+    opacity: 0.15;
+    scale: 1.5;
+  }
+  32% {
+    opacity: 1;
+    scale: 0.93;
+  }
+  100% {
+    opacity: 0.1;
+    scale: 1.25;
+  }
+}
+.story-art::before,
+.story-art::after {
+  position: absolute;
+  z-index: 1;
+  padding: 0.48em 0.9em;
+  font:
+    1000 italic clamp(12px, 1.5vw, 21px)/1 Nunito,
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.story-art::after {
+  content: var(--tag);
+  left: 0;
+  bottom: 0;
+  background: var(--spark);
+  color: var(--blot);
+  padding-right: 1.75em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.85em) 100%, 0 100%);
+}
+.story-art::before {
+  content: var(--title);
+  background: var(--night);
+  color: var(--paper);
+  font-size: clamp(11px, 1.03vw, 17px);
+  right: 0;
+  top: 0;
+}
+.room {
+  --tag: var(--intro);
+}
+.room[data-scene="1"] {
+  --tag: var(--first);
+}
+.room[data-scene="2"] {
+  --tag: var(--half);
+}
+.room[data-scene="3"] {
+  --tag: var(--goal);
+}
+.room[data-scene="4"] {
+  --tag: var(--bonus);
+}
+.room:not(:has(.board, .controller, .ready)) .story-art {
+  opacity: 0.28;
+  filter: blur(4px);
+  inset: -3%;
+  border: 0;
+}
+.room .countdown strong {
+  color: var(--spark);
+  -webkit-text-stroke: 3px var(--night);
+}
+.room .countdown h2 {
+  background: var(--night);
+  padding: 10px 22px;
+}
+@media (min-width: 801px) {
+  .room:not(.small):has(.board) {
+    --art-width: min(55vw, 93vh, 840px);
+    --art-height: calc(var(--art-width) * 0.5625);
+    display: grid;
+    grid-template-areas: "head head" "stats stats" "art words" "rack words" "clue words" "results results";
+    grid-template-columns: var(--art-width) minmax(0, 1fr);
+    grid-template-rows: auto auto var(--art-height) min(12vh, 8.2vw) auto auto;
+    gap: 1.35vh 1.55vw;
+  }
+  .room:not(.small):has(.board.done) {
+    --art-width: min(46vw, 72vh, 720px);
+    grid-template-rows: auto auto var(--art-height) min(10vh, 7vw) auto auto;
+  }
+  .room:has(.board) header {
+    grid-area: head;
+  }
+  .board {
+    display: contents;
+  }
+  .board .stats {
+    grid-area: stats;
+  }
+  .board .rack {
+    grid-area: rack;
+    align-items: center;
+  }
+  .board .tile {
+    width: min(12%, 10vh);
+    font-size: min(3.95vw, 6.2vh);
+  }
+  .board .rack:has(.tile:nth-child(8)) .tile {
+    width: 10%;
+    font-size: min(3.6vw, 5.7vh);
+  }
+  .board .clue {
+    grid-area: clue;
+    text-align: center;
+  }
+  .board .slots {
+    grid-area: words;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+  }
+  .board .slots:has(:nth-child(13)) {
+    grid-template-rows: repeat(7, minmax(0, 1fr));
+  }
+  .board .slots:has(:nth-child(15)) {
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+  }
+  .board .slots:not(:has(:nth-child(11))) {
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+  }
+  .board .slots:not(:has(:nth-child(9))) {
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+  .board .slots:not(:has(:nth-child(7))) {
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+  .board .results {
+    grid-area: results;
+  }
+  .board.done .slot b {
+    font-size: min(2.8vh, 1.9vw);
+  }
+  .board.done .slot small {
+    font-size: clamp(11px, 1.65vh, 16px);
+  }
+  .room:has(.board) .story-art {
+    position: relative;
+    inset: auto;
+    grid-area: art;
+    z-index: 0;
+  }
+}
+.room.small {
+  width: min(95%, 470px);
+}
+.room.small:has(.controller, .ready) {
+  display: flex;
+  flex-direction: column;
+}
+.room.small header,
+.room:has(.board) header {
+  order: -2;
+}
+.room.small header b {
+  font-size: 0.86rem;
+}
+.small header span {
+  padding: 0.32em 0.54em;
+}
+.room.small:has(.controller, .ready) .story-art {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  order: -1;
+  aspect-ratio: 16/9;
+  width: 100%;
+  margin: 0 auto 10px;
+}
+.small .story-art::after,
+.small .story-art::before {
+  font-size: 0.65rem;
+}
+.small .card.phone {
+  padding: 12px 10px;
+}
+.phone .stats {
+  padding: 0;
+  border: 0;
+}
+.small .phone .rack {
+  margin: 16px auto 20px;
+  row-gap: 12px;
+  perspective: 650px;
+}
+.small .phone .tile {
+  font-size: 1.5rem;
+  --depth3d: 7px;
+}
+.room .personal {
+  margin: 12px 0 0;
+  padding: 10px;
+}
+.small .feedback {
+  font-size: 0.85rem;
+  margin-top: 14px;
+}
+.room .picker {
+  z-index: 6;
+}
+@media (max-width: 800px) {
+  .room:not(.small):has(.board) {
+    display: flex;
+    flex-direction: column;
+  }
+  .room:not(.small):has(.board) .story-art {
+    position: relative;
+    inset: auto;
+    order: -1;
+    aspect-ratio: 16/9;
+    width: 100%;
+    margin-bottom: 10px;
+  }
+  .board .stats {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .board .stats h2,
+  .board .timer {
+    font-size: 1rem;
+  }
+  .board .slots {
+    margin-top: 10px;
+  }
+  .board .rack {
+    margin: 16px 0;
+    flex-wrap: wrap;
+  }
+  .board .tile {
+    width: 12vw;
+    font-size: 7vw;
+  }
+  .slot {
+    min-height: 46px;
+  }
+  .slot b {
+    font-size: 1.04rem;
+  }
+}
+@media (max-height: 730px) {
+  .room.small:has(.controller) .story-art {
+    max-width: calc((100dvh - 510px) * 1.77);
+    min-width: 112px;
+  }
+  .room.small:has(.picker) .story-art {
+    display: none;
+  }
+  .room.small .personal {
+    padding: 6px;
+  }
+}
+@media (max-height: 520px) {
+  .room.small:has(.controller) .story-art {
+    display: none;
+  }
+}

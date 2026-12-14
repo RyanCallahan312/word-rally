@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+<title>Kaia's map of the sunken reef</title>
+<defs>
+<radialGradient id="sea"><stop stop-color="#178d9f"/><stop offset="1" stop-color="#042b4a"/></radialGradient>
+<pattern id="waves" width="88" height="74" patternUnits="userSpaceOnUse"><path d="M0 24q22 16 44 0t44 0M0 52q22 16 44 0t44 0M0 60q22 16 44 0t44 0" fill="none" stroke="#7ce8da" opacity=".13" stroke-width="2"/></pattern>
+<g id="rose" fill="#ffc565" stroke="#ffd876"><circle r="178" fill="none" stroke-width="5"/><circle r="163" fill="none" stroke-width="8" stroke-dasharray="3 9"/><circle r="151" fill="none" stroke-width="2"/>
+<path id="point" d="M0-210 36-38 0 0-36-38Z"/><use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/>
+<path d="M-162-162 162 162M162-162-162 162" stroke-width="4"/></g>
+</defs>
+<path fill="url(#sea)" d="M0 0H1600V900H0Z"/><path fill="url(#waves)" d="M0 0H1600V900H0Z"/>
+<g fill="none" stroke="#fff58d" stroke-width="4" stroke-dasharray="14 18" opacity=".6">
+<path d="M-55 517Q364 594 249 312C42-182 543 728 3 783M1687 613Q1350 840 1400 371T1110 39"/></g>
+<use href="#rose" transform="translate(68 64) rotate(-24) scale(.78)" opacity=".23"/>
+<use href="#rose" transform="translate(1446 775) rotate(30) scale(.65)" opacity=".24"/>
+<path d="M-50 844Q380 699 711 829T1678 800L1690 1000H-80Z" fill="#081a37" opacity=".72"/>
+<path d="M-50 895Q560 763 850 844T1678 882" stroke="#208ca1" stroke-width="8" fill="none"/>
+<g fill="#ffd977"><path d="M69 612l18 39 39-18-22 34 27 30-43-10-18 39-2-44-36-10 37-17Z"/><circle cx="1452" cy="223" r="14"/><circle cx="1502" cy="168" r="6"/></g>
+</svg>

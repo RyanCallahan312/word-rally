@@ -1,24 +1,34 @@
 import { Command } from "@starter/core/protocol";
-import type { CommandData } from "@starter/core/protocol";
-import { Clock, Stream } from "effect";
+import type { CommandData, SnapshotData } from "@starter/core/protocol";
+import { Array as Arr, Boolean as Bool, Clock, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Subscription } from "effect/ui";
+import { Subscription, UiStruct } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Button } from "effect/ui/kit";
 
 import { home } from "../home/home.ts";
 import { display } from "../host/board.ts";
 import { Field, phone } from "../player/controller.ts";
 import { shuffle, tap, typeWord, word } from "../player/draft.ts";
+import type { DraftData } from "../player/draft.ts";
+import { settings } from "../theme/picker.ts";
+import { scene, stage } from "../theme/scene.ts";
+import { hasStory } from "../theme/styles.ts";
+import { themeSubscription } from "../theme/surface.ts";
 import {
   Model,
   Msg,
   Props,
+  canAct,
+  canSubmit,
   counting,
-  enter,
+  host,
   initial,
+  join,
+  normalizeCode,
   playing,
   receive,
-  remaining,
+  settleCommand,
 } from "./model.ts";
 import { Frames, Send } from "./session.ts";
 
@@ -39,104 +49,143 @@ const App = Html.component({
     room: {
       query: Frames,
       args: ({ model }) => model.entry ?? undefined,
-      onChange: (result) =>
-        AsyncResult.isSuccess(result)
-          ? Msg.Received({ signal: result.value })
-          : undefined,
+      onChange: (result) => {
+        if (AsyncResult.isSuccess(result)) {
+          return result.waiting
+            ? Msg.Reconnecting()
+            : Msg.Received({ signal: result.value });
+        }
+      },
     },
   },
+});
+
+const clearDraft = UiStruct.evolve<DraftData>({ picked: [], picker: null });
+const connectionLost = "Connection lost. Try again.";
+
+const fields = (tab: string, sequence: number, board: SnapshotData) => ({
+  id: `${tab}.${sequence}`,
+  campaign: board.campaign,
+  round: board.round,
+});
+
+const send = (make: (data: ReturnType<typeof fields>) => CommandData) =>
+  App.update(($) => {
+    const { board } = $.model;
+
+    if (!board || !canAct($.model)) {
+      return $.model;
+    }
+
+    const sequence = $.model.sequence + 1;
+    const action = make(fields($.props.tab, sequence, board));
+
+    return $.evolve({ sequence, controlId: action.id, feedback: "" }).run(
+      Send.make({ action })
+    );
+  });
+
+const changeTheme = App.update(($, msg) => {
+  const { player, board } = $.model;
+
+  if (
+    !Msg.guards.SetTheme(msg) ||
+    player !== null ||
+    (board?.theme ?? "classic") === msg.theme
+  ) {
+    return $.model;
+  }
+
+  return send(({ id, campaign }) =>
+    Command.cases.SetTheme.make({ id, campaign, theme: msg.theme })
+  )($, msg);
+});
+
+const submit = App.update("SubmitGuess", ($) => {
+  const { board, draft } = $.model;
+  const value = word(draft);
+
+  if (!board || !canSubmit($.model, board, value)) {
+    return $.model;
+  }
+
+  const sequence = $.model.sequence + 1;
+
+  const action = Command.cases.SubmitGuess.make({
+    ...fields($.props.tab, sequence, board),
+    word: value,
+  });
+
+  return $.evolve({
+    sequence,
+    pending: Arr.append({ id: action.id, word: action.word }),
+    draft: clearDraft,
+  })
+    .run(Send.make({ action }))
+    .run(
+      HtmlCommand.focus(Field, () => Msg.Focused(), { preventScroll: true })
+    );
 });
 
 export const Game = App.make({
   init: ($) => initial($.props),
   subscriptions: ({ model }) => [
-    !!model.board &&
+    themeSubscription(model.board?.theme),
+    model.board &&
       (playing(model.board.phase) || counting(model.board.phase)) &&
       tick,
   ],
-  update: ($, event) => {
-    const s = $.model;
-    const { draft, board } = s;
-    const sequence = s.sequence + 1;
-    const id = `${$.props.tab}.${sequence}`;
+  update: {
+    Code: ($, { value }) =>
+      $.evolve({ code: normalizeCode(value), feedback: "" }),
+    Name: ($, { value }) => $.evolve({ name: value, feedback: "" }),
+    Host: ($) => host($.model),
+    Join: ($) => join($.model),
+    Help: ($) => $.evolve({ help: Bool.not }),
+    FilterThemes: ($, { collection }) => $.evolve({ collection }),
+    Settings: ($, { open }) =>
+      $.evolve({
+        settings: open && $.model.player === null && $.model.board !== null,
+        collection: "All",
+      }),
+    SetTheme: changeTheme,
+    Back: ($) => $.evolve({ joining: false, feedback: "", code: "" }),
+    Received: ($, { signal }) => receive($.model, signal),
+    Reconnecting: ($) =>
+      $.evolve({
+        online: false,
+        controlId: null,
+        pending: [],
+        feedback: "Reconnecting…",
+      }),
+    Tick: ($, { time }) => $.evolve({ time }),
+    StartCampaign: send(Command.cases.StartCampaign.make),
+    PlayAgain: send(Command.cases.PlayAgain.make),
+    NextLevel: send(Command.cases.NextLevel.make),
+    Leave: send(Command.cases.Leave.make),
+    SubmitGuess: submit,
+    Focused: ($) => $.model,
+    Sent: ($, { id, ok, reason }) =>
+      ok ? $.model : settleCommand($.model, id, () => reason ?? connectionLost),
+    Typed: ($, { value }) =>
+      $.evolve({
+        draft: (draft) => typeWord($.model.board?.tiles ?? [], draft, value),
+      }),
+    Tap: ($, { id, face }) => {
+      const tile = $.model.board?.tiles[id];
+      const picking = tile?.value === null && $.model.draft.picker === id;
 
-    const fields = {
-      id,
-      version: 1 as const,
-      campaign: board?.campaign ?? "",
-      round: board?.round ?? "",
-    };
-
-    const send = (action: CommandData) => {
-      if (!s.online || !board) {
-        return s;
+      if (tile?.face !== face && !picking) {
+        return $.model;
       }
 
-      if (!Command.guards.SubmitGuess(action)) {
-        return $.set({ ...s, sequence }).run(Send.make({ action }));
-      }
-
-      if (
-        action.word.length < 3 ||
-        !playing(board.phase) ||
-        remaining(s, board) <= 0
-      ) {
-        return s;
-      }
-
-      return $.set({
-        ...s,
-        sequence,
-        pending: [...s.pending, { id, word: action.word }],
-        draft: { ...draft, picked: [], picker: null },
-      })
-        .run(Send.make({ action }))
-        .run(
-          HtmlCommand.focus(Field, () => Msg.Focused(), { preventScroll: true })
-        );
-    };
-
-    return Msg.match(event, {
-      Code: ({ value }) => ({
-        ...s,
-        code: value.toUpperCase().trim(),
-        feedback: "",
-      }),
-      Name: ({ value }) => ({ ...s, name: value, feedback: "" }),
-      Host: () => enter(s, true),
-      Join: () => enter(s, false),
-      Help: () => ({ ...s, help: !s.help }),
-      Back: () => ({ ...s, joining: false, feedback: "", code: "" }),
-      Received: ({ signal }) => receive(s, signal),
-      Tick: ({ time }) => ({ ...s, time }),
-      StartCampaign: () => send(Command.cases.StartCampaign.make(fields)),
-      PlayAgain: () => send(Command.cases.PlayAgain.make(fields)),
-      NextLevel: () => send(Command.cases.NextLevel.make(fields)),
-      Leave: () => send(Command.cases.Leave.make(fields)),
-      SubmitGuess: () =>
-        send(Command.cases.SubmitGuess.make({ ...fields, word: word(draft) })),
-      Focused: () => s,
-      Sent: ({ ok, id: sent }) =>
-        ok
-          ? s
-          : {
-              ...s,
-              pending: s.pending.filter((p) => p.id !== sent),
-              feedback: "Connection lost. Try again.",
-            },
-      Typed: ({ value }) => ({
-        ...s,
-        draft: typeWord(board?.tiles ?? [], draft, value),
-      }),
-      Tap: ({ id: tile, face }) => ({ ...s, draft: tap(draft, tile, face) }),
-      Undo: () => ({
-        ...s,
-        draft: { ...draft, picked: draft.picked.slice(0, -1) },
-      }),
-      Clear: () => ({ ...s, draft: { ...draft, picked: [], picker: null } }),
-      Shuffle: () => ({ ...s, draft: shuffle(draft) }),
-      Dismiss: () => ({ ...s, draft: { ...draft, picker: null } }),
-    });
+      return $.evolve({ draft: (draft) => tap(draft, id, face) });
+    },
+    Undo: ($) =>
+      $.evolve({ draft: UiStruct.evolve({ picked: Arr.dropRight(1) }) }),
+    Clear: ($) => $.evolve({ draft: clearDraft }),
+    Shuffle: ($) => $.evolve({ draft: shuffle }),
+    Dismiss: ($) => $.evolve({ draft: UiStruct.evolve({ picker: null }) }),
   },
   view: (h, s) => {
     if (!s.entry) {
@@ -147,20 +196,56 @@ export const Game = App.make({
       return h.main.class("home").children(h.h2(s.feedback || "Connecting…"));
     }
 
+    const current = s.board.theme ?? "classic";
+    const frame = scene(s.board);
+
+    const leave = Button(h, {
+      props: { disabled: !canAct(s) },
+      onPress: Msg.Leave(),
+    })
+      .class("link")
+      .children("Leave");
+
     return h.div
       .class(s.player ? "room small" : "room")
+      .attrs({
+        "data-theme": current,
+        "data-scene": String(frame.beat),
+        "data-found": String(
+          Arr.countBy(s.board.slots, (slot) => slot.finder !== null)
+        ),
+        "data-total": String(s.board.slots.length),
+      })
+      .style({
+        "--charge": String(frame.charge),
+        "--story": String(frame.story),
+        "--score": String(s.board.score),
+      })
       .children(
         h.header(
           h.b("Word Rally!"),
           h.span(s.online ? s.code : "Reconnecting…"),
-          h.button
-            .class("link")
-            .disabled(!s.online)
-            .on("click", Msg.Leave())
-            .children("Leave")
+          s.player
+            ? leave
+            : h.div.class("room-actions").children(
+                Button(h, { onPress: Msg.Settings({ open: true }) })
+                  .class("link settings")
+                  .attr("aria-haspopup", "dialog")
+                  .children("Settings"),
+                leave
+              )
         ),
+        s.feedback && s.online && (!s.player || !playing(s.board.phase))
+          ? h.p.class("warning").attr("role", "status").children(s.feedback)
+          : null,
         h.div.class("sr").attr("aria-live", "polite").children(s.announcement),
-        s.player ? phone(h, s, s.board) : display(h, s, s.board, h.props.origin)
+        s.player
+          ? phone(h, s, s.board)
+          : display(h, s, s.board, h.props.origin),
+        hasStory(current) ? h.lazy(stage) : null,
+        s.settings && !s.player
+          ? h.lazy(settings, current, !canAct(s), s.collection)
+          : null
       );
   },
 });

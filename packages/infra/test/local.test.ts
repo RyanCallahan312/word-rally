@@ -1,5 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { it } from "@effect/vitest";
+import { Theme } from "@starter/core/protocol";
 import { RpcCallError } from "alchemy/Rpc";
 import {
   Deferred,
@@ -14,6 +15,7 @@ import {
 import { TestClock } from "effect/testing";
 import { expect, test } from "vitest";
 
+import { useDirectories } from "../src/local/dev.ts";
 import { waitForRoom } from "../src/local/local.ts";
 import type { LocalError } from "../src/local/session.ts";
 import {
@@ -23,9 +25,47 @@ import {
   readSession,
 } from "../src/local/session.ts";
 import { selectLan } from "../src/local/site.ts";
+import { siteAssets } from "../src/platform/platform.ts";
 import { WrongRoom } from "../src/rooms/probe.ts";
 
 const token = Redacted.make("test");
+
+test("local theme requests accept only published filenames", () => {
+  const { accepts } = siteAssets(Theme);
+
+  for (const file of [
+    "theme-01.css",
+    "theme-40.css",
+    "theme-41.css",
+    "theme-60.css",
+    "theme-61.css",
+    "theme-65.css",
+    "themes.webp",
+    "sculpture.js",
+  ]) {
+    expect(accepts(file), file).toBe(true);
+  }
+
+  for (const file of [
+    "theme-classic.css",
+    "theme-1.css",
+    "theme-00.css",
+    "theme-03.css",
+    "theme-39.css",
+    "theme-59.css",
+    "theme-66.css",
+    "theme-80.css",
+    "theme-81.css",
+    "theme-01Xcss",
+    "theme-01.css.map",
+    "art/01.css",
+    "../theme-01.css",
+    "theme-01/../../package.json",
+    "theme-01%2f.css",
+  ]) {
+    expect(accepts(file), file).toBe(false);
+  }
+});
 
 test("local connections reject a cloud endpoint", () => {
   const decode = Schema.decodeUnknownOption(Local);
@@ -139,3 +179,27 @@ test("LAN hosting requires one private interface or an explicit private address"
   expect(selectLan(multi)).toBeUndefined();
   expect(selectLan(multi, wifi)).toBe(wifi);
 });
+
+it.effect(
+  "an interrupted stack restores the caller's Alchemy environment",
+  () =>
+    Effect.gen(function* restore() {
+      const env: NodeJS.ProcessEnv = { ALCHEMY_DIR: "existing" };
+      const started = yield* Deferred.make<undefined>();
+
+      const fiber = yield* useDirectories(env, "word-rally-test").pipe(
+        Effect.andThen(Deferred.succeed(started, undefined)),
+        Effect.andThen(Effect.never),
+        Effect.scoped,
+        Effect.forkChild
+      );
+
+      yield* Deferred.await(started);
+      expect(env).toEqual({
+        ALCHEMY_DIR: ".cache/word-rally-test",
+        ALCHEMY_HOME: ".cache/word-rally-test/home",
+      });
+      yield* Fiber.interrupt(fiber);
+      expect(env).toEqual({ ALCHEMY_DIR: "existing" });
+    })
+);

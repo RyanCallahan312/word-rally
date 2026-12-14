@@ -1,0 +1,125 @@
+/* Kraken Cove | Treasure chests crack open under your fingers while a pair of tiny krakens waves the haul aboard. */
+@import url("/art/objects.css");
+:root {
+  --paper: #ffe2a2;
+  --sub: #ffce64;
+  --memo: #fff5d7;
+  --rail: #40202a;
+  --ink: #311728;
+  --edge: #e99847;
+  --win: #63f2d4;
+  --lamp: #ffba30;
+  --cut: 19px;
+  --metal: linear-gradient(#ffef7d, #ffa637);
+  --lift: 0 6px #210d22, inset 0 3px #faab3626;
+  --back: #073550 url("/art/40-chart.svg") center/cover;
+}
+.stats,
+.card,
+.results,
+.controller .personal {
+  border: 4px double #fdb764;
+  background: linear-gradient(100deg, #642a32, #321824 62%, #522233);
+}
+.board .rack {
+  position: relative;
+  isolation: isolate;
+  gap: 0.35vw;
+}
+.board .rack::before {
+  position: absolute;
+  bottom: -2%;
+  width: 100%;
+  height: 40%;
+  content: "";
+  background:
+    repeating-linear-gradient(90deg, #4d1e20 0 4px, transparent 4px 113px),
+    linear-gradient(#f7ab56, #a4422a);
+  border: 3px solid #542020;
+  box-shadow:
+    inset 0 -9px #8c3222,
+    0 5px #39172b,
+    0 15px 0 #02273865;
+  transform: perspective(250px) rotateX(35deg);
+  z-index: -1;
+}
+.board .tile:nth-child(2n) {
+  translate: 0 -9px;
+}
+.board .stats h2,
+.clue,
+.code {
+  letter-spacing: 0.03em;
+  text-shadow: 2px 3px #1f122e;
+}
+.board .rack {
+  margin: 6.3vh auto 3.8vh;
+}
+.clue {
+  background: #052642bd;
+  padding: 3px 20px;
+  display: inline-block;
+  border-radius: 20px;
+}
+.slot,
+.done .slot {
+  background: #032237db;
+  border: 2px solid #397686;
+  color: #f7efc3;
+  box-shadow: inset 0 5px 0 #00182c75;
+  border-radius: 19px 6px;
+}
+.slot.found {
+  background: linear-gradient(150deg, #ffffb0 15%, #ffbd3f);
+  border-color: #ffde79;
+  box-shadow:
+    0 4px #9e4727,
+    inset 0 2px #fff8ac;
+  color: #421829;
+}
+.slot.found::before,
+.slot.found::after {
+  content: "";
+  position: absolute;
+  background: #9f4a24;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  left: 7%;
+  top: 45%;
+}
+.slot.found::after {
+  left: auto;
+  right: 7%;
+}
+.done .rack {
+  margin: 2.4vh auto;
+}
+.track {
+  background: #231320;
+}
+.fill {
+  background: repeating-linear-gradient(
+    70deg,
+    #ffe055 0 8px,
+    #ffb928 8px 12px,
+    #dd7b30 12px 15px
+  );
+}
+.phone .tools button {
+  background: #ffd293;
+}
+.phone .rack:has(.tile:nth-child(6):last-child),
+.phone .rack:has(.tile:nth-child(9)) {
+  margin-top: 24px;
+  row-gap: 15px;
+}
+.phone .rack {
+  background: radial-gradient(ellipse, #c75024, transparent 75%);
+}
+.countdown strong {
+  color: #ffe669;
+  text-shadow:
+    0 7px #ef7a1d,
+    0 10px #431826;
+}

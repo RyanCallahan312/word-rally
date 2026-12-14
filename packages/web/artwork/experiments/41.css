@@ -1,0 +1,407 @@
+/* Moonrail | A lantern-lit train crosses the lake with every new word. */
+
+:root {
+  --ink: #0b213d;
+  --cream: #fff2d5;
+  --yellow: #ffba67;
+  --line: 2px solid var(--ink);
+  --display: bold 1.38rem/1 Georgia, serif;
+}
+body {
+  background: #0a2547 url("/art/v41-valley.svg") center/100% 100% no-repeat;
+  background-attachment: fixed;
+  color: var(--ink);
+  overflow-x: clip;
+}
+.room {
+  max-width: 1100px;
+}
+.room.small {
+  max-width: 500px;
+}
+header b {
+  transform: none;
+}
+header span,
+button,
+input,
+.card,
+.board {
+  border-radius: 3px;
+}
+header .link,
+.room .link:enabled:hover {
+  font-size: 16px;
+}
+.personal,
+.results,
+.warning {
+  background: var(--cream);
+  padding: 10px;
+  border-radius: 3px;
+  color: var(--ink);
+}
+.board {
+  margin-top: 1.5vh;
+}
+.phone {
+  padding: 15px 12px;
+}
+.phone .rack {
+  gap: 7px;
+}
+.phone .tile:disabled {
+  opacity: 0.62;
+  filter: saturate(0.35);
+  transform: translateY(4px);
+}
+.phone .tile:enabled:hover {
+  filter: brightness(1.1);
+}
+.slot small {
+  font-size: clamp(12px, 2vh, 16px);
+}
+.slot b {
+  text-wrap: nowrap;
+}
+.slot {
+  overflow: hidden;
+}
+.slot b,
+.slot small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .tile.decoy {
+  background: #f2a6a5;
+}
+.picker.card {
+  z-index: 10;
+}
+@media (max-width: 600px) {
+  .room header {
+    gap: 5px;
+  }
+  .room header b {
+    font-size: 1rem;
+  }
+  .room header span {
+    padding-inline: 9px;
+  }
+  .room.small .tile small {
+    bottom: 5%;
+    right: 7%;
+  }
+  .room.small .picker.card {
+    padding: 7px;
+  }
+}
+
+header,
+.countdown,
+.board,
+.room-actions .link {
+  color: #fff2d5;
+}
+header b {
+  font-style: italic;
+  letter-spacing: 0.03em;
+}
+header b:before {
+  content: "◉";
+  background: #ac2c32;
+  padding: 3px 6px;
+  margin-right: 10px;
+}
+header span {
+  background: #ae3434;
+}
+.board {
+  padding: 1vh 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  width: min(78vw, 990px);
+  margin: 1vh auto;
+}
+.board .stats {
+  background: #0c2344ed;
+  padding: 7px 22px;
+  border-block: 1px solid #d9cb95;
+}
+.track {
+  background: #244163;
+  border-color: #daaa6a;
+  border-radius: 0;
+}
+.fill {
+  background: #ffad51;
+}
+.rack {
+  perspective: 780px;
+}
+.rack .tile {
+  --depth3d: 13px;
+  --bottom3d: #8f261f;
+  --left3d: #b43923;
+  --right3d: #b43923;
+  background:
+    repeating-linear-gradient(#62161220 0 1px, transparent 1px 6px),
+    radial-gradient(ellipse, #ffeea3, #ffc66e 54%, #f9793a 85%);
+  color: #53121c;
+  border: 2px solid #8a2a21;
+  border-radius: 38% / 28%;
+  box-shadow: 0 0 18px #ff993955;
+  transform: rotateY(calc(12deg * var(--mx, 0))) rotateX(-8deg);
+  transition: transform 0.25s;
+}
+.rack .tile:before,
+.rack .tile:after {
+  content: "";
+  position: absolute;
+  inset: -7% 23% auto;
+  height: 8%;
+  background: #611f22;
+  border-block: 2px solid #ffbd53;
+}
+.rack .tile:after {
+  top: auto;
+  bottom: -7%;
+}
+.board .rack {
+  margin: 4vh auto 3vh;
+}
+.board .tile {
+  width: min(7.6vw, 11.2vh);
+  font-size: min(5vw, 7.2vh);
+}
+.board.done .tile {
+  width: min(6.6vw, 8vh);
+  font-size: min(4vw, 5vh);
+}
+.board .rack .tile small {
+  right: 14%;
+  bottom: 10%;
+}
+.clue {
+  display: inline-block;
+  background: #132c50;
+  padding: 0.2em 1.5em;
+}
+.slots {
+  gap: 1vh 10px;
+}
+.slot {
+  background: #0b2241e8;
+  border: 1px solid #e7cd8b99;
+  border-radius: 0;
+  padding: 0.7vh 5px;
+}
+.slot.found {
+  background: #ad3331;
+  border: 1px solid #ffcd92;
+}
+.slot small {
+  color: #ffe2aa;
+}
+.story-art::after {
+  content: "";
+  position: fixed;
+  left: calc(3% + var(--story, 0) * 60%);
+  bottom: 9.45vh;
+  width: 33vw;
+  height: 7vh;
+  background: url("/art/v41-express.svg") center/100% 100% no-repeat;
+  transition: left 1.5s cubic-bezier(0.22, 0.76, 0.3, 1);
+  pointer-events: none;
+}
+.room {
+  position: relative;
+  z-index: 1;
+}
+.card {
+  border: 4px double #a1402a;
+}
+.phone .rack {
+  row-gap: 15px;
+}
+.board.done .rack {
+  margin: 2vh 0;
+}
+.board.done .slot {
+  padding-block: 0.35vh;
+}
+.board.done .slots {
+  margin-block: 0.7vh;
+}
+.phone .rack .tile {
+  --depth3d: 6px;
+}
+.phone .rack .tile:disabled {
+  transform: translateY(5px) rotateY(20deg);
+  opacity: 0.54;
+}
+.phone .rack .tile small {
+  bottom: 12%;
+  right: 14%;
+}
+[data-hit] .board .tile {
+  animation: swing41 0.49s ease-out;
+}
+@keyframes swing41 {
+  45% {
+    transform: rotate(-9deg) translateY(-7px);
+  }
+}
+@media (max-width: 780px) {
+  .board {
+    width: 100%;
+    background: #081a3433;
+  }
+  .board .stats {
+    padding: 8px;
+  }
+  .board .tile {
+    width: 9.5vw;
+  }
+  .room header b:before {
+    display: none;
+  }
+  .story-art::after {
+    height: 4vh;
+  }
+  .room.small .phone .tile small {
+    right: 15%;
+    bottom: 12%;
+  }
+}
+
+/* Lanterns rise from the far bank. Each milestone lights a new chrysanthemum. */
+.story-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(transparent 54%, #fe5d3d38 71%, transparent 94%),
+    linear-gradient(#67237d88, transparent 65%);
+  opacity: var(--story);
+  transition: opacity 1s;
+}
+.story-art i {
+  position: absolute;
+  aspect-ratio: 1;
+  width: min(22vw, 35vh);
+  left: 10%;
+  top: 26%;
+  translate: -50% -50%;
+  color: #ffc265;
+  background:
+    radial-gradient(circle, #fffde4 0 5%, transparent 31%),
+    repeating-conic-gradient(currentColor 0 1.4deg, transparent 1.6deg 9deg);
+  border-radius: 50%;
+  mask: radial-gradient(
+    circle,
+    #000 7%,
+    #0009 10%,
+    #000 21%,
+    transparent 22% 23%,
+    #000 25% 30%,
+    transparent 30% 33%,
+    #0009 35%,
+    #000 42%,
+    transparent 43% 46%,
+    black 46% 48%,
+    transparent 49% 50%,
+    #000 50% 52%,
+    transparent 53% 56%,
+    #000 56% 58%,
+    transparent 60%
+  );
+  opacity: 0;
+  scale: 0.05;
+  transition:
+    scale 0.86s cubic-bezier(0.13, 0.62, 0.22, 1),
+    opacity 0.4s;
+}
+.story-art i::after {
+  content: "";
+  position: absolute;
+  inset: 13%;
+  background: repeating-conic-gradient(
+    from 4.5deg,
+    #fff8d3 0 2deg,
+    transparent 2deg 9deg
+  );
+  border-radius: 50%;
+}
+.story-art i:nth-child(2) {
+  left: 19%;
+  top: 35%;
+  width: min(15vw, 24vh);
+  color: #7dffed;
+}
+.story-art i:nth-child(3) {
+  left: 79%;
+  top: 33%;
+  width: min(17vw, 29vh);
+  color: #ff8970;
+}
+.story-art i:nth-child(4) {
+  left: 95%;
+  top: 18%;
+  color: #ff7760;
+}
+.story-art i:nth-child(5) {
+  left: 4%;
+  top: 45%;
+  width: min(13vw, 24vh);
+  color: #ffd693;
+}
+.room:not([data-scene="0"]) .story-art i:first-child,
+.room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(2),
+.room[data-scene="3"] .story-art i:nth-child(3),
+.room[data-scene="4"] .story-art i:nth-child(-n + 5) {
+  opacity: 0.94;
+  scale: 1;
+}
+.story-art i:nth-child(6) {
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  width: 100%;
+  mask: none;
+  translate: 0 calc((1 - var(--story)) * 35%);
+  opacity: var(--story);
+  scale: 1;
+  background:
+    radial-gradient(ellipse 3px 6px, #ffefa4 10%, #ff9531 71%, transparent 93%)
+      10% 20% / 122px 131px,
+    radial-gradient(ellipse 14px 16px, #ff962979, transparent) 10% 20% / 122px
+      131px;
+  transition:
+    translate 1.8s,
+    opacity 0.8s;
+  animation: lanterns41 21s linear infinite;
+}
+.story-art i:last-child:after {
+  display: none;
+}
+@keyframes lanterns41 {
+  to {
+    background-position: calc(10% + 122px) calc(20% - 262px);
+  }
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art::after {
+  filter: drop-shadow(0 0 6px #ff9f49);
+}
+@media (max-width: 780px) {
+  .story-art i:nth-child(-n + 5) {
+    top: 83%;
+    width: 46vw;
+  }
+  .story-art::after {
+    width: 51vw;
+    left: calc(2% + var(--story) * 45%);
+  }
+}

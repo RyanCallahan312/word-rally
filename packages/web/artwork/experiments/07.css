@@ -1,0 +1,358 @@
+/* Canyon Run | Gilded highway signs and stamped leather scorecards line the race through the mesas. */
+:root {
+  --ink: #391d32;
+  --cream: #fff0c5;
+  --yellow: #ffbe3f;
+  --aqua: #6be1bf;
+  --line: 3px solid var(--ink);
+}
+body,
+.home {
+  background: #be5943 url("/art/07-mesa.svg") center / cover fixed;
+}
+@keyframes skid07 {
+  from {
+    translate: -12vw 0;
+    opacity: 0;
+  }
+  65% {
+    translate: 1.5vw 0;
+  }
+}
+@keyframes ticket07 {
+  0% {
+    transform: rotateZ(12deg) scale(1.28);
+    opacity: 0;
+  }
+  45% {
+    transform: rotateZ(-3deg) scale(0.93);
+  }
+}
+@keyframes tumble07 {
+  0% {
+    rotate: -80deg;
+    translate: -42% 0;
+    opacity: 0;
+  }
+  65% {
+    rotate: 8deg;
+    translate: 3% 0;
+  }
+}
+@keyframes glint07 {
+  0%,
+  35% {
+    background-position: 100% 0;
+  }
+  80%,
+  100% {
+    background-position: 0 0;
+  }
+}
+.logo,
+.team,
+.entry,
+.board .stats {
+  animation: skid07 0.47s both;
+}
+header {
+  color: var(--cream);
+  text-transform: uppercase;
+  justify-content: flex-start;
+  text-shadow: 0 2px var(--ink);
+}
+header b {
+  font-size: 1.6rem;
+  letter-spacing: 0.05em;
+  transform: skew(-10deg);
+}
+header span {
+  border-radius: 4px;
+  border: 2px solid var(--cream);
+  letter-spacing: 0.18em;
+}
+header .link {
+  margin-left: auto;
+  color: white;
+  text-shadow: 0 2px var(--ink);
+}
+.card,
+.board .stats,
+.results,
+.personal {
+  border-radius: 10px;
+  background:
+    radial-gradient(#ecbe7d44 0.9px, transparent 1px) 0 0/5px 5px,
+    var(--cream);
+  outline: 2px dashed #a36136;
+  outline-offset: -10px;
+  border: 4px solid var(--ink);
+  box-shadow:
+    0 6px var(--ink),
+    0 10px 22px #411a27a8;
+}
+.primary,
+.secondary {
+  border-radius: 7px;
+  text-transform: uppercase;
+  font-size: 1.22rem;
+  letter-spacing: 0.04em;
+}
+.secondary {
+  font-size: 0.95rem;
+}
+.primary:enabled {
+  background:
+    linear-gradient(
+        115deg,
+        transparent 39%,
+        #fff8 40% 42%,
+        transparent 43% 44%,
+        #fff9 45% 49%,
+        transparent 50%
+      )
+      100% 0 / 240% 100%,
+    var(--yellow);
+  animation: glint07 4.4s ease-in-out infinite;
+}
+.invitation img,
+.avatar {
+  border-radius: 7px;
+}
+.countdown {
+  color: var(--cream);
+  text-shadow: 0 5px var(--ink);
+}
+.countdown h2,
+.code,
+.board .clue {
+  color: var(--cream);
+  background: #a0312e;
+  border-radius: 5px;
+  border: 3px solid var(--ink);
+  padding: 0.3em 0.7em;
+  box-shadow: 0 3px var(--ink);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.countdown strong {
+  animation: tumble07 1s ease infinite;
+}
+.code {
+  line-height: 0.85;
+  rotate: -2deg;
+}
+.board {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0 1.5%;
+  margin-top: 6vh;
+}
+.board .stats {
+  padding: 2vh 1vw;
+  background: linear-gradient(135deg, #4f2131, #351526);
+  outline-color: #e4a767;
+  color: var(--cream);
+}
+.board .stats h2,
+.board .stats strong {
+  text-transform: uppercase;
+  color: var(--yellow);
+  font-size: clamp(22px, 4.8vh, 48px);
+  line-height: 1;
+}
+.board .stats .timer {
+  font-size: clamp(36px, 7.7vh, 86px);
+}
+.board .stats .urgent {
+  color: #ff9083;
+}
+.track {
+  border-radius: 3px;
+  border-color: #965d3a;
+  background: var(--cream);
+}
+.fill {
+  background: repeating-linear-gradient(
+    115deg,
+    #f25933 0 14px,
+    #ffb828 14px 28px
+  );
+}
+.board .clue {
+  font: var(--display);
+  font-size: clamp(16px, 2.9vh, 26px);
+  margin: 0 auto;
+  width: fit-content;
+}
+.tile {
+  border-radius: 10%;
+  background: linear-gradient(166deg, #fff9c9 50%, #ffe398 51%);
+  box-shadow:
+    inset 0 0 0 4px #fff3d9,
+    inset 0 0 0 6px #dc9960,
+    0 5px #b65328,
+    0 9px var(--ink);
+}
+.board .tile {
+  animation: tumble07 0.55s backwards;
+  text-shadow: 0 0.04em #f5af50;
+}
+.board .tile:nth-child(even) {
+  animation-delay: 0.085s;
+}
+.board .tile:nth-child(3n) {
+  animation-delay: 0.17s;
+}
+.slot {
+  border-radius: 6px;
+  background: #542738f5;
+  border: 2px dashed #c79878;
+  color: var(--cream);
+  padding: 0.8vh 3px;
+  box-shadow: 0 4px #391d32a6;
+}
+.slot small {
+  color: #ffd79e;
+}
+.slot.found {
+  animation: ticket07 0.36s ease-out;
+  background: #ffdb6f;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow:
+    inset 0 0 0 3px var(--yellow),
+    inset 0 0 0 4px #c96628,
+    0 4px var(--ink);
+}
+.slot.found small {
+  color: var(--ink);
+}
+.board.done {
+  margin-top: 0;
+}
+.done .stats {
+  padding: 2vh 2vw;
+}
+.results {
+  padding: 14px 18px;
+  margin-top: 1.5vh;
+}
+@media (min-width: 951px) {
+  .board:not(.done) {
+    display: grid;
+    grid-template-columns: 22% 1fr;
+    grid-template-areas: "stats rack" "stats clue" "stats slots";
+    gap: 2.5vh 2.6vw;
+  }
+  .board:not(.done) .stats {
+    grid-area: stats;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4vh;
+    align-self: start;
+    padding: 6vh 1.5vw;
+    position: relative;
+    rotate: -2deg;
+  }
+  .board:not(.done) .stats::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 22%;
+    width: 10%;
+    height: 23vh;
+    z-index: -1;
+    background: #773631;
+    border: 3px solid var(--ink);
+    box-shadow:
+      9vw 0 #773631,
+      9vw 0 0 3px var(--ink);
+  }
+  .board:not(.done) .stats::before {
+    content: "★ ★ ★";
+    color: var(--cream);
+    font-size: min(1.8vw, 3.5vh);
+    letter-spacing: 0.14em;
+  }
+  .board:not(.done) .stats .meter {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.95rem;
+  }
+  .board:not(.done) .meter b {
+    font: var(--display);
+    font-size: min(2.5vw, 4.4vh);
+    order: -1;
+  }
+  .board:not(.done) .track {
+    width: 90%;
+    height: 22px;
+  }
+  .board:not(.done) .rack {
+    grid-area: rack;
+    margin: 0 0 1vh;
+    min-width: 0;
+  }
+  .board:not(.done) .tile {
+    width: min(8.1vw, 13vh);
+    font-size: min(5.1vw, 8.5vh);
+  }
+  .board:not(.done) .slots {
+    grid-area: slots;
+    margin: 0;
+    width: 100%;
+  }
+  .board:not(.done) .slot b {
+    font-size: min(2.3vw, 3.65vh);
+  }
+  .board:not(.done) .clue {
+    grid-area: clue;
+  }
+}
+.small .card,
+.personal {
+  padding: 23px 18px;
+}
+.phone .tile {
+  box-shadow:
+    inset 0 0 0 2px var(--cream),
+    0 3px #c37928,
+    0 6px var(--ink);
+}
+.personal {
+  rotate: -1.5deg;
+  margin-top: 18px;
+}
+@media (max-width: 950px) {
+  .board {
+    margin: 0;
+  }
+  .board .stats {
+    padding: 16px;
+  }
+  .board .stats h2,
+  .board .stats strong {
+    font-size: 1.25rem;
+  }
+  .board .clue {
+    font-size: 0.86rem;
+  }
+  .board .tile {
+    box-shadow: 0 4px var(--ink);
+  }
+  header b {
+    font-size: 1.26rem;
+  }
+  .slot {
+    padding-inline: 1px;
+  }
+}
+@media (max-height: 520px) {
+  .small .card {
+    padding: 12px;
+  }
+}

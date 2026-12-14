@@ -1,0 +1,109 @@
+/* Mochi Mews | Six bouncy cat keys blink, swish their tails and tuck their paws as the team fills two bowls with sweets. */
+@import url("/art/objects.css");
+:root {
+  --paper: #542342;
+  --sub: #913559;
+  --memo: #621d48;
+  --rail: #fff9e9;
+  --edge: #7b3652;
+  --lamp: #ffb435;
+  --win: #80e4c9;
+  --cut: 28px;
+  --back:
+    radial-gradient(ellipse at 50% 28%, #ffdfbb66, transparent 75%),
+    repeating-linear-gradient(0deg, #ffcbda55 0 32px, transparent 32px 64px),
+    repeating-linear-gradient(90deg, #ffcbda70 0 32px, transparent 32px 64px),
+    #fb95ad;
+  --lift: 0 6px #ad426f, 0 10px #6d214322;
+}
+.card,
+.stats,
+.slot,
+.personal,
+.results {
+  border: 3px solid var(--edge);
+}
+.home .card {
+  rotate: -2deg;
+}
+.entry .primary:enabled {
+  background: #ffb7cb;
+}
+header .link {
+  background: var(--rail);
+  border-radius: 30px;
+}
+.board .rack {
+  background: linear-gradient(#ffebcd, #ffcad1);
+  border: 4px solid #943459;
+  border-radius: 36px;
+  box-shadow:
+    inset 0 10px #b63e5e33,
+    0 8px #a93661,
+    0 16px #fff4;
+  gap: 6px;
+  padding: 1vh 1.7vw;
+}
+.board .rack::before,
+.board .rack::after {
+  content: "";
+  width: 8%;
+  height: 33%;
+  border-radius: 56% 44% 44% 52%;
+  background: #ea699a;
+  position: absolute;
+  z-index: -1;
+  left: 3%;
+  top: -8%;
+  rotate: 40deg;
+  border: 4px solid #7b3652;
+}
+.board .rack {
+  position: relative;
+  isolation: isolate;
+}
+.board .rack::after {
+  left: auto;
+  right: 3%;
+  rotate: -40deg;
+}
+.board .tile:nth-child(2n) {
+  translate: 0 -9px;
+}
+.slot,
+.done .slot {
+  border-radius: 48px;
+  background: var(--rail);
+  box-shadow: 0 4px #b64874;
+}
+.slot.found:nth-child(odd) {
+  background: #fff295;
+}
+.slot.found::after {
+  content: "♥";
+  position: absolute;
+  right: 10%;
+  color: #bf3767;
+}
+.done .rack {
+  padding: 3px 2vw;
+}
+.countdown strong {
+  color: #fff3cd;
+  text-shadow: 0 12px #b83b67;
+}
+.personal::before {
+  content: "♡";
+  margin-right: 8px;
+  font-size: 1.3rem;
+  vertical-align: middle;
+}
+.phone .rack {
+  border-block: 3px dashed #f5aaca;
+}
+.phone .primary:enabled {
+  background: #ffa2b5;
+}
+.phone .feedback {
+  color: #912651;
+}

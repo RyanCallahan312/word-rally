@@ -1,0 +1,481 @@
+/* Ghost Circuit | A luminous lap trace and a split timing board bring race telemetry to the living room. */
+:root {
+  --ink: #0f1316;
+  --cream: #eef2ea;
+  --yellow: #cefc35;
+  --aqua: #65efda;
+  --panel: #171e20;
+  --steel: #364042;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --display: 1000 1.4rem/1 Nunito, sans-serif;
+  --grid:
+    linear-gradient(90deg, #778e8814 1px, transparent 1px) center/42px 42px,
+    linear-gradient(#778e8814 1px, transparent 1px) center/42px 42px;
+}
+body,
+.home {
+  color: var(--cream);
+  background:
+    var(--grid), radial-gradient(ellipse at 12% 15%, #1c2b2a, #0e1114 66%);
+  background-attachment: fixed;
+}
+.room {
+  max-width: 1120px;
+}
+.home {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.home:before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  z-index: -1;
+  background: url("/art/04-circuit.svg") center/contain no-repeat;
+  opacity: 0.47;
+  transform: rotate(-6deg) scale(1.02);
+}
+.home .logo {
+  width: min(80vw, 45vh);
+}
+.home .card,
+.card {
+  background: var(--panel);
+  border: 1px solid #495757;
+  box-shadow: 0 15px 25px #0004;
+  border-radius: 12px;
+  border-top: 4px solid var(--yellow);
+}
+.home > button.link,
+.home > button.link:enabled:hover {
+  border: 1px solid #59615d;
+}
+h2,
+header b,
+.primary,
+.secondary {
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+}
+button:not(.link),
+input,
+.phone .tools button {
+  color: var(--cream);
+  background: #273132;
+  border: 1px solid #495853;
+  border-radius: 7px;
+  box-shadow: none;
+  font-weight: 1000;
+}
+input {
+  font-family: var(--mono);
+  background: #101617;
+}
+input::placeholder {
+  color: #96a8a3;
+}
+:focus-visible {
+  outline-color: var(--aqua);
+}
+button.primary:enabled,
+button.secondary:enabled,
+.alphabet button {
+  color: var(--ink);
+  background: var(--yellow);
+  border-color: var(--yellow);
+}
+button.primary:enabled:hover,
+button.secondary:enabled:hover {
+  background: #e5ff88;
+}
+button.secondary:enabled {
+  background: var(--cream);
+  border-color: var(--cream);
+}
+button:disabled {
+  color: #a2afac;
+}
+.divider,
+.join label,
+.clue,
+.member small,
+.meter,
+.slot small,
+.feedback,
+.personal p,
+header span,
+.results .member {
+  font: 700 0.88rem var(--mono);
+  color: #bdcdc6;
+}
+.divider:before,
+.divider:after {
+  background: #566260;
+}
+header {
+  border-bottom: 1px solid #58645f;
+  margin-bottom: 2.6vh;
+}
+header b {
+  display: flex;
+  gap: 0.38em;
+  font-size: 1.35rem;
+  transform: skew(-4deg);
+}
+header b:before {
+  content: "";
+  width: 1.5em;
+  background: repeating-linear-gradient(
+    105deg,
+    var(--yellow) 0 0.24em,
+    transparent 0.24em 0.39em
+  );
+  transform: skew(-8deg);
+}
+header span {
+  margin-left: auto;
+  color: var(--yellow);
+  background: var(--panel);
+  border: 1px solid #526450;
+  border-radius: 4px;
+  padding: 0.4em 1em;
+  letter-spacing: 0.14em;
+}
+header span:before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.65em;
+  background: currentColor;
+  box-shadow: 0 0 8px #d0ea67;
+  border-radius: 50%;
+}
+header .link {
+  font-size: 0.84rem;
+}
+.code,
+.countdown strong {
+  font-family: var(--mono);
+  color: var(--yellow);
+  letter-spacing: 0;
+  font-weight: 800;
+  -webkit-text-stroke: 0;
+}
+.member {
+  border-color: #48514f;
+}
+.member .avatar {
+  border: none;
+  border-radius: 6px;
+  background: var(--yellow);
+  color: var(--ink);
+}
+.member:nth-child(even) .avatar {
+  background: var(--aqua);
+}
+.away {
+  color: #91a39d;
+}
+.countdown {
+  background:
+    linear-gradient(#171e20a9, #171e20a9),
+    url("/art/04-circuit.svg") center/contain no-repeat;
+}
+.countdown strong {
+  animation: tick 1s ease-out 3;
+}
+.board {
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.stats h2 {
+  color: var(--yellow);
+}
+.timer {
+  font-family: var(--mono);
+  letter-spacing: -0.06em;
+  color: var(--cream);
+}
+.stats .urgent,
+.warning {
+  color: #ff946c;
+}
+.track {
+  background: var(--steel);
+  height: 9px;
+  border: none;
+  border-radius: 0;
+}
+.fill {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--yellow) 0 15px,
+    #131819 15px 17px
+  );
+}
+.board .tile,
+.phone .tile:enabled {
+  border-radius: 10px;
+  background: linear-gradient(145deg, #fcfbf6, #d5ddd9);
+  box-shadow: 0 5px #798481;
+  border: none;
+  letter-spacing: -0.055em;
+  color: var(--ink);
+}
+.board .tile {
+  animation: slide 0.36s ease-out both;
+}
+.board .tile:nth-child(even) {
+  animation-delay: 0.08s;
+}
+.board .tile:nth-child(3n) {
+  animation-delay: 0.15s;
+}
+.tile small {
+  letter-spacing: 0;
+  font-family: var(--mono);
+}
+.board .tile.decoy {
+  background: #ff946c;
+}
+.clue {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+.clue:after {
+  content: "";
+  height: 6px;
+  flex: 1;
+  background: repeating-linear-gradient(
+    117deg,
+    #394244 0 3px,
+    transparent 3px 7px
+  );
+}
+.slots,
+.done .slots {
+  gap: 10px;
+  counter-reset: position;
+}
+.slot,
+.done .slot {
+  counter-increment: position;
+  background: #192023;
+  border: 1px solid #384241;
+  color: #98a6a6;
+  border-radius: 7px;
+  padding: 0.75vh 0.5vw 0.75vh 2vw;
+  position: relative;
+}
+.slot:before {
+  content: counter(position, decimal-leading-zero);
+  position: absolute;
+  inset: 12px auto auto 10px;
+  font: 700 0.68rem var(--mono);
+  color: #a0b2ae;
+}
+.slot b {
+  font-size: clamp(1.2rem, 3.55vh, 1.7rem);
+}
+.slot small {
+  font-size: 0.8rem;
+}
+.slot.found {
+  background: linear-gradient(115deg, #333f21, #212b23);
+  border-color: #778d3e;
+  box-shadow: inset 4px 0 var(--yellow);
+  animation: sweep 0.43s ease-out;
+}
+.slot.found b,
+.slot.found:before {
+  color: var(--yellow);
+}
+.slot.found small {
+  color: white;
+}
+.done .slot:not(.found) b {
+  color: #ffb491;
+}
+.results {
+  padding-top: 1.5vh;
+  border-top: 1px solid #58645f;
+}
+.results .member {
+  color: #fff;
+  border: none;
+}
+.results .member small {
+  font-size: 0.75rem;
+}
+.results .member span {
+  font-size: 1rem;
+}
+.personal b {
+  font: 900 1.1rem var(--mono);
+  color: var(--yellow);
+}
+.personal p {
+  margin-top: 9px;
+}
+.phone .tile:disabled {
+  border: 1px dashed #63726d;
+  background: #0f1316;
+  box-shadow: none;
+}
+.phone .stats b {
+  font-family: var(--mono);
+  color: var(--yellow);
+}
+.phone .timer {
+  font-size: 1.1rem;
+}
+.phone .meter {
+  font-size: 0.71rem;
+}
+@media (min-width: 970px) {
+  .board {
+    display: grid;
+    grid-template-columns: 28% minmax(0, 1fr);
+    gap: 2.2vh 2.5vw;
+    align-items: stretch;
+  }
+  .board .stats {
+    grid-area: 1/1/4/2;
+    flex-direction: column;
+    padding: 3vh 1.9vw 4vh;
+    align-items: stretch;
+    text-align: left;
+    border: 1px solid var(--steel);
+    border-radius: 16px;
+    background: var(--panel);
+  }
+  .stats h2 {
+    font-size: clamp(1.3rem, 2.65vw, 2.1rem);
+  }
+  .board .stats:after {
+    content: "";
+    height: 27vh;
+    order: 2;
+    background:
+      var(--grid),
+      url("/art/04-circuit.svg") center/contain no-repeat;
+    border-block: 1px solid var(--steel);
+  }
+  .board .meter {
+    order: 4;
+    width: 100%;
+    font-size: 0.87rem;
+    gap: 11px;
+  }
+  .board .stats > strong {
+    order: 3;
+    font-size: 1.6rem;
+  }
+  .board .stats .timer {
+    font-size: clamp(2.1rem, 6vw, 4.6rem);
+  }
+  .board .timer.urgent {
+    font-size: clamp(1.4rem, 2.4vw, 2rem);
+  }
+  .board .rack {
+    justify-content: start;
+    margin: 0 auto 1.1vh 0;
+    gap: min(12px, 0.72vw);
+  }
+  .board .tile {
+    width: min(8.4vw, 14vh, 102px);
+    font-size: min(5.5vw, 8.4vh, 68px);
+  }
+  .board:not(.done) {
+    padding-top: 3.8vh;
+    row-gap: 3.7vh;
+  }
+  .board:not(.done) .slots {
+    min-height: 46vh;
+  }
+  .board .rack:has(:nth-child(8)) .tile {
+    width: min(6.3vw, 74px);
+    font-size: min(4.5vw, 49px);
+  }
+  .board.done .tile {
+    width: min(6.1vw, 9vh);
+    font-size: min(4vw, 5.5vh);
+  }
+  .board .slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    min-height: 42vh;
+  }
+  .board .slots:has(:nth-child(13)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .board .slots:has(:nth-child(13)) .slot b {
+    font-size: min(1.9vw, 1.3rem);
+  }
+  .board.done .slots {
+    min-height: 34vh;
+  }
+  .results {
+    grid-column: 1/3;
+  }
+}
+@media (max-width: 969px) {
+  .slot:before {
+    display: none;
+  }
+  .board .stats {
+    margin-bottom: 2vh;
+  }
+  .board .stats h2 {
+    font-size: 1.22rem;
+  }
+  .board .timer {
+    font-size: 1.5rem;
+  }
+  .board .tile {
+    font-size: 5vw;
+  }
+  header b {
+    font-size: 0.9rem;
+  }
+  .small .controller:after {
+    content: "";
+    display: block;
+    margin-top: 4vh;
+    height: min(26vh, 230px);
+    background: url("/art/04-circuit.svg") center/contain no-repeat;
+  }
+  .home:before {
+    transform: none;
+  }
+}
+@keyframes sweep {
+  0% {
+    background: var(--yellow);
+    transform: translateX(-5%);
+  }
+  60% {
+    transform: translateX(2%);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(1em);
+    opacity: 0.25;
+  }
+}
+@keyframes tick {
+  from {
+    transform: skew(-5deg) scale(1.24);
+    text-shadow: 0 0 38px #cefc3599;
+  }
+}

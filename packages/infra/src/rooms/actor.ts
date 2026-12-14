@@ -22,7 +22,9 @@ import {
   DateTime,
   Effect,
   Equal,
+  HashSet,
   Layer,
+  Ref,
   Result,
   Schema,
   Semaphore,
@@ -32,6 +34,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { hash, proof } from "./broker.ts";
 import { journal, play } from "./play.ts";
+import type { RoomStorage } from "./play.ts";
 import {
   Room,
   alarmFor,
@@ -48,8 +51,11 @@ const cryptoLayer = Layer.merge(
   SecureRandom.layerWebCrypto
 );
 
-const socketId = (socket: Rivet.WebSocket) =>
-  socket.deserializeAttachment<string>();
+type Peer = Pick<Rivet.WebSocket, "send" | "close" | "serializeAttachment"> & {
+  readonly deserializeAttachment: () => string | null;
+};
+
+const socketId = (socket: Peer) => socket.deserializeAttachment();
 
 const rejected = (failure: FailureData) => ({ reply: failure });
 
@@ -106,7 +112,7 @@ const initialize = Effect.fnUntraced(function* initialize(
 });
 
 const apply = Effect.fnUntraced(function* apply(
-  storage: Rivet.DurableObjectStorage,
+  storage: RoomStorage,
   room: RoomData,
   operation: Operation,
   now: DateTime.Utc,
@@ -145,17 +151,21 @@ const apply = Effect.fnUntraced(function* apply(
     operation.command,
     now,
     yield* random.uuidV4()
+  ).pipe(
+    Effect.catchTag("IngressFull", () =>
+      Effect.succeed(answered(room, "Too many attempts"))
+    )
   );
 });
 
 const encode = Schema.encodeEffect(messageJson);
 
 const push = Effect.fnUntraced(function* push(
-  peers: readonly Rivet.WebSocket[],
+  peers: readonly Peer[],
   room: RoomData,
   now: DateTime.Utc,
   changed: boolean,
-  sender?: Rivet.WebSocket
+  sender?: Peer
 ) {
   const frame = yield* encode(
     Game.snapshot(room.game, room.revision, now)
@@ -179,10 +189,11 @@ const push = Effect.fnUntraced(function* push(
   }
 });
 
-export const actor = Effect.gen(function* actor() {
-  const state = yield* Rivet.DurableObjectState;
-  const { storage } = state;
-
+export const makeActor = Effect.fnUntraced(function* makeActor(
+  name: string,
+  storage: RoomStorage,
+  sockets: Effect.Effect<readonly Peer[]>
+) {
   const broker = yield* Config.Redacted("RIVET_TOKEN").pipe(
     Effect.flatMap(proof),
     Effect.provide(Digest.layerWebCrypto),
@@ -191,90 +202,86 @@ export const actor = Effect.gen(function* actor() {
 
   const lock = yield* Semaphore.make(1);
 
+  // Why: Rivet removes a peer from the registry before delivering its queued frames and close in order.
+  const attached = yield* Ref.make(HashSet.empty<string>());
+
   const commit = Effect.fnUntraced(
-    function* commit(
-      operation: Operation,
-      sender: Rivet.WebSocket | undefined
-    ) {
-      if (!Schema.is(Code)(state.id.name)) {
+    function* commit(operation: Operation, sender: Peer | undefined) {
+      if (!Schema.is(Code)(name)) {
         return "Invalid input" as const;
       }
 
-      const code = state.id.name;
-      const peers = yield* state.getWebSockets();
-      const live = peers.flatMap((peer) => socketId(peer) ?? []);
+      const code = name;
+      const peers = yield* sockets;
 
-      const result = yield* storage.transaction(
-        Effect.gen(function* write() {
-          const raw = yield* storage.get<unknown>("room");
+      const live = [
+        ...peers.flatMap((peer) => socketId(peer) ?? []),
+        ...(yield* Ref.get(attached)),
+        ...(operation && "command" in operation ? [operation.socket] : []),
+      ];
 
-          const previous =
-            raw === undefined
-              ? undefined
-              : yield* Schema.decodeUnknownEffect(Room)(raw).pipe(Effect.orDie);
+      const write = Effect.gen(function* write() {
+        const raw = yield* storage.get("room");
 
-          const now = yield* DateTime.now;
+        const previous =
+          raw === undefined
+            ? undefined
+            : yield* Schema.decodeUnknownEffect(Room)(raw);
 
-          if (
-            !previous &&
-            !(
-              operation &&
-              "request" in operation &&
-              Admission.guards.Create(operation.request)
-            )
-          ) {
-            return rejected("Unknown room");
-          }
+        const now = yield* DateTime.now;
 
-          const base = previous
-            ? reconcile(previous, now, live)
-            : empty("new", now);
+        if (
+          !previous &&
+          !(
+            operation &&
+            "request" in operation &&
+            Admission.guards.Create(operation.request)
+          )
+        ) {
+          return rejected("Unknown room");
+        }
 
-          const room = previous
-            ? base
-            : { ...base, game: Game.expire(base.game) };
+        const room = yield* reconcile(previous ?? empty("new", now), now, live);
 
-          const reconciled = {
-            ...room,
-            revision:
-              room.revision + Number(!Equal.equals(previous?.game, room.game)),
-          };
+        const reconciled = {
+          ...room,
+          revision:
+            room.revision + Number(!Equal.equals(previous?.game, room.game)),
+        };
 
-          const output = yield* apply(
-            storage,
-            reconciled,
-            operation,
-            now,
-            code
-          );
+        const output = yield* apply(storage, reconciled, operation, now, code);
 
-          const changed = !Equal.equals(previous?.game, output.room.game);
+        const changed = !Equal.equals(previous?.game, output.room.game);
 
-          const revision = Math.max(
-            output.room.revision,
-            (previous?.revision ?? 0) + Number(changed)
-          );
+        const revision = Math.max(
+          output.room.revision,
+          (previous?.revision ?? 0) + Number(changed)
+        );
 
-          const saved = { ...output.room, revision };
+        const saved = { ...output.room, revision };
 
-          if (expired(saved.game)) {
-            yield* storage.deleteAlarm();
+        if (expired(saved.game)) {
+          yield* storage.deleteAlarm();
+          yield* storage.deleteAll();
+        } else {
+          // Why: A new host can reclaim the code before the expired room's alarm runs.
+          if (previous && expired(room.game)) {
             yield* storage.deleteAll();
-          } else {
-            yield* storage.put(
-              "room",
-              yield* Schema.encodeEffect(Room)(saved).pipe(Effect.orDie)
-            );
-            const wake = alarmFor(saved);
-
-            if (wake !== (yield* storage.getAlarm())) {
-              yield* storage.setAlarm(wake);
-            }
           }
 
-          return { room: saved, now, changed, reply: output.reply };
-        })
-      );
+          yield* storage.put("room", yield* Schema.encodeEffect(Room)(saved));
+          const wake = alarmFor(saved);
+
+          if (wake !== (yield* storage.getAlarm())) {
+            yield* storage.setAlarm(wake);
+          }
+        }
+
+        return { room: saved, now, changed, reply: output.reply };
+      });
+
+      // Invariant: Rivet must roll back a failed plan before any reply or broadcast.
+      const result = yield* storage.transaction(write).pipe(Effect.orDie);
 
       if (sender && Schema.is(Receipt)(result.reply)) {
         yield* sender.send(yield* encode(result.reply).pipe(Effect.orDie));
@@ -282,13 +289,22 @@ export const actor = Effect.gen(function* actor() {
 
       if (sender && operation && "digest" in operation && !result.reply) {
         sender.serializeAttachment(operation.socket);
+        yield* Ref.update(attached, HashSet.add(operation.socket));
       }
 
       if (sender && Schema.is(Failure)(result.reply)) {
-        yield* sender.close(4003, "Admission denied");
+        yield* Schema.is(Schema.Literal("Too many attempts"))(result.reply)
+          ? sender.close(1013, "Too many commands")
+          : sender.close(4003, "Admission denied");
       }
 
       if ("room" in result) {
+        yield* Ref.update(
+          attached,
+          HashSet.filter((id) =>
+            result.room.seats.some((seat) => seat.socket === id)
+          )
+        );
         yield* push(
           peers,
           result.room,
@@ -333,34 +349,8 @@ export const actor = Effect.gen(function* actor() {
       : ("Try again" as const);
   }, Effect.provide(SecureRandom.layerWebCrypto));
 
-  const fetch = Effect.gen(function* upgrade() {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-
-    if (
-      request.url !== "/socket" ||
-      !Schema.is(Schema.Literal("websocket"))(
-        request.headers["upgrade"]?.toLowerCase()
-      )
-    ) {
-      return HttpServerResponse.empty({ status: 404 });
-    }
-
-    const [response, socket] = yield* Rivet.upgrade();
-    yield* state.waitUntil(
-      Effect.sleep("5 seconds").pipe(
-        Effect.andThen(() =>
-          socketId(socket)
-            ? Effect.void
-            : socket.close(4003, "Admission timeout")
-        )
-      )
-    );
-
-    return response;
-  });
-
   const webSocketMessage = Effect.fnUntraced(function* message(
-    socket: Rivet.WebSocket,
+    socket: Peer,
     data: string | Uint8Array
   ) {
     if (!Schema.is(Schema.String)(data) || data.length > 1024) {
@@ -394,12 +384,59 @@ export const actor = Effect.gen(function* actor() {
 
   const refresh = () => commit(undefined, undefined).pipe(Effect.asVoid);
 
+  const webSocketClose = Effect.fnUntraced(function* close(socket: Peer) {
+    const id = socketId(socket);
+
+    if (id) {
+      yield* Ref.update(attached, HashSet.remove(id));
+    }
+
+    yield* refresh();
+  });
+
   return {
     admit,
-    fetch,
     webSocketMessage,
-    webSocketClose: refresh,
+    webSocketClose,
     webSocketError: refresh,
     alarm: refresh,
   };
+});
+
+export const actor = Effect.gen(function* actor() {
+  const state = yield* Rivet.DurableObjectState;
+
+  const handlers = yield* makeActor(
+    state.id.name,
+    state.storage,
+    state.getWebSockets()
+  );
+
+  const fetch = Effect.gen(function* upgrade() {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+
+    if (
+      request.url !== "/socket" ||
+      !Schema.is(Schema.Literal("websocket"))(
+        request.headers["upgrade"]?.toLowerCase()
+      )
+    ) {
+      return HttpServerResponse.empty({ status: 404 });
+    }
+
+    const [response, socket] = yield* Rivet.upgrade();
+    yield* state.waitUntil(
+      Effect.sleep("5 seconds").pipe(
+        Effect.andThen(() =>
+          socketId(socket)
+            ? Effect.void
+            : socket.close(4003, "Admission timeout")
+        )
+      )
+    );
+
+    return response;
+  });
+
+  return { ...handlers, fetch };
 });

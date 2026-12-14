@@ -2,15 +2,19 @@ import { Effect, FileSystem, Stream } from "effect";
 
 import { LocalError } from "./session.ts";
 
+const sources = [
+  "src",
+  "../core/src",
+  "../web/src",
+  "../web/artwork/experiments",
+];
+
 export const changes = Stream.unwrap(
   FileSystem.FileSystem.pipe(
     Effect.map((fs) =>
-      Stream.merge(
-        fs.watch("src", { recursive: true }),
-        Stream.merge(
-          fs.watch("../core/src", { recursive: true }),
-          fs.watch("../web/src", { recursive: true })
-        )
+      Stream.mergeAll(
+        sources.map((directory) => fs.watch(directory, { recursive: true })),
+        { concurrency: sources.length }
       )
     )
   )
@@ -20,13 +24,15 @@ export const changes = Stream.unwrap(
       (path.endsWith(".ts") ||
         path.endsWith(".css") ||
         path.endsWith(".svg") ||
+        path.endsWith(".webp") ||
         path.endsWith(".html")) &&
       !path.startsWith(".") &&
       !path.startsWith("node_modules")
   ),
   Stream.debounce("250 millis"),
   Stream.mapError(
-    () => new LocalError({ message: "Cannot watch actor and core sources." })
+    () =>
+      new LocalError({ message: "Cannot watch actor, core and web sources." })
   ),
   Stream.withSpan("Local.changes")
 );

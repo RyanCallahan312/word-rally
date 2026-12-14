@@ -225,6 +225,27 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
   );
 
   const base = { campaign: lobby.campaign, version: 1 as const };
+
+  const others = yield* Effect.forEach(
+    ["Mae", "Ray", "Nico", "Lex", "Ava", "Lee"],
+    (name, index) => {
+      const origin = index % 2 ? direct : relay;
+
+      return admit(origin, join(name), code).pipe(
+        Effect.flatMap((grant) => open(origin, grant))
+      );
+    },
+    { concurrency: 6 }
+  );
+
+  const phones = [a, b, ...others];
+  yield* display.board((s) => s.players.filter((p) => p.online).length === 8);
+  const overflow = yield* post(relay, join("Nine"), code);
+  yield* check(
+    Schema.is(Schema.Literal("Room full"))(overflow),
+    "Accepted a ninth player"
+  );
+
   const start = Command.cases.StartCampaign.make({ ...base, id: "start" });
   yield* a.send(start);
   yield* check(
@@ -269,13 +290,35 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
     });
 
   const race = guess(word, "race");
-  yield* Effect.all([a.send(race), b.send(race)], { concurrency: 2 });
+  yield* Effect.forEach(phones, (peer) => peer.send(race), {
+    concurrency: 8,
+    discard: true,
+  });
   yield* a.close;
   const recovered = yield* resume(direct, first);
   yield* recovered.send(race);
   const once = yield* recovered.receipt;
+
+  const responses = yield* Effect.forEach(
+    [b, ...others],
+    (peer) => peer.receipt,
+    {
+      concurrency: 7,
+    }
+  );
+
+  const replies = [once, ...responses];
+  yield* check(
+    replies.filter((reply) => reply.points > 0).length === 1 &&
+      replies.reduce((sum, reply) => sum + reply.points, 0) === points(word) &&
+      replies.every(
+        (reply) => reply.finder === once.finder && reply.id === race.id
+      ),
+    "Eight racing phones disagreed on the award"
+  );
   const scored = yield* display.board((s) => s.score > 0);
-  const matching = yield* b.board((s) => s.score > 0);
+  const transferred = yield* resume(relay, second);
+  const matching = yield* transferred.board((s) => s.score > 0);
   yield* check(
     scored.score === points(word) &&
       matching.score === scored.score &&
@@ -284,7 +327,7 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
     "Simultaneous guesses diverged"
   );
   yield* Console.log(
-    "One simultaneous discovery across reconnect. Restarting the runner."
+    "Eight phones credited one discovery across reconnect. Restarting the runner."
   );
   yield* restart;
   const restored = yield* resume(direct, host);

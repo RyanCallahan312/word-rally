@@ -19,11 +19,14 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -b && bun dist/puzzle/catalog.js",
+    "build": "tsc -b --force && bun dist/puzzle/catalog.js",
     "dev": "tsc -b --watch",
     "typecheck": "tsc --noEmit --tsBuildInfoFile .cache/typecheck.tsbuildinfo && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "prepack": "bun run build"
+  },
+  "dependencies": {
+    "@typeonce/effect-machine": "catalog:effect"
   },
   "devDependencies": {
     "@effect/platform-bun": "catalog:effect",

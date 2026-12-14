@@ -1,5 +1,16 @@
-import { Array as Arr, Order, Schema } from "effect";
+import {
+  Array as Arr,
+  HashSet,
+  Iterable,
+  Option,
+  Order,
+  Schema,
+  String as Str,
+  Struct,
+  pipe,
+} from "effect";
 
+import { Letter } from "../protocol/wire.ts";
 import { points } from "../scoring/points.ts";
 
 const Difficulty = Schema.Struct({
@@ -10,15 +21,17 @@ const Difficulty = Schema.Struct({
   percent: Schema.Int,
 });
 
-export const levels = [
+export const levels = Schema.Array(Difficulty).make([
   { size: 6, decoys: 0, hidden: 0, seconds: 90, percent: 35 },
   { size: 7, decoys: 0, hidden: 1, seconds: 90, percent: 40 },
   { size: 7, decoys: 1, hidden: 1, seconds: 75, percent: 45 },
   { size: 8, decoys: 1, hidden: 2, seconds: 75, percent: 50 },
   { size: 9, decoys: 2, hidden: 2, seconds: 60, percent: 55 },
-].map((level) => Difficulty.make(level));
+]);
 
-const Letter = Schema.String.check(Schema.isPattern(/^[A-Z]$/u));
+const difficulty = (level: number) => Arr.get(levels, level - 1);
+
+const Answer = Schema.String.check(Schema.isPattern(/^[A-Z]{3,9}$/u));
 
 export const Piece = Schema.Struct({
   face: Letter,
@@ -28,78 +41,100 @@ export const Piece = Schema.Struct({
 
 export type PieceData = typeof Piece.Type;
 
-export const RoundPuzzle = Schema.Struct({
-  level: Schema.Int,
+const Board = Schema.Struct({
+  level: Schema.Int.check(
+    Schema.isBetween({ minimum: 1, maximum: levels.length })
+  ),
   tiles: Schema.Array(Piece),
-  answers: Schema.Array(Schema.String.check(Schema.isPattern(/^[A-Z]{3,9}$/u))),
-  seconds: Schema.Int,
-  percent: Schema.Int,
+  answers: Schema.UniqueArray(Answer).check(Schema.isBetweenLength(6, 16)),
+  ...Struct.pick(Difficulty.fields, ["seconds", "percent"]),
 });
 
-export const matchTiles = (tiles: readonly PieceData[], word: string) => {
-  const used = new Set<number>();
+const chooseTile = (
+  tiles: readonly PieceData[],
+  used: readonly number[],
+  letter: string
+) => {
+  const available = (tile: PieceData, i: number) =>
+    tile.face === letter && !Arr.contains(used, i);
 
-  for (const letter of word) {
-    const available = (tile: PieceData, i: number) =>
-      tile.face === letter && !used.has(i);
-
-    const visible = tiles.findIndex(
-      (tile, i) => !tile.hidden && available(tile, i)
-    );
-
-    const index = visible === -1 ? tiles.findIndex(available) : visible;
-
-    if (index < 0) {
-      return;
-    }
-
-    used.add(index);
-  }
-
-  return used;
+  return Arr.findFirstIndex(
+    tiles,
+    (tile, i) => !tile.hidden && available(tile, i)
+  ).pipe(Option.orElse(() => Arr.findFirstIndex(tiles, available)));
 };
 
-const valid = ({
+export const matchTiles = (tiles: readonly PieceData[], word: string) =>
+  Option.gen(function* select() {
+    let used = Arr.empty<number>();
+
+    for (const letter of word) {
+      used = Arr.append(used, yield* chooseTile(tiles, used, letter));
+    }
+
+    return used;
+  });
+
+const matchesDifficulty = ({
   tiles,
-  answers,
   level,
   seconds,
   percent,
-}: typeof RoundPuzzle.Type) => {
-  const rule = levels[level - 1];
+}: typeof Board.Type) =>
+  Option.exists(
+    difficulty(level),
+    (rule) =>
+      rule.size === tiles.length &&
+      seconds === rule.seconds &&
+      percent === rule.percent &&
+      rule.hidden >= Arr.countBy(tiles, Struct.get("hidden")) &&
+      rule.decoys === Arr.countBy(tiles, Struct.get("decoy"))
+  );
 
-  if (
-    !rule ||
-    rule.size !== tiles.length ||
-    seconds !== rule.seconds ||
-    percent !== rule.percent ||
-    rule.hidden !== tiles.filter((t) => t.hidden).length ||
-    rule.decoys !== tiles.filter((t) => t.decoy).length
-  ) {
+const coversRack = ({ tiles, answers }: typeof Board.Type) => {
+  const matches = pipe(
+    answers,
+    Iterable.map((word) => matchTiles(tiles, word)),
+    Option.all
+  );
+
+  if (Option.isNone(matches)) {
     return false;
   }
 
-  if (
-    answers.length < 6 ||
-    answers.length > 16 ||
-    new Set(answers).size !== answers.length
-  ) {
-    return false;
-  }
+  const used = HashSet.fromIterable(Arr.flatten(matches.value));
+  const letters = Arr.join(answers, "");
 
-  const matches = answers.map((word) => matchTiles(tiles, word));
-
-  return (
-    matches.every(Boolean) &&
-    tiles.every((tile, i) =>
+  return pipe(
+    tiles,
+    Arr.every((tile, i) =>
       tile.decoy
-        ? !tile.hidden && !answers.some((word) => word.includes(tile.face))
-        : matches.some((indices) => indices?.has(i))
+        ? !tile.hidden && !Str.includes(letters, tile.face)
+        : HashSet.has(used, i)
     )
   );
 };
 
-export const Puzzle = RoundPuzzle.check(Schema.makeFilter(valid));
+// Why: A restored rack can have fewer hidden tiles after a discovery or midpoint.
+export const RoundPuzzle = Board.check(
+  Schema.makeFilter(matchesDifficulty, {
+    message: "Rack does not match the level rules",
+  }),
+  Schema.makeFilter(coversRack, {
+    message: "Answers must use each playable tile and no decoys",
+  })
+);
+
+export const Puzzle = RoundPuzzle.check(
+  Schema.makeFilter(
+    ({ level, tiles }) =>
+      Option.exists(
+        difficulty(level),
+        (rule) => rule.hidden === Arr.countBy(tiles, Struct.get("hidden"))
+      ),
+    { message: "A fresh rack requires the full set of hidden tiles" }
+  )
+);
 
 export type PuzzleData = typeof Puzzle.Type;
 
@@ -110,36 +145,48 @@ export const make = (
   hidden: readonly number[],
   words: string
 ) => {
-  const rule = levels[level - 1];
+  const rule = Option.getOrUndefined(difficulty(level));
 
   return Puzzle.make({
     level,
     seconds: rule?.seconds ?? 0,
     percent: rule?.percent ?? 0,
-    tiles: [...rack].map((face, i) => ({
-      face,
-      decoy: decoys.includes(face),
-      hidden: hidden.includes(i),
-    })),
-    answers: Arr.sort(
-      words.trim().toUpperCase().split(/\s+/u),
-      Order.mapInput(Order.Number, (word: string) => word.length)
+    tiles: pipe(
+      rack,
+      Arr.fromIterable,
+      Arr.map((face, i) => ({
+        face,
+        decoy: Str.includes(decoys, face),
+        hidden: Arr.contains(hidden, i),
+      }))
+    ),
+    answers: pipe(
+      words,
+      Str.trim,
+      Str.toUpperCase,
+      Str.split(/\s+/u),
+      Arr.sortWith(Str.length, Order.Number)
     ),
   });
 };
 
-export const reveal = (tiles: readonly PieceData[], word?: string) => {
-  const used = word === undefined ? undefined : matchTiles(tiles, word);
-
-  return tiles.map((tile, i) =>
-    tile.hidden && (!used || used.has(i)) ? { ...tile, hidden: false } : tile
+export const reveal = (tiles: readonly PieceData[], used?: readonly number[]) =>
+  pipe(
+    tiles,
+    Arr.map((tile, i) =>
+      tile.hidden && (!used || Arr.contains(used, i))
+        ? { ...tile, hidden: false }
+        : tile
+    )
   );
-};
 
 export const project = (tiles: readonly PieceData[], finished: boolean) =>
-  tiles.map(({ face, hidden, decoy }, id) => ({
-    id,
-    face: hidden && !finished ? "?" : face,
-    value: hidden && !finished ? null : points(face),
-    decoy: finished && decoy,
-  }));
+  pipe(
+    tiles,
+    Arr.map(({ face, hidden, decoy }, id) => ({
+      id,
+      face: hidden && !finished ? "?" : face,
+      value: hidden && !finished ? null : points(face),
+      decoy: finished && decoy,
+    }))
+  );

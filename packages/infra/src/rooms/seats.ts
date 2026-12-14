@@ -1,10 +1,12 @@
 import * as Game from "@starter/core/game";
 import { Admission, Failure, Nickname } from "@starter/core/protocol";
 import type { AdmissionData, FailureData } from "@starter/core/protocol";
-import { DateTime, Schema } from "effect";
+import { Array as Arr, DateTime, Effect, Schema } from "effect";
+
+const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
 const Ticket = Schema.Struct({
-  digest: Schema.String,
+  digest: Schema.NonEmptyString,
   until: Schema.DateTimeUtcFromMillis,
 });
 
@@ -12,23 +14,65 @@ const Seat = Schema.Struct({
   player: Schema.NullOr(Nickname),
   credential: Schema.String,
   ticket: Schema.NullOr(Ticket),
-  socket: Schema.NullOr(Schema.String),
+  socket: Schema.NullOr(Schema.NonEmptyString),
   claimed: Schema.Boolean,
   window: Schema.DateTimeUtcFromMillis,
-  count: Schema.Int,
-});
+  count: Count,
+}).check(
+  Schema.makeFilter(
+    (seat) => seat.claimed || (seat.ticket !== null && seat.socket === null),
+    { message: "An unclaimed seat needs a pending ticket and no socket" }
+  )
+);
 
 export type Member = typeof Seat.Type;
+
+const unique = <A>(ids: readonly A[]) => Arr.dedupe(ids).length === ids.length;
+
+// Invariant: A departed player keeps their standing but no longer has admission rights.
+const Seats = Schema.Array(Seat).check(
+  Schema.isMaxLength(9),
+  Schema.makeFilter(
+    (seats) =>
+      seats.some((seat) => seat.player === null && seat.credential !== "") &&
+      unique(seats.map((seat) => seat.player?.toLowerCase())) &&
+      unique(seats.flatMap((seat) => seat.credential || [])) &&
+      unique(seats.flatMap((seat) => seat.socket ?? [])) &&
+      unique(seats.flatMap((seat) => seat.ticket?.digest ?? [])) &&
+      seats.every(
+        (seat) =>
+          seat.credential !== "" ||
+          (seat.socket === null && seat.ticket === null)
+      )
+  )
+);
 
 export const Room = Schema.Struct({
   version: Schema.Literal(1),
   game: Game.GameState,
-  revision: Schema.Int,
-  seats: Schema.Array(Seat),
+  revision: Count,
+  seats: Seats,
   expires: Schema.DateTimeUtcFromMillis,
   window: Schema.DateTimeUtcFromMillis,
-  attempts: Schema.Int,
-});
+  attempts: Count,
+}).check(
+  // Invariant: Only players already on the roster may resume during a round.
+  Schema.makeFilter(
+    ({ seats, game }) => {
+      const claimed = seats.filter(
+        (seat) => seat.claimed && seat.player !== null
+      );
+
+      return (
+        claimed.length === game.players.length &&
+        game.players.every((player) =>
+          claimed.some((seat) => seat.player === player.name)
+        )
+      );
+    },
+    { message: "Claimed player seats must match the saved roster" }
+  )
+);
 
 export type RoomData = typeof Room.Type;
 
@@ -47,40 +91,42 @@ export const empty = (campaign: string, now: DateTime.Utc): RoomData => ({
 export const expired = Game.GameState.isAnyOf(["Expired"]);
 const lobby = Game.GameState.isAnyOf(["Lobby"]);
 
-export const reconcile = (
+export const reconcile: (
   room: RoomData,
   now: DateTime.Utc,
   live: readonly string[]
-): RoomData => {
-  const seats = room.seats
-    .map((seat) => ({
-      ...seat,
-      ticket:
-        seat.ticket && DateTime.isGreaterThanOrEqualTo(now, seat.ticket.until)
-          ? null
-          : seat.ticket,
-      socket: seat.socket && live.includes(seat.socket) ? seat.socket : null,
-    }))
-    .filter((seat) => seat.claimed || seat.ticket);
+) => Effect.Effect<RoomData, Game.PlanningError> = Effect.fnUntraced(
+  function* reconcile(room, now, live) {
+    const seats = room.seats
+      .map((seat) => ({
+        ...seat,
+        ticket:
+          seat.ticket && DateTime.isGreaterThanOrEqualTo(now, seat.ticket.until)
+            ? null
+            : seat.ticket,
+        socket: seat.socket && live.includes(seat.socket) ? seat.socket : null,
+      }))
+      .filter((seat) => seat.claimed || seat.ticket);
 
-  if (
-    DateTime.isGreaterThanOrEqualTo(now, room.expires) ||
-    !seats.some((seat) => seat.player === null)
-  ) {
-    return { ...room, seats: [], game: Game.expire(room.game) };
+    if (
+      DateTime.isGreaterThanOrEqualTo(now, room.expires) ||
+      !seats.some((seat) => seat.player === null)
+    ) {
+      return { ...room, seats: [], game: yield* Game.expire(room.game) };
+    }
+
+    const game = yield* Game.advance(room.game, now);
+
+    const players = game.players.map((player) => ({
+      ...player,
+      online: seats.some(
+        (seat) => seat.player === player.name && seat.socket !== null
+      ),
+    }));
+
+    return { ...room, seats, game: { ...game, players } };
   }
-
-  const game = Game.advance(room.game, now);
-
-  const players = game.players.map((player) => ({
-    ...player,
-    online: seats.some(
-      (seat) => seat.player === player.name && seat.socket !== null
-    ),
-  }));
-
-  return { ...room, seats, game: { ...game, players } };
-};
+);
 
 export const alarmFor = (room: RoomData) =>
   Math.min(
@@ -107,6 +153,9 @@ const canJoin = (room: RoomData, name: string): FailureData | undefined => {
   }
 };
 
+const canAttach = (room: RoomData, seat: Member) =>
+  seat.claimed || lobby(room.game);
+
 const seatFor = (
   room: RoomData,
   request: AdmissionData,
@@ -114,9 +163,13 @@ const seatFor = (
   now: DateTime.Utc
 ): Member | FailureData => {
   if (Admission.guards.Resume(request)) {
-    return (
-      room.seats.find((seat) => seat.credential === credential) ?? "Expired"
-    );
+    const seat = room.seats.find((s) => s.credential === credential);
+
+    if (!seat) {
+      return "Expired";
+    }
+
+    return canAttach(room, seat) ? seat : "Already playing";
   }
 
   if (Admission.guards.Join(request)) {
@@ -188,7 +241,7 @@ export const attach = (
 ) => {
   const seat = room.seats.find((s) => s.ticket?.digest === digest);
 
-  if (!seat || (!seat.claimed && !lobby(room.game))) {
+  if (!seat || !canAttach(room, seat)) {
     return;
   }
 

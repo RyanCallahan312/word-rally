@@ -5,12 +5,18 @@
   "vitest": { "configFile": "tools/vitest.mutation.config.ts" },
   "disableTypeChecks": false,
   "mutate": [
-    "packages/core/src/game/campaign.ts",
+    "packages/core/src/game/*.ts",
     "packages/core/src/scoring/points.ts",
-    "packages/web/src/player/draft.ts"
+    "packages/core/src/protocol/wire.ts",
+    "packages/core/src/puzzle/rack.ts",
+    "packages/web/src/player/draft.ts",
+    "packages/web/src/room/{admission,connection,model,session}.ts",
+    "packages/infra/src/rooms/{seats,play}.ts",
+    "packages/infra/src/deployment/target.ts",
+    "packages/infra/src/cloudflare/host.ts",
+    "packages/infra/src/rivet/clusters.ts"
   ],
   "ignorePatterns": [
-    "/packages/infra",
     "/tsconfig.json",
     "/.agents",
     "/.codex",
@@ -22,7 +28,9 @@
     "coverage"
   ],
   "tempDirName": ".cache/stryker",
-  "concurrency": 3,
+  "concurrency": 8,
+  "timeoutMS": 30000,
+  "maxTestRunnerReuse": 25,
   "reporters": ["clear-text", "html", "json"],
   "htmlReporter": { "fileName": "coverage/mutation/index.html" },
   "jsonReporter": { "fileName": "coverage/mutation/report.json" },

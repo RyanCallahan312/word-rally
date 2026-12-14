@@ -1,0 +1,282 @@
+/* Shared motion and compact layouts for the five miniature worlds. */
+:root {
+  --page: #24405e;
+  --text: #33264b;
+  --sheet: #fffaf0;
+  --pop: #ffaf55;
+  --good: #67f4bb;
+  --caption: var(--text);
+  --bounce: cubic-bezier(0.18, 1.4, 0.35, 1);
+  --front: #fff8da;
+}
+body {
+  background: var(--page);
+  background-attachment: fixed;
+  color: var(--caption);
+}
+.home {
+  background: none;
+}
+.card,
+.controller .personal {
+  background: var(--sheet);
+  color: var(--text);
+  border: var(--frame, 0);
+  box-shadow: var(--lift, 0 9px 0 #0002, 0 16px 28px #31235a26);
+}
+.home .logo {
+  width: min(86vw, 51vh);
+  transform: perspective(680px) rotateY(calc(var(--mx, 0) * -12deg))
+    rotateX(calc(var(--my, 0) * 11deg));
+}
+.home .logo img {
+  animation: arrive 0.42s var(--bounce) backwards;
+}
+header b {
+  color: transparent;
+  font-size: 0;
+  width: clamp(105px, 17vh, 170px);
+  height: 100%;
+  background: url("/word-rally.svg") center left/contain no-repeat;
+  transform: none;
+}
+header {
+  height: clamp(62px, 10.5vh, 100px);
+  max-width: 1110px;
+  margin: auto;
+}
+header span {
+  margin-left: auto;
+  font-size: 0.93rem;
+}
+header span,
+.home > .link,
+.home > .link:enabled:hover {
+  color: var(--sheet);
+  background: var(--text);
+}
+header .link {
+  font-size: 0.86rem;
+}
+button,
+input {
+  color: var(--text);
+  border: 2px solid var(--text);
+}
+button,
+.home .primary {
+  box-shadow: 0 4px var(--text);
+}
+.primary:enabled {
+  background: var(--pop);
+}
+.secondary:enabled,
+.fill,
+.avatar {
+  background: var(--good);
+}
+.member:nth-child(even) .avatar {
+  background: var(--pop);
+}
+.member {
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+}
+.member span {
+  font: 1.24rem Rally;
+}
+.member .avatar {
+  border: 0;
+}
+.results .member span {
+  font-size: 1rem;
+}
+.invitation img {
+  border-color: var(--text);
+}
+.joinrow input,
+.compose input {
+  min-width: 0;
+}
+.link {
+  color: inherit;
+}
+.divider,
+.away {
+  color: inherit;
+}
+.countdown {
+  min-height: 70vh;
+  perspective: 820px;
+}
+.countdown strong {
+  animation: pulse-in 0.83s var(--bounce) 3;
+  color: var(--pop);
+  -webkit-text-stroke: 0;
+}
+.board {
+  position: relative;
+  margin: 0 auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 1.2vh 1.6%;
+}
+.board .stats h2 {
+  font-size: clamp(1.2rem, 4.8vh, 2.3rem);
+}
+.track {
+  height: 13px;
+  border: 0;
+  background: color-mix(in srgb, var(--caption) 22%, transparent);
+}
+.timer.urgent {
+  color: #ffe5be;
+  background: #8a1023;
+  border-radius: 8px;
+  padding: 4px;
+}
+.clue {
+  font-weight: 1000;
+}
+.slots {
+  perspective: 950px;
+}
+.slot {
+  position: relative;
+  min-width: 0;
+}
+.slot.found {
+  background: var(--good);
+  color: var(--text);
+}
+.slot b {
+  line-height: 1;
+}
+.rack {
+  perspective: 950px;
+}
+.tile,
+.phone .tile {
+  transform-style: preserve-3d;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  transition:
+    transform 0.22s var(--bounce),
+    background-color 0.2s;
+  cursor: pointer;
+}
+.tile {
+  background: var(--front);
+  color: var(--text);
+}
+.tile.decoy {
+  background: #ff978b;
+}
+.phone .tile small {
+  font-size: 0.34em;
+}
+.phone .rack:has(.tile:nth-child(6):last-child) {
+  max-width: 295px;
+  gap: 16px 20px;
+}
+.phone .rack:has(.tile:nth-child(6):last-child) .tile {
+  width: 26%;
+  max-width: 82px;
+  height: min(9vh, 80px);
+  font-size: 2.25rem;
+  min-height: 50px;
+}
+.phone .rack:has(.tile:nth-child(7)) {
+  row-gap: 18px;
+}
+.phone .tile:disabled {
+  background: var(--good);
+  color: var(--text);
+  box-shadow: none;
+}
+.phone .stats {
+  gap: 6px;
+}
+.controller .personal {
+  border-radius: 16px;
+  padding: 14px 8px;
+}
+.personal b {
+  font: 1.28rem Rally;
+}
+.personal p {
+  margin-top: 5px;
+}
+.ready h2,
+.controller > .card:not(.phone) h2 {
+  margin-bottom: 0.5em;
+}
+.controller > .card:not(.phone)::before {
+  display: block;
+  content: "";
+  height: 17vh;
+  background: var(--prize, url("/assets/events/finish.svg")) center/contain
+    no-repeat;
+  margin-bottom: 14px;
+  animation: arrive 0.49s var(--bounce);
+}
+.results {
+  padding: 1vh 16px;
+  animation: arrive 0.45s var(--bounce) both;
+}
+.small header {
+  height: 80px;
+}
+.small header b {
+  width: 118px;
+}
+.tools button {
+  color: var(--text);
+}
+@media (min-width: 781px) {
+  .team .roster:has(.member:nth-child(6)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .board:has(.slot:nth-child(13)) .slot {
+    padding-block: 0.5vh;
+  }
+  .board:has(.slot:nth-child(13)) .slot b {
+    font-size: min(3vh, 2.2vw);
+  }
+  .done .results:has(.member:nth-child(5)) {
+    padding-block: 0.2vh;
+  }
+}
+@media (max-width: 780px) {
+  .board .stats h2 {
+    font-size: 1.12rem;
+  }
+  .board .rack .tile {
+    width: min(10.7vw, 54px);
+    font-size: 1.45rem;
+  }
+  .board .rack:has(.tile:nth-child(8)) .tile {
+    width: 8.5vw;
+    font-size: 1.22rem;
+  }
+  .board .slot b {
+    font-size: 1rem;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: perspective(920px) translateY(50px) rotateX(48deg) scale(0.72);
+  }
+}
+@keyframes pulse-in {
+  0% {
+    transform: translateZ(-270px) rotateY(-65deg) scale(0.52);
+  }
+  40% {
+    transform: translateZ(40px) rotateY(8deg);
+  }
+  90% {
+    transform: none;
+  }
+}

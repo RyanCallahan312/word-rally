@@ -1,4 +1,6 @@
-export { readCommand } from "./command.ts";
+export { readCommand, runScript } from "./command.ts";
+
+export { siteAssets } from "./assets.ts";
 
 export { dockerEnvironment } from "./docker.ts";
 

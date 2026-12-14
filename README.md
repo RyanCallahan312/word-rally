@@ -2,6 +2,8 @@
 
 **Word Rally!** is a cooperative browser game for a shared screen and up to eight phones. Host a room, scan its QR code or enter the four letters, and find enough words to clear five levels. The host can play from a separate phone.
 
+Open **Settings** on the host display to choose from [25 room themes](packages/web/artwork/experiments/README.md), including Classic. Select **Anime** for five illustrated themes, **Story** for eight score-driven scenes, or **3D** for eleven dimensional designs. Story scenes change on the first score, at half the target, at the target and at 150% of the target. Each round starts a new scene. Each theme selection applies immediately to the display and all players, including anyone who joins later. Changing the theme keeps the clock running and preserves each player's draft. Select **Done** or press Escape to return to the game.
+
 See the [multiplayer game plan](PLAN.md) for gameplay, direct Rivet connections, the architecture review, and the rollout checks. The commands below describe the current implementation.
 
 ## Getting started
@@ -37,25 +39,40 @@ This calls the local actor's `info()` method and prints its room code. Use any f
 
 - Saving application source under `packages/{core,web,infra}/src` rebuilds the client and actor. Refresh to load changed browser assets. Restart `bun run dev` for changes to the launcher, dependencies, or infrastructure configuration.
 - Ctrl+C removes the project's containers and temporary session token under `packages/infra/.cache/word-rally-dev/`. The named Podman volume `word-rally-data` retains the engine data. If the terminal is killed abruptly, check `podman ps -a` for stale `word-rally-dev-node` and `word-rally-dev-engine` containers before restarting.
-- `bun run test:integration` starts a disposable engine on loopback port `16420`, serves direct and relayed sites on ports 16351 and 16352, races two phones, restarts the runner mid-round, checks the original receipt and finishes the board. It can run alongside development.
+- `bun run test:integration` starts a disposable engine on loopback port `16420`, serves direct and relayed sites on ports 16351 and 16352, races eight phones, rejects a ninth, transfers a seat, restarts the runner mid-round, checks the original receipt and finishes the board. It can run alongside development.
 
 The [local launcher](packages/infra/src/local/dev.ts) runs both containers in the engine's network namespace. [Local Alchemy setup](packages/infra/src/local/local.ts) applies only the local namespace and pool. It uses the same actor bundle as the cloud stack. The cloud commands below are separate.
 
 ## How the game runs
 
-- [Core](packages/core/src/game/campaign.ts) reconciles the countdown, midpoint, deadline and campaign results. The server selects from [50 puzzles](packages/core/src/puzzle/catalog.ts). Catalog validation runs during the build. The browser imports only [the wire protocol](packages/core/src/protocol/wire.ts).
-- [GameRoom](packages/infra/src/rooms/actor.ts) authenticates one-use tickets, serializes commands in Rivet storage transactions, records receipts and sets the next alarm. The display and phones only receive public snapshots. While playing, undiscovered words expose their lengths alone.
-- [Effect UI](packages/web/src/room/app.ts) mounts with BrowserHost. The [room service](packages/web/src/room/session.ts) scopes the live query, socket and reconnects to a tab. The controller accepts tile taps and keyboard input. A question mark opens a letter picker. Choosing a wrong letter costs nothing.
+- [Core](packages/core/src/game/campaign.ts) reconciles server time before each command. The [campaign statechart](packages/core/src/game/lifecycle.ts) uses [Effect Machine](https://github.com/typeonce-dev/effect-machine) to plan countdowns, reveals, scoring, advancement, replay and expiration. The [round rules](packages/core/src/game/round.ts) compute credit from one of [50 validated puzzles](packages/core/src/puzzle/catalog.ts). The browser imports only [the wire protocol](packages/core/src/protocol/wire.ts).
+- [GameRoom](packages/infra/src/rooms/actor.ts) authenticates one-use tickets, serializes commands in Rivet storage transactions, records receipts and sets the next alarm. A queued frame keeps its original seat binding until the ordered close callback unless another socket takes that seat. Only the sender sees its receipt. Undiscovered words expose their lengths alone.
+- [Effect UI](packages/web/src/room/app.ts) mounts with BrowserHost. The [room service](packages/web/src/room/session.ts) owns the tab's seat and reconnect schedule. Each socket runs a scoped [connection statechart](packages/web/src/room/connection.ts) that waits for the first board, accepts controls and correlates receipts. If a Leave cannot be confirmed, reload to try resuming the saved seat. The controller accepts tile taps and keyboard input. A question mark opens a letter picker.
 - To run the [Edge playtest](packages/web/test/campaign.ts), keep the development server running and use `bun run test:browser` with Microsoft Edge installed. Pass the printed LAN origin as the first argument for a Wi-Fi run. The test drives a display and two phone-sized browser contexts, plays a full campaign and saves screenshots under `packages/web/.cache/local/`. Browser timings include Playwright and rendering overhead.
 
 ## Testing the game
 
 `bun run check` runs the offline suites. Run individual files with `bun run --cwd packages/core test -- test/campaign.model.test.ts` or `bun run --cwd packages/web test -- test/session.integration.test.ts` after a build.
 
-- **Properties and models.** Seeded generators exercise scoring, letter multiplicity, hidden tiles and phone input. The [campaign model](packages/core/test/campaign.model.test.ts) keeps an independent ledger of first discoveries, then compares points, reveals, deadlines and replays with the real game. A failure reports the generated case so it can be replayed.
-- **Integration and snapshots.** The [mounted web tests](packages/web/test/session.integration.test.ts) use the real session and game engine with in-memory HTTP, sockets and storage. The Effect test clock drives retries and deadlines. [Wire snapshots](packages/core/test/protocol.snapshot.test.ts) pin countdown redaction and scoring receipts. Review changed snapshots against the protocol before accepting them.
+- **Properties and models.** Seeded generators exercise scoring, letter multiplicity, hidden tiles and phone input. The [campaign model](packages/core/test/campaign.model.test.ts) keeps an independent ledger of first discoveries, then compares points, reveals, deadlines and replays with the real game. A failure reports the generated case so it can be replayed. Ten additional campaigns play all 50 racks, check each accepted word and restore a saved game after every decision. A fixture from commit `1ce51f6` checks that an older room can continue.
+- **Statecharts.** The [campaign checks](packages/core/test/campaign.machine.test.ts) explore the production chart with a fixed deck and event set. They require every declared branch to run and compare commands at the deadline with commands after a restored room wakes. The [phone model](packages/web/test/controller.model.test.ts) replays each reachable delivery against the real Effect UI, including obsolete boards, late receipts and reconnection. Run these with `bun run --cwd packages/core test -- test/campaign.machine.test.ts` and `bun run --cwd packages/web test -- test/controller.model.test.ts`.
+- **Integration and snapshots.** The [mounted web tests](packages/web/test/session.integration.test.ts) use the real session and game engine with in-memory HTTP, sockets and storage. The Effect test clock drives retries and deadlines. [Connection probes](packages/web/test/connection.machine.test.ts) check event admission and cancellation against a running machine. [Actor tests](packages/infra/test/actor.test.ts) exercise queued frames, rollback and receipt replay. [Wire snapshots](packages/core/test/protocol.snapshot.test.ts) pin countdown redaction and scoring receipts.
 - **Browser tests.** Start `bun run dev` and use a second terminal. Run `bun run test:e2e` for host and phone accessibility snapshots, invalid input, duplicate names, seat transfer, late joins and room closure. Run `bun run test:browser` for the full five-level game. Both use headless Microsoft Edge.
-- **Mutation tests.** Install Node.js 22.12 or newer alongside Bun and run `bun run test:mutation`. Stryker changes isolated copies of the campaign, scoring and player draft modules and runs related Vitest cases. The command fails below a 90% mutation score. Review surviving changes in `coverage/mutation/index.html` or `coverage/mutation/report.json`. This score applies only to the three files in [the mutation configuration](stryker.config.json).
+- **Cross-browser tests.** Run `bun run test:matrix` against the development server. Chromium, Firefox and WebKit each check host and phone layouts, run axe accessibility audits and drop an acknowledgement after a real score commits. They verify the draft and score after reconnecting. Four [Chromium screenshots](packages/web/test/screenshots/) cover the home screen and fixed level-five views. Review the actual captures and any pixel differences in `packages/web/.cache/matrix/`. The references were captured on Windows. Different font rendering on another OS may require review.
+- **Mutation tests.** Run `bun run test:mutation` or focus on one area with `bun run test:mutation web` or `bun run test:mutation infra/rooms`. Stryker mutates [selected game, protocol, client, actor and deployment modules](stryker.config.json) in disposable copies. Core, web, rooms, Cloudflare, Rivet and deployment targets must each score at least 90%. Inspect the HTML and JSON reports under `coverage/mutation/` by package and infra slice. A mutation that prevents module loading is reported separately from a change caught by a test.
+
+### Before deployment
+
+Install Node.js 22.12 or newer, Microsoft Edge and Podman alongside Bun. Start the Podman machine. Install the Playwright engines once, then run the complete check from the repository root.
+
+```sh
+bun run --cwd packages/web playwright-core install chromium --only-shell firefox webkit
+bun run verify
+```
+
+[Verification](packages/infra/src/deployment/verification.ts) rebuilds the game, runs `bun run check` with Turbo cache reads disabled, starts an isolated Podman stack for the multiplayer and browser suites, then runs mutation testing. It does not need cloud credentials or a running development server. The first run may download container images. Leave ports 16420, 16351 and 16352 available. Wait for the run to finish before editing files or running another check.
+
+The release runner compares SHA-256 fingerprints of Git HEAD, tracked and nonignored untracked files, local environment files and built core and web outputs between steps. Failed checks, missing assets and changed inputs stop the release. It keeps no reusable approval. These checks do not lock the checkout or pin external provider state.
 
 ## Cloud deployments
 
@@ -81,7 +98,7 @@ bun run deploy:production
 bun run smoke:production
 ```
 
-Review the Alchemy plan before approving each deploy. Each smoke command calls the deployed actor directly through its saved binding. Production must also return healthy JSON over HTTPS. Staging and previews must challenge anonymous requests to the page, bundle, health, admission and WebSocket upgrade with a Cloudflare Access login redirect for the exact hostname. Allow time for runner and TLS provisioning. The first staging build took about 12 minutes to prepare after upload.
+Each `deploy:*` command runs the full verification again, plans the resolved stage with Alchemy and checks the fingerprints once more before starting the interactive deployment. `bun run infra profile …` remains available for credential administration. Directly invoking the Alchemy binary bypasses these repository checks. Review the Alchemy plan before approving each deploy. Each smoke command calls the deployed actor directly through its saved binding. Production must also return healthy JSON over HTTPS. Staging and previews must challenge anonymous requests to the page, bundle, health, admission and WebSocket upgrade with a Cloudflare Access login redirect for the exact hostname. Allow time for runner and TLS provisioning. The first staging build took about 12 minutes to prepare after upload.
 
 If Rivet returns HTTP 401 while polling a build, run the plan again to refresh the Alchemy login. Review the same stage's plan and rerun its deploy command. Alchemy reuses a matching uploaded build. Keep the original state directory and avoid forcing adoption.
 
@@ -150,7 +167,9 @@ Run `bun run --cwd packages/infra test` for offline stack checks. See the [Alche
 | `bun run dev:lan` | Serve the game and relay on one private network adapter. |
 | `bun run test:browser` | Play a five-level campaign in Edge against a running site. |
 | `bun run test:e2e` | Check local multiplayer admission and seat lifecycle in Edge. |
-| `bun run test:mutation` | Measure which seeded code changes the core and web tests detect. |
+| `bun run test:matrix` | Exercise desktop and mobile layouts, accessibility and reconnects in three browser engines. |
+| `bun run test:mutation` | Check mutation detection for core, web and infra separately. |
+| `bun run verify` | Run the pre-deployment checks locally without publishing. |
 | `bun run dev:room ABCD` | Call a local GameRoom by code. |
 | `bun run test:integration` | Exercise the real Rivet actor in disposable Podman containers. |
 | `bun run build` | Validate the server catalog and build the core library and static site. |

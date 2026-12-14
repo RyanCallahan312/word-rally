@@ -1,0 +1,666 @@
+/* Rip Riot | A photocopied punk zine shouts each score in torn paper, fluorescent ink and mismatched type. */
+:root {
+  --ink: #171517;
+  --cream: #f5f0df;
+  --acid: #d2fd2d;
+  --pink: #ff5197;
+  --display: bold 1.32rem/1 Impact, "Arial Black", sans-serif;
+  --tear: polygon(
+    1.4% 3%,
+    10% 0.2%,
+    19% 4%,
+    27% 2%,
+    41% 0.5%,
+    52% 2.4%,
+    58% 0,
+    73% 1%,
+    78% 3.2%,
+    89% 1%,
+    100% 3%,
+    98.5% 26%,
+    100% 31%,
+    99% 68%,
+    97.7% 74%,
+    99.5% 100%,
+    82% 97%,
+    71% 99%,
+    64% 96%,
+    49% 100%,
+    42% 97%,
+    31% 99%,
+    25% 96%,
+    19% 99%,
+    0 97%,
+    1% 75%,
+    2% 62%,
+    0 39%
+  );
+  --eye: url("/art/32-eye.svg") center/contain no-repeat;
+  --mouth: url("/art/32-shout.svg") center/contain no-repeat;
+}
+body,
+.home {
+  background:
+    repeating-linear-gradient(172deg, transparent 0 10px, #ffffff05 11px 12px),
+    radial-gradient(#454045 1px, transparent 1.2px) 0 0/7px 7px,
+    #121112;
+  color: var(--cream);
+}
+body::before,
+body::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  left: -2%;
+  width: 104%;
+  height: 3vh;
+  z-index: 2;
+  background: var(--acid);
+  clip-path: var(--tear);
+}
+body::before {
+  top: -1.8vh;
+  rotate: -0.42deg;
+}
+body::after {
+  bottom: -1.8vh;
+  rotate: 0.6deg;
+  background: var(--pink);
+}
+h2,
+.primary,
+.secondary,
+.tools button,
+.code,
+.timer,
+.slot b,
+header b {
+  text-transform: uppercase;
+}
+input,
+button,
+.card,
+.board,
+header span,
+.home > .link,
+.track,
+.slot,
+.tile,
+.invitation img,
+.phone .tile {
+  border-radius: 0;
+  box-shadow: none;
+}
+button:not(.link):enabled {
+  clip-path: var(--tear);
+  border: 0;
+}
+button:not(.link):enabled:hover {
+  box-shadow: none;
+  rotate: -2deg;
+  background: var(--pink);
+}
+.primary,
+.tools button {
+  background: var(--acid);
+  color: var(--ink);
+}
+.primary:enabled,
+.secondary:enabled {
+  outline-offset: 0;
+}
+.secondary {
+  background: var(--pink);
+}
+.card {
+  color: var(--ink);
+  border: none;
+  box-shadow: 8px 10px var(--pink);
+  position: relative;
+}
+.card::before,
+.personal::before {
+  content: "";
+  width: 100px;
+  height: 28px;
+  position: absolute;
+  top: -13px;
+  left: calc(50% - 50px);
+  background: repeating-linear-gradient(
+    6deg,
+    #e6d696aa 0 2px,
+    #dfcc84bb 2px 3px
+  );
+  rotate: -3deg;
+  clip-path: var(--tear);
+}
+.home {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.logo {
+  width: min(65vw, 52vh);
+  rotate: -5deg;
+  position: relative;
+}
+.logo img {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.logo::before,
+.logo::after {
+  content: "WORD";
+  display: block;
+  line-height: 0.98;
+  font-size: min(17vw, 14vh);
+  width: fit-content;
+  margin: auto;
+  background: var(--cream);
+  color: var(--ink);
+  padding: 0.05em 0.18em;
+  clip-path: var(--tear);
+  animation: paste 0.38s ease-out;
+}
+.logo::after {
+  content: "RALLY!";
+  font-family: Georgia, serif;
+  letter-spacing: -0.1em;
+  background: var(--pink);
+  font-size: min(16vw, 12.6vh);
+  padding-right: 0.3em;
+  rotate: 8deg;
+  margin-top: -0.1em;
+  animation: paste 0.33s 0.1s backwards;
+}
+.home .card {
+  margin: 12px 0;
+  rotate: -0.9deg;
+}
+.home > .link {
+  background: var(--acid);
+  color: var(--ink);
+}
+.home::before,
+.home::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  top: 9%;
+  width: 30%;
+  height: 45%;
+  background: var(--eye);
+  z-index: -1;
+  rotate: -16deg;
+  translate: calc(var(--mx, 0) * 11px) calc(var(--my, 0) * 11px);
+}
+.home::after {
+  left: auto;
+  right: 3%;
+  top: 47%;
+  background: var(--mouth);
+  rotate: 13deg;
+}
+header {
+  height: max(70px, 11vh);
+  gap: 10px;
+}
+header b {
+  background: var(--cream);
+  color: var(--ink);
+  padding: 0.16em 0.44em;
+  clip-path: var(--tear);
+}
+header span {
+  margin-left: auto;
+  font:
+    900 1rem "Courier New",
+    monospace;
+  background: var(--acid);
+  color: var(--ink);
+  clip-path: var(--tear);
+  rotate: 5deg;
+}
+header .link {
+  color: var(--cream);
+  text-underline-offset: 6px;
+}
+.lobby {
+  gap: 5vw;
+  margin-top: 6vh;
+}
+.lobby .invitation {
+  rotate: -3deg;
+}
+.lobby .team {
+  rotate: 2deg;
+  box-shadow: 9px 12px var(--acid);
+}
+.code {
+  background: var(--ink);
+  color: var(--acid);
+  padding: 0.07em 0.2em;
+  clip-path: var(--tear);
+}
+.avatar,
+.member:nth-child(even) .avatar {
+  background: var(--ink);
+  color: var(--cream);
+  border-radius: 0;
+  rotate: -6deg;
+}
+.member:nth-child(even) .avatar {
+  background: var(--pink);
+  color: var(--ink);
+  rotate: 7deg;
+}
+.countdown {
+  min-height: 77vh;
+  gap: 0;
+}
+.countdown h2 {
+  background: var(--pink);
+  padding: 0.2em 0.5em;
+  clip-path: var(--tear);
+  color: var(--ink);
+  rotate: -4deg;
+  z-index: 2;
+}
+.countdown strong {
+  background: var(--cream);
+  color: var(--ink);
+  padding: 0 0.2em;
+  rotate: 5deg;
+  -webkit-text-stroke: 0;
+  clip-path: var(--tear);
+  font-size: min(49vh, 62vw);
+  animation: slam 0.833s ease-out 3;
+}
+.countdown::after {
+  content: "";
+  display: block;
+  background: var(--mouth);
+  height: min(22vh, 34vw);
+  aspect-ratio: 1.4;
+  rotate: -12deg;
+  margin-top: -6vh;
+}
+.board {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.stats h2,
+.timer {
+  background: var(--acid);
+  color: var(--ink);
+  rotate: 1.3deg;
+  clip-path: var(--tear);
+  padding: 0.15em 0.5em;
+}
+.stats h2 {
+  rotate: -3deg;
+  background: var(--pink);
+}
+.meter {
+  font:
+    900 1.15rem "Courier New",
+    monospace;
+  letter-spacing: -0.04em;
+}
+.track {
+  clip-path: var(--tear);
+  background: #514d48;
+}
+.fill {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--acid) 0 10px,
+    var(--ink) 11px 14px
+  );
+}
+.board .rack {
+  position: relative;
+  margin: 5.3vh auto 4.4vh;
+  gap: 1.1vw;
+}
+.board .rack::before,
+.board .rack::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: min(15vw, 28vh);
+  aspect-ratio: 1.2;
+  background: var(--eye);
+  rotate: -13deg;
+}
+.board .rack::after {
+  left: auto;
+  right: 0;
+  background: var(--mouth);
+  rotate: 12deg;
+  transition: scale 0.15s;
+}
+:root[data-hit] .board .rack::after,
+:root[data-hit] .controller::after {
+  animation: shout 0.4s cubic-bezier(0.17, 0.82, 0.42, 1);
+}
+.board .rack:has(.tile:nth-child(8))::before,
+.board .rack:has(.tile:nth-child(8))::after {
+  width: 10vw;
+}
+.tile,
+.phone .tile {
+  background: var(--cream);
+  color: var(--ink);
+  border: none;
+  clip-path: var(--tear);
+  rotate: -7deg;
+  animation: paste 0.4s calc(0.04s * var(--index, 0)) backwards;
+}
+.tile:nth-child(4n + 2) {
+  font-family: Georgia, serif;
+  background: var(--pink);
+  font-style: italic;
+  rotate: 6deg;
+}
+.tile:nth-child(4n + 3) {
+  font-family:
+    Arial Black,
+    Arial,
+    sans-serif;
+  color: var(--cream);
+  background: var(--ink);
+  text-shadow: 2px 1px var(--pink);
+  rotate: -3deg;
+  outline: 2px solid var(--cream);
+  outline-offset: -5px;
+}
+.tile:nth-child(4n + 4) {
+  font-family: "Courier New", monospace;
+  background: var(--acid);
+  rotate: 8deg;
+}
+.tile:nth-child(5) {
+  font-family: Georgia, serif;
+  rotate: -4deg;
+}
+.tile:nth-child(6) {
+  rotate: 3deg;
+}
+.tile.decoy {
+  background: #ff7252;
+}
+.board .tile {
+  width: min(9.2vw, 14.2vh);
+  aspect-ratio: 0.84;
+  font-size: min(6.3vw, 10.9vh);
+}
+.board .tile small {
+  font:
+    900 0.24em "Courier New",
+    monospace;
+  bottom: 5%;
+  right: 9%;
+}
+.board .rack:has(.tile:nth-child(8)) .tile {
+  width: 7vw;
+}
+.clue {
+  font:
+    700 1rem/1.3 "Courier New",
+    monospace;
+  background: var(--cream);
+  color: var(--ink);
+  padding: 0.2em 0.56em;
+  display: inline-block;
+  rotate: -1.6deg;
+  clip-path: var(--tear);
+}
+.slots {
+  gap: 1.8vh 1vw;
+  margin: 3.4vh auto 0;
+  counter-reset: answer;
+}
+.slot,
+.done .slot {
+  padding: 1.1vh 0.65rem;
+  background: #2a2829;
+  border: none;
+  outline: 1px dashed #bbb4a7;
+  grid-template-columns: auto 1fr auto;
+  min-height: 7.7vh;
+  gap: 7px;
+  counter-increment: answer;
+  text-align: left;
+}
+.slot::before {
+  content: counter(answer, decimal-leading-zero);
+  font: 900 0.69rem/1 "Courier New";
+  color: var(--acid);
+}
+.slot b {
+  font-size: min(2.2vw, 4vh);
+  letter-spacing: 0.01em;
+}
+.slot small {
+  font:
+    900 min(1.2vw, 2vh) "Courier New",
+    monospace;
+}
+.slot.found {
+  background: var(--cream);
+  color: var(--ink);
+  clip-path: var(--tear);
+  outline: none;
+  rotate: -1.8deg;
+  animation: paste 0.32s ease-out;
+}
+.slot.found:nth-child(3n) {
+  background: var(--acid);
+  rotate: 2deg;
+}
+.slot.found:nth-child(3n + 2) {
+  background: var(--pink);
+  rotate: 0.8deg;
+}
+.slot.found::before {
+  color: var(--ink);
+}
+.board.done .rack {
+  margin: 2vh auto;
+}
+.board.done .tile {
+  width: min(6vw, 7.6vh);
+  font-size: 5.9vh;
+}
+.done .slot {
+  min-height: 6.2vh;
+  padding-block: 0.4vh;
+}
+.done .slots {
+  gap: 1.2vh 1vw;
+  margin-top: 2vh;
+}
+.results {
+  margin-top: 3vh;
+}
+.results .member {
+  border-left: 4px solid var(--pink);
+  padding-left: 12px;
+}
+.phone.card {
+  background: none;
+  box-shadow: none;
+  color: var(--cream);
+  padding: 2vh 3px 0;
+}
+.phone::before {
+  display: none;
+}
+.phone .rack:has(.tile:nth-child(1):last-child),
+.phone .rack:has(.tile:nth-child(6):last-child) {
+  max-width: 292px;
+  gap: 1.7vh 14px;
+  margin: 3.5vh auto;
+}
+.phone .rack:has(.tile:nth-child(6):last-child) .tile {
+  width: 26%;
+  max-width: 82px;
+  height: 10.8vh;
+  font-size: 2.8rem;
+}
+.phone .tile small {
+  font-size: 0.28em;
+}
+.phone .tile:disabled {
+  background: #4f494c;
+  color: #cfccc3;
+  rotate: 0deg;
+  scale: 0.84;
+  outline: none;
+  text-shadow: none;
+}
+.compose input {
+  color: var(--ink);
+  border: none;
+  background: var(--cream);
+}
+.tools button {
+  color: var(--ink);
+}
+.feedback {
+  font:
+    900 1rem "Courier New",
+    monospace;
+}
+.personal {
+  position: relative;
+  background: var(--pink);
+  color: var(--ink);
+  padding: 16px 0 11px;
+  rotate: -2deg;
+}
+.personal b {
+  font:
+    1.4rem Impact,
+    sans-serif;
+}
+.controller::after {
+  display: block;
+  content: "";
+  height: min(15vh, 34vw);
+  background: var(--mouth);
+  margin-top: 3.1vh;
+  rotate: -7deg;
+}
+.picker {
+  color: var(--ink);
+}
+.warning {
+  color: #c70d3d;
+}
+@media (max-width: 840px) {
+  .home::before,
+  .home::after {
+    width: 40vw;
+    height: 22dvh;
+    top: 3vh;
+    left: 3vw;
+  }
+  .home::after {
+    left: auto;
+    right: 3vw;
+    top: auto;
+    bottom: 0;
+  }
+  .logo {
+    margin-top: 4vh;
+  }
+  .home .entry {
+    rotate: 0.5deg;
+  }
+  .lobby .invitation,
+  .lobby .team {
+    rotate: 0deg;
+  }
+  .room.small {
+    width: 92%;
+  }
+  header b {
+    font-size: 1.08rem;
+  }
+  header span {
+    padding-inline: 0.38em;
+  }
+  header .link {
+    font-size: 0.84rem;
+  }
+  .board .rack::before,
+  .board .rack::after {
+    display: none;
+  }
+  .board .tile {
+    font-size: 6.6vw;
+  }
+  .board .slot {
+    gap: 2px;
+    min-height: 5vh;
+    padding-inline: 5px;
+  }
+  .slot b,
+  .done .slot b {
+    font-size: 4vw;
+  }
+  .slot small {
+    font-size: 2.35vw;
+  }
+  .slot::before {
+    display: none;
+  }
+  .slot {
+    grid-template-columns: 1fr auto;
+  }
+  .controller > .card:not(.phone) {
+    margin-top: 5vh;
+  }
+}
+@keyframes slam {
+  0% {
+    scale: 0.73;
+    rotate: -9deg;
+  }
+  28% {
+    scale: 1.06;
+  }
+  70%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes paste {
+  from {
+    scale: 1.55;
+    opacity: 0;
+    rotate: 13deg;
+  }
+  55% {
+    scale: 0.94;
+  }
+}
+@keyframes shout {
+  20%,
+  63% {
+    scale: 1.14;
+    rotate: -11deg;
+  }
+  40% {
+    scale: 1.02;
+    rotate: 7deg;
+  }
+}

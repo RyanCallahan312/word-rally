@@ -1,4 +1,4 @@
-import { Effect, Schema, Stream } from "effect";
+import { Effect, Redacted, Runtime, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 export class CommandError extends Schema.TaggedError<
@@ -6,9 +6,52 @@ export class CommandError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("CommandError", {
   command: Schema.String,
+  cause: Schema.optionalKey(Schema.Redacted(Schema.Unknown)),
   exitCode: Schema.optionalKey(Schema.Int),
   message: Schema.String,
 }) {}
+
+export class ScriptFailed extends Schema.TaggedError<
+  ScriptFailed,
+  { readonly brand: unique symbol }
+>()("ScriptFailed", { code: Schema.Int }) {
+  override get [Runtime.errorExitCode]() {
+    return this.code;
+  }
+
+  // Why: The interactive child has already reported its failure.
+  override readonly [Runtime.errorReported] = false;
+}
+
+export const runScript = Effect.fn("Command.runScript")(function* runScript(
+  args: readonly string[],
+  env?: ChildProcess.CommandOptions["env"]
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+  const child = ChildProcess.make(process.execPath, ["run", ...args], {
+    env,
+    extendEnv: true,
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+
+  const code = yield* spawner.exitCode(child).pipe(
+    Effect.mapError(
+      (cause) =>
+        new CommandError({
+          command: "bun",
+          cause: Redacted.make(cause),
+          message: "Could not start the Bun script.",
+        })
+    )
+  );
+
+  if (code !== 0) {
+    return yield* new ScriptFailed({ code });
+  }
+}, Effect.asVoid);
 
 // Safety: A failed command can write plausible output containing credentials.
 export const readOutput = Effect.fn("Command.read")(
@@ -42,7 +85,8 @@ export const readOutput = Effect.fn("Command.read")(
       });
     }
 
-    return stdout.trim();
+    // Invariant: NUL-separated Git paths preserve leading whitespace.
+    return stdout.endsWith("\0") ? stdout : stdout.trim();
   },
   Effect.scoped,
   (effect, _, command) =>

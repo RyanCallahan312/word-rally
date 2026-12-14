@@ -1,0 +1,61 @@
+/* The prototype renderer supplies the five occluded faces behind each live button. */
+.rack,
+.rack::before,
+.rack::after {
+  pointer-events: none;
+}
+.rack .tile {
+  pointer-events: auto;
+}
+.tile:has(.prism),
+.prism {
+  transform-style: preserve-3d;
+}
+.prism,
+.prism > i {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  inset: 0;
+}
+.prism {
+  --extent: var(--depth3d, 16px);
+  border-radius: inherit;
+}
+.prism > i:nth-child(1),
+.prism > i:nth-child(2) {
+  height: var(--extent);
+}
+.prism > i:nth-child(1) {
+  background: var(--top3d, #ffe789);
+  bottom: auto;
+  transform-origin: top;
+  transform: rotateX(-90deg);
+}
+.prism > i:nth-child(2) {
+  background: var(--bottom3d, #ad6122);
+  top: auto;
+  transform-origin: bottom;
+  transform: rotateX(90deg);
+}
+.prism > i:nth-child(3),
+.prism > i:nth-child(4) {
+  width: var(--extent);
+}
+.prism > i:nth-child(3) {
+  background: var(--left3d, #ffd149);
+  right: auto;
+  transform-origin: left;
+  transform: rotateY(90deg);
+}
+.prism > i:nth-child(4) {
+  background: var(--right3d, #e98925);
+  left: auto;
+  transform-origin: right;
+  transform: rotateY(-90deg);
+}
+.prism > i:nth-child(5) {
+  background: var(--back3d, #b45328);
+  transform: translateZ(calc(-1 * var(--extent))) rotateY(180deg);
+  border-radius: inherit;
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Arbitrary, Schema } from "effect";
+import { Arbitrary, Option, Schema } from "effect";
 
 import { matchTiles, project, reveal } from "../src/puzzle/rack.ts";
 import { points, target } from "../src/scoring/points.ts";
@@ -28,6 +28,11 @@ it.prop(
   },
   { arbitrary: { seed: "letter-values", runs: 100 } }
 );
+
+it("gives placeholders no points without losing credit for adjacent letters", () => {
+  assert.equal(points("Q?A"), 11);
+  assert.equal(points("?"), 0);
+});
 
 // A small alphabet forces repeated letters and competition for hidden copies.
 const face = Schema.Literals(["A", "D", "Z"]);
@@ -63,7 +68,7 @@ it.prop(
         .toSorted(([, a], [, b]) => Number(a.hidden) - Number(b.hidden));
 
       if (demand > copies.length) {
-        assert.equal(actual, undefined);
+        assert.ok(Option.isNone(actual));
 
         return;
       }
@@ -73,14 +78,14 @@ it.prop(
       }
     }
 
-    assert.ok(actual);
-    assert.deepEqual(actual, chosen);
+    assert.ok(Option.isSome(actual));
+    assert.deepEqual(new Set(actual.value), chosen);
     assert.deepEqual(
-      [...actual].map((id) => tiles[id]?.face),
+      actual.value.map((id) => tiles[id]?.face),
       letters
     );
 
-    const shown = project(reveal(tiles, word), false);
+    const shown = project(reveal(tiles, actual.value), false);
     assert.deepEqual(
       shown,
       tiles.map(({ hidden, face: letter }, id) => {

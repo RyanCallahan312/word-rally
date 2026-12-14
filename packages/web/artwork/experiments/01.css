@@ -1,0 +1,523 @@
+/* Redline Relay | A race car cuts through red livery as each answer snaps onto the timing sheet. */
+:root {
+  --ink: #101126;
+  --cream: #fff6df;
+  --yellow: #ffdd42;
+  --aqua: #69f5d1;
+  --checks: repeating-conic-gradient(#14142e 0 25%, #fff9e8 0 50%) 0 0/22px 22px;
+  --track:
+    linear-gradient(
+      119deg,
+      transparent 18%,
+      #c51d3d 18% 21%,
+      transparent 21% 22%,
+      #da1c38 22% 27%,
+      transparent 27% 69%,
+      #ff5a46 69% 87%,
+      transparent 87%
+    ),
+    radial-gradient(#a20f293d 1px, transparent 1.3px) 0 0/6px 6px, #f4363f;
+}
+body,
+.home {
+  background: var(--track);
+  background-attachment: fixed;
+}
+body:after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  height: 11px;
+  background: var(--checks);
+  pointer-events: none;
+}
+button,
+.card,
+input,
+header span,
+.home > button.link,
+.home > button.link:enabled:hover {
+  border-radius: 6px;
+}
+button,
+.code,
+h2,
+header b,
+.timer {
+  font-style: italic;
+  text-transform: uppercase;
+}
+.primary,
+.secondary {
+  transform: skew(-5deg);
+  box-shadow: 4px 5px var(--ink);
+}
+.primary {
+  background:
+    linear-gradient(
+      117deg,
+      transparent 8%,
+      #fff275 8% 12%,
+      transparent 12% 80%,
+      #ffb021 80% 90%,
+      transparent 90%
+    ),
+    var(--yellow);
+}
+.card {
+  border-width: 4px;
+  box-shadow: 7px 8px var(--ink);
+}
+.entry,
+.instructions,
+.team {
+  border-top-width: 12px;
+}
+.home > .logo {
+  animation: lift 0.48s cubic-bezier(0.25, 1.4, 0.36, 1) both;
+}
+@media (min-width: 900px) {
+  .home:has(.logo) {
+    display: grid;
+    grid-template-columns: minmax(380px, 48vw) minmax(370px, 440px);
+    column-gap: 4vw;
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+  }
+  .home .logo {
+    grid-column: 1;
+    grid-row: 1/4;
+    width: 100%;
+  }
+  .home .logo img {
+    width: 92%;
+    margin: auto;
+  }
+  .home .logo:after {
+    content: "";
+    display: block;
+    aspect-ratio: 840/295;
+    background: url("/art/01-sprint.svg") center/contain no-repeat;
+    animation: dash 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .home .card {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .home > button.link {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+  }
+}
+header {
+  gap: 0;
+  color: var(--cream);
+  max-width: 1100px;
+  margin: auto;
+}
+header b {
+  position: relative;
+  transform: skew(-9deg);
+  text-shadow: 2px 3px var(--ink);
+  font-size: 1.7rem;
+}
+header b:before {
+  content: "";
+  width: 1.25em;
+  height: 0.8em;
+  margin-right: 0.35em;
+  background: var(--checks);
+  display: inline-block;
+  background-size: 14px 14px;
+}
+header span {
+  margin-left: auto;
+  transform: skew(-9deg);
+  color: var(--yellow);
+}
+.lobby .team:has(.empty):before {
+  content: "";
+  background: url("/art/01-sprint.svg") center/contain no-repeat;
+  height: 120px;
+  order: 1;
+}
+.team .primary {
+  order: 2;
+}
+.member {
+  counter-increment: runner;
+}
+.member .avatar {
+  background: var(--yellow);
+  border-radius: 5px;
+  transform: skew(-6deg);
+  font-size: 0;
+}
+.member .avatar:after {
+  content: counter(runner, decimal-leading-zero);
+  font: 1.15rem Rally;
+  color: var(--ink);
+}
+.member span {
+  font: 1.3rem Rally;
+}
+.invitation .code {
+  padding-inline: 0.36em;
+  transform: skew(-7deg);
+  background: var(--ink);
+  color: var(--yellow);
+}
+.countdown {
+  color: var(--cream);
+  text-shadow: 4px 5px var(--ink);
+}
+.countdown:after {
+  content: "";
+  width: min(600px, 82vw);
+  aspect-ratio: 840/295;
+  background: url("/art/01-sprint.svg") center/contain no-repeat;
+  animation: dash 0.8s cubic-bezier(0.1, 0.7, 0.3, 1);
+}
+.countdown strong {
+  font-style: italic;
+  animation: lift 1s ease-out 3;
+}
+.board {
+  margin: 0 auto;
+  padding: 0 2.4%;
+  color: var(--cream);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.stats {
+  background: var(--ink);
+  color: var(--cream);
+  padding: 1.1vh 1.4vw;
+  transform: skew(-6deg);
+  border-left: 8px solid var(--yellow);
+  border-radius: 4px;
+}
+.stats h2 {
+  font-size: clamp(1rem, 4.6vh, 2.4rem);
+}
+.stats .timer {
+  color: var(--yellow);
+  letter-spacing: 0.02em;
+}
+.stats .timer.urgent {
+  color: #ff766a;
+}
+.track {
+  border-radius: 0;
+  background: #41405b;
+  border: 0;
+}
+.fill {
+  background: repeating-linear-gradient(
+    105deg,
+    #69f5d1 0 22px,
+    #101126 22px 25px
+  );
+}
+.board .rack {
+  position: relative;
+  isolation: isolate;
+  margin: 3.4vh auto 3vh;
+  transform: skew(-6deg);
+}
+.board .rack:before {
+  position: absolute;
+  content: "";
+  inset: 35% -1%;
+  background: var(--checks);
+  z-index: -1;
+  border-block: 3px solid var(--ink);
+}
+.tile {
+  color: var(--ink);
+  background: var(--cream);
+  border-radius: 8%;
+  box-shadow:
+    inset 0 -5px #ead7be,
+    3px 6px var(--ink);
+}
+.tile.decoy {
+  background: var(--yellow);
+}
+.board .tile {
+  animation: dash 0.32s ease-out both;
+}
+.board .tile:nth-child(2n) {
+  animation-delay: 0.055s;
+}
+.board .tile:nth-child(3n) {
+  animation-delay: 0.1s;
+}
+.clue {
+  display: inline-block;
+  font: 1.08rem Rally;
+  transform: skew(-7deg);
+  background: var(--ink);
+  padding: 0.3em 1em;
+  color: var(--cream);
+  text-transform: uppercase;
+}
+.slots {
+  counter-reset: rank;
+  gap: 1.2vh 12px;
+  transform: skew(-4deg);
+}
+.slot {
+  counter-increment: rank;
+  position: relative;
+  padding: 0.85vh 8px 0.85vh 34px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 3px #12132b;
+  background: linear-gradient(115deg, #2e2f49 75%, #363751 75%);
+}
+.slot:before {
+  content: counter(rank, decimal-leading-zero);
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  font: 1rem Rally;
+  background: #16172d;
+  color: #d6d4ef;
+  border-radius: 5px 0 0 5px;
+}
+.slot:not(.found) b {
+  color: #aaa8c0;
+}
+.done .slot {
+  padding-left: 34px;
+}
+.done .slot:not(.found) b {
+  color: #fff2d6;
+}
+.slot.found {
+  color: var(--ink);
+  background: var(--aqua);
+  animation: pass 0.36s ease-out both;
+}
+.slot.found:before {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.slot.found small {
+  font-weight: 1000;
+}
+.results {
+  background: var(--cream);
+  color: var(--ink);
+  padding: 1.2vh 20px;
+  border: var(--line);
+  box-shadow: 0 5px var(--ink);
+}
+.results .member span {
+  font-size: 1.1rem;
+}
+.results .member {
+  border: 0;
+}
+.phone .stats {
+  padding: 0.65em;
+  transform: none;
+}
+.phone .tile:enabled {
+  background: var(--yellow);
+  transform: skew(-3deg);
+}
+.phone .tile:disabled {
+  box-shadow: inset 0 4px #b4a4a1;
+  border-style: dashed;
+}
+.small .personal {
+  border-left: 6px solid var(--yellow);
+  background: var(--ink);
+  color: var(--cream);
+  padding: 14px;
+  transform: skew(-4deg);
+}
+.personal b {
+  font: 1.2rem Rally;
+  color: var(--yellow);
+}
+.small .controller:after {
+  content: "";
+  display: block;
+  max-width: 360px;
+  aspect-ratio: 840/295;
+  margin: 5vh auto 0;
+  background: url("/art/01-sprint.svg") center/contain no-repeat;
+  animation: dash 0.65s ease-out;
+}
+@media (min-width: 900px) and (min-height: 660px) {
+  .board:not(:has(.slot:nth-child(13))) {
+    padding-top: 2vh;
+  }
+  .board:not(:has(.slot:nth-child(13))):after {
+    content: "";
+    display: block;
+    height: min(15vh, 11vw);
+    margin-top: 2.5vh;
+    background: url("/art/01-sprint.svg") var(--lap, 0%) center/contain
+      no-repeat;
+    transition: background-position 0.5s cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  .board {
+    --lap: calc(100% * var(--solved, 0) / var(--total, 12));
+  }
+  .board:has(.slot:nth-child(6):last-child) {
+    --total: 6;
+  }
+  .board:has(.slot:nth-child(7):last-child) {
+    --total: 7;
+  }
+  .board:has(.slot:nth-child(8):last-child) {
+    --total: 8;
+  }
+  .board:has(.slot:nth-child(9):last-child) {
+    --total: 9;
+  }
+  .board:has(.slot:nth-child(10):last-child) {
+    --total: 10;
+  }
+  .board:has(.slot:nth-child(11):last-child) {
+    --total: 11;
+  }
+  .board:has(.found) {
+    --solved: 1;
+  }
+  .board:has(.found ~ .found) {
+    --solved: 2;
+  }
+  .board:has(.found ~ .found ~ .found) {
+    --solved: 3;
+  }
+  .board:has(.found ~ .found ~ .found ~ .found) {
+    --solved: 4;
+  }
+  .board:has(.found ~ .found ~ .found ~ .found ~ .found) {
+    --solved: 5;
+  }
+  .board:has(.found ~ .found ~ .found ~ .found ~ .found ~ .found) {
+    --solved: 6;
+  }
+  .board:has(.found ~ .found ~ .found ~ .found ~ .found ~ .found ~ .found) {
+    --solved: 7;
+  }
+  .board:has(
+    .found ~ .found ~ .found ~ .found ~ .found ~ .found ~ .found ~ .found
+  ) {
+    --solved: 8;
+  }
+  .board:has(
+    .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+  ) {
+    --solved: 9;
+  }
+  .board:has(
+    .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+  ) {
+    --solved: 10;
+  }
+  .board:has(
+    .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+  ) {
+    --solved: 11;
+  }
+  .board:has(
+    .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+      ~ .found
+  ) {
+    --solved: 12;
+  }
+}
+@media (max-width: 780px) {
+  header b {
+    font-size: 1rem;
+  }
+  .board .rack,
+  .slots,
+  .stats {
+    transform: none;
+  }
+  .board .tile {
+    font-size: 5vw;
+  }
+  .board .slot {
+    padding-left: 26px;
+  }
+  .slot:before {
+    width: 24px;
+    font-size: 0.8rem;
+  }
+  .stats .meter {
+    font-size: 0.74rem;
+  }
+}
+@keyframes dash {
+  from {
+    transform: translateX(-36%) skew(-10deg);
+    opacity: 0.2;
+  }
+}
+@keyframes lift {
+  0% {
+    transform: scale(0.82) rotate(-5deg);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+}
+@keyframes pass {
+  from {
+    transform: translateX(-20px);
+    background: var(--yellow);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}

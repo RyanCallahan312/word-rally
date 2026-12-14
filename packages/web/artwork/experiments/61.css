@@ -1,0 +1,64 @@
+/* Cityfall | Two titans tear through the harbor as a blue shock wave breaks the siege. */
+@import url("/art/anime.css");
+:root {
+  --atlas: url("/art/v61-scene.webp");
+  --paper: #dffffa;
+  --night: #0c1829;
+  --edge: #35617c;
+  --spark: #ffd329;
+  --blot: #071321;
+  --shade: #15839e;
+  --setting:
+    repeating-linear-gradient(115deg, #151c3440 0 7px, transparent 7px 38px),
+    radial-gradient(ellipse at 5% 50%, #124361, transparent 70%), #060d1b;
+  --cut: 0;
+  --title: "Cityfall";
+  --intro: "Harbor alarm";
+  --first: "Titans inbound";
+  --half: "Collision course";
+  --goal: "Shock wave";
+  --bonus: "King of the bay";
+}
+
+.room header b::before,
+.room .fill {
+  background: repeating-linear-gradient(
+    115deg,
+    var(--spark) 0 15px,
+    #ff9418 15px 21px
+  );
+}
+.room header b,
+.room .timer,
+.slot b {
+  font-style: italic;
+}
+.room .stats {
+  border-left: 7px solid var(--spark);
+}
+.story-art {
+  box-shadow:
+    5px 6px #050c1e,
+    -2px -2px #3ed9ff;
+}
+.room[data-scene="3"] .story-art {
+  box-shadow: 0 0 48px #55eaffab;
+}
+.slot {
+  border-left: 4px solid #21c9d4;
+  transform: skew(-5deg);
+}
+.room .rack .tile {
+  font-style: italic;
+  transform: rotateX(14deg) rotateY(-9deg) skew(-6deg);
+}
+.rack .tile:nth-child(even) {
+  background: #80f8fe;
+}
+.room .rack .tile:is(:hover, :focus-visible):enabled {
+  transform: translateY(-5px) rotateX(-7deg) rotateY(14deg);
+  background: var(--spark);
+}
+.room .rack .tile:disabled {
+  transform: translateZ(-15px);
+}

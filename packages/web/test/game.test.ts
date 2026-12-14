@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
+import { lobby, snapshot } from "@starter/core/game";
 import { Code, Receipt, Snapshot } from "@starter/core/protocol";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator, Story } from "effect/ui/testing";
 
@@ -83,9 +84,34 @@ it.effect("a shuffled draft survives a reveal and the previous receipt", () =>
       s.model.draft.picked.map((tile) => tile.id),
       [1, 2]
     );
-    s.loaded("room", Signal.Retry({ attempt: 1 })).loaded("room", board(3));
+    s.loaded("room", board(2), { waiting: true }).loaded("room", board(3));
     assert.equal(word(s.model.draft), "EA");
   })
+);
+
+it.effect(
+  "a revealed tile closes its picker and rejects a late alphabet tap",
+  () =>
+    Effect.gen(function* reveal() {
+      const s = yield* Story.make(Game, { ...props, restore: true });
+
+      s.loaded("room", board())
+        .send(Msg.Tap({ id: 0, face: "T" }))
+        .send(Msg.Shuffle())
+        .send(Msg.Tap({ id: 1, face: "?" }))
+        .loaded("room", board());
+
+      const { order, picker } = s.model.draft;
+      assert.equal(picker, 1);
+
+      s.loaded("room", board(2));
+      assert.equal(s.model.draft.picker, null);
+      assert.deepEqual(s.model.draft.order, order);
+      s.send(Msg.Tap({ id: 1, face: "Z" }));
+      assert.equal(word(s.model.draft), "T");
+      s.send(Msg.Tap({ id: 1, face: "E" }));
+      assert.equal(word(s.model.draft), "TE");
+    })
 );
 
 it.effect("a pasted room code leads to the nickname form", () =>
@@ -97,4 +123,105 @@ it.effect("a pasted room code leads to the nickname form", () =>
     s.expect(Locator.tag("h2")).toHaveText("Room ABCD");
     s.expect(HtmlLocator.label("Nickname")).toExist();
   })
+);
+
+it.effect(
+  "the host sees lobby readiness before scores and needs at least one online player",
+  () =>
+    Effect.gen(function* roster() {
+      const host = yield* HtmlScene.make(Game, { ...props, restore: true });
+      const start = HtmlLocator.role("button", { name: "Start game →" });
+      const current = board();
+
+      const ready = { name: "June", online: true, points: 0, finds: 0 };
+      const away = { name: "Pat", online: false, points: 0, finds: 0 };
+      const now = DateTime.fromEpochSeconds(0);
+
+      const display = (next: typeof Snapshot.Type) =>
+        Signal.Board({
+          player: null,
+          time: 0,
+          code: current.code,
+          board: next,
+        });
+
+      host
+        .loaded("room", display(snapshot(lobby("day"), 1, now)))
+        .expect(Locator.text("Waiting for players"))
+        .toExist()
+        .expect(start)
+        .toBeDisabled()
+        .loaded("room", display(snapshot(lobby("day", [away]), 2, now)))
+        .expect(Locator.text("Your team · 1/8"))
+        .toExist()
+        .expect(Locator.text("Waiting for players"))
+        .toExist()
+        .expect(start)
+        .toBeDisabled()
+        .loaded("room", display(snapshot(lobby("day", [ready, away]), 3, now)))
+        .expect(Locator.text("Ready"))
+        .toExist()
+        .expect(Locator.text("Offline"))
+        .toExist()
+        .expect(Locator.text("Waiting for players"))
+        .toBeAbsent()
+        .expect(start)
+        .toBeDisabled(false)
+        .loaded(
+          "room",
+          display(
+            Snapshot.make({
+              ...current.board,
+              phase: "Results",
+              revision: 4,
+              target: 8,
+              score: 8,
+              total: 8,
+              players: [{ ...ready, points: 8, finds: 2 }, away],
+            })
+          )
+        )
+        .expect(Locator.text("Ready"))
+        .toBeAbsent()
+        .expect(Locator.text("Offline"))
+        .toBeAbsent()
+        .expect(Locator.text("2 found · 8 pts"))
+        .toExist();
+    })
+);
+
+it.effect(
+  "the phone can finish picking a hidden letter after an unrelated board update",
+  () =>
+    Effect.gen(function* pick() {
+      const phone = yield* HtmlScene.make(Game, { ...props, restore: true });
+      const current = board();
+
+      const changed = Signal.Board({
+        code: current.code,
+        player: current.player,
+        time: 1000,
+        board: Snapshot.make({
+          ...current.board,
+          revision: 2,
+          now: 1000,
+          score: 3,
+        }),
+      });
+
+      const picker = Locator.text("Try a letter");
+      phone
+        .loaded("room", current)
+        .click(HtmlLocator.label("Mystery letter"))
+        .expect(picker)
+        .toExist()
+        .loaded("room", changed)
+        .expect(picker)
+        .toExist()
+        .click(HtmlLocator.role("button", { name: "E" }))
+        .expect(picker)
+        .toBeAbsent()
+        .expect(HtmlLocator.label("Your guess"))
+        .toHaveValue("E");
+    })
 );

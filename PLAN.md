@@ -114,6 +114,14 @@ Model identifiers, puzzle definitions, a tagged `GameState` for the phases above
 
 Expose a browser-safe protocol entrypoint and a separate server entrypoint for the engine and answer catalog. Web depends only on the protocol. Infra imports the engine and protocol. Build the static site separately and pass its output directory to Alchemy. Enforce these boundaries in the module graph and inspect the emitted browser bundle.
 
+### Campaign statechart
+
+1. `Game.decide` reconciles the supplied server time before applying a command. `Game.advance` handles wakes and `Game.expire` closes a room.
+2. The Effect Machine planner owns phase transitions. The Rivet room transaction remains the sole writer and owns the stored game, receipts and alarm. Planning starts no fibers or timers.
+3. The room serializes operations and persists only a completed decision. Server time, authenticated seats and the dealt puzzles enter as data. A failed or interrupted plan cannot publish a partial turn.
+4. A command arriving exactly at the deadline can beat the alarm. Compare its receipt, public board and next deadline with the same command after an explicit wake, including after restoring the stored game.
+5. `packages/core/test/campaign.machine.test.ts` covers “deadline commands agree with a restored room awakened first” and checks the campaign graph. `packages/infra/test/rooms.test.ts` covers “a failed campaign plan leaves the command ID free for retry”.
+
 ### Actor and wire contract
 
 One `GameRoom` per room code is the sole writer. Decode unknown input at each boundary. Use versioned schemas for storage and the wire protocol so old tabs and persisted rooms can be handled deliberately.
@@ -128,6 +136,8 @@ One `GameRoom` per room code is the sole writer. Decode unknown input at each bo
 | `CommandResult` | Sender only | Correlate by command ID. Return the committed revision and outcome, including points awarded or why a guess failed. Keep unaccepted guesses private. |
 
 Rivet [runs calls concurrently](https://alchemy.run/rivet/concurrency/). Inside one storage transaction, read the current state, verify the session, reconcile time, check the command ID, apply the transition and persist the result. Record the receipt so a retry with the same ID and input returns the same outcome. Reject reuse with different input. Schedule the earliest deadline using Rivet's [single alarm with at-least-once delivery](https://alchemy.run/rivet/storage/). Reconcile on wake, admission and commands as well.
+
+Each seat may submit ten new command IDs per second. The next two receive a recorded `Slow down` receipt. Further new IDs close the socket with code 1013 before admission. Replaying a stored ID consumes no additional allowance. An unclaimed seat cannot renew its ticket after the campaign starts.
 
 Broadcast only after commit. Send full snapshots on visible changes and reconnects. Eight players and sixteen slots keep this small. A private miss requires only a receipt. Skip older revisions without dropping a pending receipt for that revision. Use the server deadline to draw the countdown locally. Never send a frame per timer tick.
 
@@ -234,6 +244,69 @@ Extend `bun run dev` with the loopback site and admission service. Add opt-in `b
 4. Two players submit the same word concurrently and one reconnects before the acknowledgement. Both see one discovery, one finder and one score increment.
 5. Add `packages/infra/test/rooms.test.ts` with the case `scores a simultaneous discovery once across reconnect`. Repeat against disposable Podman in `bun run test:integration`.
 
+### Browser session lifetime
+
+1. Mounting `Game` starts a `Frames` query on join or resume. Commands become available after the first live board.
+2. `Session` owns the tab's seat and current writer. The query scope owns reconnects and each connection scope owns its socket.
+3. Send the ticket first. Retry only a saved seat with fresh tickets and capped backoff for up to the room's 30-minute idle window. Leaving or unmounting cancels further attempts.
+4. Disconnect during play and unmount while waiting for a new ticket. The old socket must close exactly once and no new admission may start.
+5. Run `packages/web/test/session.integration.test.ts` and its case `unmount cancels a pending resume and releases the socket once`.
+
+### Session commands and recovery
+
+1. A mounted `Frames` query admits the player. `Send` writes only while the current board permits the command. Leave blocks further play until settled.
+2. The query scope owns retries. Each connection attempt owns a socket and a local Effect Machine instance. The UI tracks the pending control ID. Only the session can write the socket or forget its grant.
+3. Wait up to 12 seconds for the first board and five seconds for a control receipt. Resume on a missing host receipt without retransmitting the command. After an unconfirmed Leave retain the seat for explicit recovery and stop automatic attempts.
+4. Leave, submit and then drop before acknowledgement. Expect one Leave, no guess, no Resume and one socket release. A later send failure cannot overwrite the terminal message.
+5. `packages/web/test/session.integration.test.ts` covers “a lost leave acknowledgement stops retries and retains the seat” and “a silent admission times out once and a healthy lobby stays connected”.
+
+### Commands during a failed board update
+
+1. `Send` must reject a command if the connection fails while the UI still shows its last board.
+2. The connection scope owns the socket and the local machine. Only the session can write a guess directly to that socket.
+3. Controls go through the machine. Guesses check its live status after the deadline check. Closing the scope releases the socket.
+4. Hold the first board in the consumer, fail the next update and try both Leave and a guess. Neither may reach the socket. The consumer must receive the original failure.
+5. Run `packages/web/test/session.integration.test.ts` with “a fatal board update rejects late controls and guesses, releases its socket and preserves the original defect”.
+
+### Durable command ordering and campaign identity
+
+1. `GameRoom.webSocketMessage` applies an authenticated frame once and returns a stable receipt. `Game.decide` fences rounds across replays.
+2. The room transaction owns stored seats, campaign, journal and alarm. Only a current binding can play. Rivet owns socket delivery and the campaign planner starts no work.
+3. Serialize frames and closes. Preserve a queued current binding through delivery, reject displaced bindings, cap admission before journaling and validate restored state before planning.
+4. Remove the sender before delivering an already queued Leave. Check the same durable outcome as an open sender and no access for its replacement's predecessor. Retry a throttled command after the window and check its original outcome.
+5. `packages/infra/test/actor.test.ts` covers “throttle, retry and changed input cross a rate window” and “a queued host Leave closes the room even after registry removal and an alarm”. `packages/core/test/campaign.machine.test.ts` checks replay identity, credit ownership and absence of asynchronous work.
+
+### Seat ownership across admissions
+
+1. A failed join from a link to another room leaves the tab's previous seat recoverable.
+2. Each query owns only the grant it restored or received. The session updates the tab's saved seat on a successful grant.
+3. A fresh join sends no credentials. Only a matching query can release a saved grant. A reserved seat must be claimed before play starts to be eligible for resume.
+4. Fail a join to a second room, then retry successfully. Verify both requests are joins, the previous grant survives the failure and only the new grant remains afterward.
+5. `packages/web/test/session.integration.test.ts` covers “a failed join preserves the previous room’s seat until a new grant arrives”. `packages/infra/test/rooms.test.ts` covers “only a claimed seat can resume after the campaign starts”.
+
+### Browser campaign lifetime
+
+1. `bun run test:browser [origin] [capture]` drives five levels, resume, replay and exit. `bun run test:e2e` covers admission and seat transfer.
+2. Each script's Effect scope owns the Playwright browser and its pages through `packages/web/test/browser.ts`. The campaign records points, latency and browser diagnostics.
+3. Wait on locators with a 15-second timeout and submit guesses in order. Closing the scope also closes the browser on failure or interruption.
+4. Reload both views after four finds. Verify the host still shows exactly four and a failed assertion releases the browser.
+5. `packages/web/test/campaign.ts` checks resume, total points, retained players on replay, exit to home and empty diagnostics.
+
+### Verification before deployment
+
+1. `bun run verify` checks the working tree locally. Every `deploy:*` command also requires a successful Alchemy plan for the resolved stage before publishing.
+2. The release process owns the verification result for one invocation. Only the release runner may invoke deploy. The local test scope owns disposable Podman containers, loopback servers and browser children.
+3. Resolve the stage once. Wait for each child to exit successfully and compare source and build fingerprints at the release boundaries. Failure or interruption stops admission and releases scoped children.
+4. Change a source or built asset during checks or planning. Assert that the runner never starts deploy. Also fail closed when a verification step or the plan exits unsuccessfully.
+5. `packages/infra/test/release.test.ts` covers “deploy requires a verified build and a plan for the same stage” and “changed inputs or a failed step prevent deployment”.
+
+### Live and automated regression coverage
+
+- The [core model](packages/core/test/campaign.model.test.ts) computes first discoveries, score, tile reveals and deadlines independently. It exercises the full rack catalog and round-trips saved state at every move.
+- [Actor faults](packages/infra/test/actor.test.ts) include interruption after commit, failed alarms and delayed cleanup when an expired room code is reused. The [Podman test](packages/infra/src/local/integration.ts) fills eight seats across both transports, rejects overflow and checks one award through replay and a real runner restart.
+- [Browser tests](packages/web/test/matrix.ts) interrupt the recipient after scoring but before acknowledgement. Chromium, Firefox and WebKit check the recovered score and draft, live controls, and accessibility. A [fixed presentation](packages/web/test/visual.ts) exercises desktop and phone screenshots with a stable clock.
+- [Release tests](packages/infra/test/release.test.ts) observe command ordering and file drift without a live cloud deployment. Provider fixtures cover Access, sibling DNS records, owner identity and free-tier preflight. Check the actual live plan and run the corresponding smoke command on each deployment.
+
 ## Research evidence and rollout
 
 Local experiments used Alchemy 2.0.0-beta.88, Effect 4.2.1 and Rivet Engine and RivetKit 3.1.3. These were temporary fixtures. The following table records the initial experiments. The permanent tests now live in [core](packages/core/test/campaign.test.ts), [infra](packages/infra/test/rooms.test.ts) and [web](packages/web/test/game.test.ts). The [Podman scenario](packages/infra/src/local/integration.ts) and [browser campaign](packages/web/test/campaign.ts) exercise the running game.
@@ -245,8 +318,16 @@ Local experiments used Alchemy 2.0.0-beta.88, Effect 4.2.1 and Rivet Engine and 
 | Worker upgrade | Local `workerd` passed a real upgrade, echo, clean close and reconnect through the installed adapter to a synthetic upstream. The hosted branch preview subsequently passed the three-tab relay test above. |
 | Free tier | The [public plans API](https://cloud-api.rivet.dev/v2/plans) returned zero monthly and AWS Ohio cost, one unbilled `e2-small` or `e2-micro`. [Rivet's pricing page](https://rivet.dev/pricing/) uses different machine names. [Alchemy's provider guide](https://alchemy.run/rivet/rivet-cloud/) matches the API. This check did not inspect account billing. |
 
-Before publishing, require `bun run check`, `bun run test:integration` and reviewed Alchemy plans. Verify each stage's actual ownership, AWS `us-east-2` placement, Free eligibility and one included runner. The [cluster preflight](packages/infra/src/rivet/rivet.ts) checks current pricing and existing stages. Stop on ambiguity, added charges, replacement or unrelated DNS changes. Preserve the dedicated Word Rally profile, retained production cluster, stage names and branch normalization.
+The release runner requires the complete `bun run verify` suite and an Alchemy plan for the selected stage before publication. Review the plan before accepting it. Verify each stage's actual ownership, AWS `us-east-2` placement, Free eligibility and one included runner. The [cluster preflight](packages/infra/src/rivet/rivet.ts) checks current pricing and existing stages. Stop on ambiguity, added charges, replacement or unrelated DNS changes. Preserve the dedicated Word Rally profile, retained production cluster, stage names and branch normalization.
 
 1. **Staging.** When authorized, deploy here first. Verify owner access and anonymous challenges on assets, health, admission and upgrades. Exercise the direct grant in a controlled server-side smoke test without distributing non-production tokens.
 2. **Production.** Verify token issuance. Prove that a gateway token alone cannot read private state, change the room through RPC or actions, or enter a second room. If issuance is disabled or isolation fails, select the authenticated relay explicitly for that stage. Never widen grants or let a client downgrade authentication.
 3. **Observe and roll back.** Compare admission time, median and p95 guess-to-board latency, and reconnect rates on both paths. Roll back through Alchemy using known-good compatible source and assets. The installed runner provider may remove the previous image after a successful rollout.
+
+## Room themes
+
+1. The host selects a theme in Settings. The authenticated SetTheme command updates the shared display and every controller through room snapshots.
+2. The room actor owns the saved theme across rounds and replays. Only the host may change it. The browser mount scope owns the active stylesheet, listeners and 3D renderer.
+3. Use the existing socket admission, serialized transaction and command journal. Release the prior surface on a new choice, room exit or unmount and ignore late loads.
+4. A forged player command or replay of an earlier host command must leave the latest choice intact through restart. A late 3D module must never supersede a newer selection.
+5. Verify in packages/infra/test/actor.test.ts (“only the host can change a theme and every new socket inherits it after restart”) and packages/web/test/themes.test.ts (“a late renderer cannot take over a newer theme”).

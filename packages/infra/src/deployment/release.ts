@@ -1,10 +1,14 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Console, Effect, Layer, Redacted, Runtime, Schema } from "effect";
+import { Console, Effect, Layer, Redacted, Schema } from "effect";
 import { Digest } from "effect/crypto";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { dockerEnvironment, readCommand } from "../platform/platform.ts";
+import {
+  dockerEnvironment,
+  readCommand,
+  runScript,
+} from "../platform/platform.ts";
 import { PermanentStage, previewStage, targetFor } from "./target.ts";
+import { verify, workspace } from "./verification.ts";
 
 const Action = Schema.Literals(["plan", "deploy", "smoke"]);
 const isDeploy = Schema.is(Action.pick(["deploy"]));
@@ -30,18 +34,6 @@ export class ReleaseError extends Schema.TaggedError<
   message: Schema.String,
   cause: Schema.optionalKey(Schema.Redacted(Schema.Unknown)),
 }) {}
-
-class ReleaseFailed extends Schema.TaggedError<
-  ReleaseFailed,
-  { readonly brand: unique symbol }
->()("ReleaseFailed", { code: Schema.Int }) {
-  override get [Runtime.errorExitCode]() {
-    return this.code;
-  }
-
-  // Why: The interactive child has already reported its failure.
-  override readonly [Runtime.errorReported] = false;
-}
 
 const invalidBranch = (cause?: unknown) =>
   new ReleaseError({
@@ -95,50 +87,57 @@ export const resolveRelease = Effect.fn("Release.resolve")(
   }
 );
 
+export const runRelease = Effect.fn("Release.run")(function* runRelease(
+  { action, target }: Effect.Success<ReturnType<typeof resolveRelease>>,
+  checks: typeof workspace = workspace,
+  docker: typeof dockerEnvironment = dockerEnvironment
+) {
+  const { stage } = target;
+  const { run } = checks;
+  const command = (verb: string) => ["alchemy", verb, "--stage", stage];
+
+  if (isDeploy(action)) {
+    const { unchanged } = yield* verify(checks);
+
+    const overrides = Schema.is(Schema.Literal("win32"))(process.platform)
+      ? yield* docker()
+      : {};
+
+    yield* run(command("plan"), overrides);
+    yield* unchanged;
+    yield* run(command(action), overrides);
+
+    return;
+  }
+
+  yield* run(isSmoke(action) ? ["smoke", stage] : command(action));
+});
+
 if (import.meta.main) {
   const args = Bun.argv.slice(2);
-  const { execPath, platform } = process;
   const services = Layer.merge(BunServices.layer, Digest.layerWebCrypto);
 
   BunRuntime.runMain(
-    Effect.gen(function* release() {
-      const { action, target } = yield* resolveRelease(args);
+    Effect.gen(function* main() {
+      if (Schema.is(Schema.Tuple([Schema.Literal("verify")]))(args)) {
+        yield* verify();
+        yield* Console.log("Word Rally verification passed.");
+
+        return;
+      }
+
+      if (Schema.is(Schema.Literal("profile"))(args[0])) {
+        yield* runScript(["alchemy", ...args]);
+
+        return;
+      }
+
+      const release = yield* resolveRelease(args);
+      const { action, target } = release;
       yield* Console.log(
         `${action} ${target.stage}  ${target.url}  ${target.cluster}`
       );
-
-      const overrides =
-        isDeploy(action) && Schema.is(Schema.Literal("win32"))(platform)
-          ? yield* dockerEnvironment()
-          : {};
-
-      const command = isSmoke(action)
-        ? ["smoke", target.stage]
-        : ["alchemy", action, "--stage", target.stage];
-
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-
-      const child = ChildProcess.make(execPath, ["run", ...command], {
-        env: overrides,
-        extendEnv: true,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      });
-
-      const code = yield* spawner.exitCode(child).pipe(
-        Effect.mapError(
-          (cause) =>
-            new ReleaseError({
-              message: `Could not run ${action}.`,
-              cause: Redacted.make(cause),
-            })
-        )
-      );
-
-      if (code !== 0) {
-        return yield* new ReleaseFailed({ code });
-      }
+      yield* runRelease(release);
     }).pipe(Effect.provide(services))
   );
 }

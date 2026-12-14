@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Arbitrary, DateTime, Schema } from "effect";
+import { Arbitrary, DateTime, Effect, Random, Schema, identity } from "effect";
 
 import * as Game from "../src/game/campaign.ts";
 import { Command } from "../src/protocol/wire.ts";
@@ -47,16 +47,47 @@ const roster = (claims: readonly Credit[], left: boolean) =>
     };
   });
 
-const select = ({ rack }: typeof Round.Type, index: number) => {
+const select = ({ rack }: Pick<typeof Round.Type, "rack">, index: number) => {
   const puzzle = catalog.filter(({ level }) => level === index + 1)[rack];
   assert.ok(puzzle);
 
   return puzzle;
 };
 
+// A hidden copy becomes visible when a single word needs more copies than
+// initially visible plus any earlier hidden copies of that letter.
+const expectedTiles = (
+  { tiles }: PuzzleData,
+  finds: readonly Credit[],
+  halfway: boolean,
+  finished: boolean
+) =>
+  tiles.map(({ face, hidden, decoy }, id) => {
+    const earlier = tiles.filter(
+      (tile, i) => tile.face === face && (!tile.hidden || i < id)
+    ).length;
+
+    const needed = finds.some(
+      ({ word }) =>
+        [...word].filter((letter) => letter === face).length > earlier
+    );
+
+    const visible = !hidden || halfway || finished || needed;
+
+    return {
+      id,
+      face: visible ? face : "?",
+      value: visible ? wordValue(face) : null,
+      decoy: finished && decoy,
+    };
+  });
+
 // The model only stores first claims and a departure. Recompute both scoreboards
 // from that history after each command, without reading engine state to plan moves.
-const campaign = (deck: readonly PuzzleData[]) => {
+const campaign = Effect.fnUntraced(function* campaign(
+  deck: readonly PuzzleData[],
+  checkpoint: (state: Game.State) => Game.State = identity
+) {
   const claims: Credit[] = [];
   let left = false;
   let state = Game.lobby("day", roster([], false));
@@ -71,14 +102,14 @@ const campaign = (deck: readonly PuzzleData[]) => {
 
   const view = () => Game.snapshot(state, revision, DateTime.makeUnsafe(now));
 
-  const send = (
+  const send = Effect.fnUntraced(function* send(
     seat: string | null,
     command: CommandData,
     expected: OutcomeData,
     finder: string | null = null,
     award = 0
-  ) => {
-    const result = Game.decide(
+  ) {
+    const result = yield* Game.decide(
       state,
       seat,
       command,
@@ -87,7 +118,7 @@ const campaign = (deck: readonly PuzzleData[]) => {
       "night"
     );
 
-    ({ state } = result);
+    state = checkpoint(result.state);
     const receipt = Game.receipt(command.id, revision, result);
     assert.equal(receipt.id, command.id);
     assert.equal(receipt.revision, revision);
@@ -97,11 +128,14 @@ const campaign = (deck: readonly PuzzleData[]) => {
     const board = view();
     assert.equal(board.total, sum(claims));
     assert.deepEqual(board.players, roster(claims, left));
-  };
+  });
 
-  send(null, Command.cases.StartCampaign.make(request()), "OK");
+  yield* send(null, Command.cases.StartCampaign.make(request()), "OK");
 
-  const play = (puzzle: PuzzleData, plan: typeof Round.Type) => {
+  const play = Effect.fnUntraced(function* play(
+    puzzle: PuzzleData,
+    plan: typeof Round.Type
+  ) {
     const { answers, level } = puzzle;
     const round = `day.${level}`;
     const start = now + 3000;
@@ -130,9 +164,9 @@ const campaign = (deck: readonly PuzzleData[]) => {
     assert.deepEqual(countdown.tiles, []);
     assert.equal(Game.deadline(state), start);
     now = start - 1;
-    send("June", guess(first), "Round closed");
+    yield* send("June", guess(first), "Round closed");
     now = start;
-    state = Game.advance(state, DateTime.makeUnsafe(now));
+    state = checkpoint(yield* Game.advance(state, DateTime.makeUnsafe(now)));
     assert.equal(view().round, round);
     assert.equal(view().target, target);
     assert.equal(view().end, end);
@@ -158,31 +192,40 @@ const campaign = (deck: readonly PuzzleData[]) => {
           };
         })
       );
-      assert.deepEqual(
-        board.tiles.map(({ decoy }) => decoy),
-        puzzle.tiles.map(({ decoy }) => finished && decoy)
+      const midpoint = (start + end) / 2;
+      const tiles = expectedTiles(puzzle, finds(), now >= midpoint, finished);
+      const waiting = tiles.some(({ face }) => face === "?");
+      assert.deepEqual(board.tiles, tiles);
+      assert.equal(
+        board.decoys,
+        puzzle.tiles.filter((tile) => tile.decoy).length
       );
+      const nextWake = waiting ? midpoint : end;
+      assert.equal(Game.deadline(state), finished ? undefined : nextWake);
     };
 
     checkSlots(false);
 
-    const submit = (seat: typeof player.Type, word: string) => {
+    const submit = Effect.fnUntraced(function* submit(
+      seat: typeof player.Type,
+      word: string
+    ) {
       const command = guess(` ${word.toLowerCase()} `);
       const prior = finds().find((claim) => claim.word === word);
 
       if (seat === "Bea" && left) {
-        send(seat, command, "Wrong role");
+        yield* send(seat, command, "Wrong role");
       } else if (!answers.includes(word)) {
-        send(seat, command, "Outside puzzle");
+        yield* send(seat, command, "Outside puzzle");
       } else if (prior) {
-        send(seat, command, "Already found", prior.player);
+        yield* send(seat, command, "Already found", prior.player);
       } else {
         claims.push({ player: seat, word, level });
-        send(seat, command, "Scored", seat, wordValue(word));
+        yield* send(seat, command, "Scored", seat, wordValue(word));
       }
 
       assert.equal(view().score, score());
-    };
+    });
 
     const act = (turn: typeof Turn.Type) =>
       Turn.match(turn, {
@@ -190,23 +233,27 @@ const campaign = (deck: readonly PuzzleData[]) => {
           submit(seat, answers[index] ?? "ZZZ"),
         Leave: () => {
           left = true;
-          send("Bea", Command.cases.Leave.make(request()), "Left");
+
+          return send("Bea", Command.cases.Leave.make(request()), "Left");
         },
-        Midpoint: () => {
-          now = (start + end) / 2;
-          state = Game.advance(state, DateTime.makeUnsafe(now));
-          assert.equal(Game.deadline(state), end);
-          assert.deepEqual(
-            view().tiles.map(({ face }) => face),
-            puzzle.tiles.map(({ face }) => face)
-          );
-        },
+        Midpoint: () =>
+          Effect.gen(function* midpoint() {
+            now = (start + end) / 2;
+            state = checkpoint(
+              yield* Game.advance(state, DateTime.makeUnsafe(now))
+            );
+            assert.equal(Game.deadline(state), end);
+            assert.deepEqual(
+              view().tiles.map(({ face }) => face),
+              puzzle.tiles.map(({ face }) => face)
+            );
+          }),
         Stale: () => send("June", guess(first, "day.0"), "Round closed"),
         SkipLevel: ({ player: seat }) => send(seat, nextLevel(), "Wrong role"),
       });
 
     for (const turn of plan.turns) {
-      act(turn);
+      yield* act(turn);
 
       if (finds().length === answers.length) {
         break;
@@ -227,7 +274,8 @@ const campaign = (deck: readonly PuzzleData[]) => {
         break;
       }
 
-      submit(index % 2 ? "June" : "Jay", word);
+      yield* submit(index % 2 ? "June" : "Jay", word);
+      checkSlots(finds().length === answers.length);
     }
 
     const finished = finds().length === answers.length;
@@ -236,48 +284,97 @@ const campaign = (deck: readonly PuzzleData[]) => {
     assert.equal(view().phase, finished ? result : "Playing");
 
     now = end;
-    send("Jay", guess(first), "Round closed");
+    yield* send("Jay", guess(first), "Round closed");
     assert.equal(view().phase, result);
     assert.equal(Game.deadline(state), undefined);
     checkSlots(true);
 
     if (!final) {
-      send(null, nextLevel(), "OK");
-      send(null, nextLevel(), "Round closed");
+      yield* send(null, nextLevel(), "OK");
+      yield* send(null, nextLevel(), "Round closed");
     }
 
     return final;
-  };
+  });
 
-  const replay = () => {
+  const replay = Effect.gen(function* replay() {
     claims.length = 0;
-    send(null, Command.cases.PlayAgain.make(request()), "OK");
+    yield* send(null, Command.cases.PlayAgain.make(request()), "OK");
     assert.equal(view().phase, "Lobby");
     assert.equal(view().campaign, "night");
-    send(null, Command.cases.StartCampaign.make(request()), "Round closed");
+    yield* send(
+      null,
+      Command.cases.StartCampaign.make(request()),
+      "Round closed"
+    );
     assert.equal(view().phase, "Lobby");
-  };
+  });
 
   return { play, replay };
-};
+});
 
-it.prop(
+it.effect.prop(
   "tracks first finds, departures, deadlines and advancement against a multiplayer ledger",
   [Arbitrary.array(Arbitrary.schema(Round), { minLength: 5, maxLength: 5 })],
-  ([plans]) => {
-    const deck = plans.map(select);
-    const game = campaign(deck);
+  ([plans]) =>
+    Effect.gen(function* verifyLedger() {
+      const deck = plans.map(select);
+      const game = yield* campaign(deck);
 
-    for (const [index, plan] of plans.entries()) {
-      const puzzle = deck[index];
-      assert.ok(puzzle);
+      for (const [index, plan] of plans.entries()) {
+        const puzzle = deck[index];
+        assert.ok(puzzle);
 
-      if (game.play(puzzle, plan)) {
-        break;
+        if (yield* game.play(puzzle, plan)) {
+          break;
+        }
       }
-    }
 
-    game.replay();
-  },
+      yield* game.replay;
+    }),
   { arbitrary: { seed: "campaign-ledger", runs: 60 } }
+);
+
+const stored = Schema.fromJsonString(Game.GameState);
+const encode = Schema.encodeSync(stored);
+const decode = Schema.decodeSync(stored);
+
+const restore = (state: Game.State) => {
+  const recovered = decode(encode(state));
+  assert.deepEqual(recovered, state);
+
+  return recovered;
+};
+
+it.effect.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])(
+  "resumes after every move through all five levels with catalog rack %i",
+  (rack) =>
+    Effect.gen(function* resumeEveryRack() {
+      const deck = [0, 1, 2, 3, 4].map((level) => select({ rack }, level));
+      const game = yield* campaign(deck, restore);
+
+      for (const puzzle of deck) {
+        const { level, answers } = puzzle;
+        const [first, ...others] = yield* Random.shuffle(answers.keys());
+        assert.ok(first !== undefined);
+
+        const guess = (seat: typeof player.Type, index: number) =>
+          Turn.cases.Guess.make({ player: seat, slot: index });
+
+        const turns = [
+          guess(level === 1 ? "Bea" : "June", first),
+          guess("Jay", first),
+          level === 1 ? Turn.cases.Leave.make({}) : Turn.cases.Stale.make({}),
+          ...others
+            .slice(0, 9)
+            .map((index) => guess(index % 2 ? "Jay" : "June", index)),
+        ];
+
+        const plan = Round.make({ rack, turns, finish: "perfect" });
+        const final = yield* game.play(puzzle, plan);
+        assert.equal(final, level === 5);
+      }
+
+      yield* game.replay;
+    }).pipe(Random.withSeed(`resume-rack-${rack}`))
 );

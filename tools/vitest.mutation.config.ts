@@ -7,6 +7,17 @@ import { defineConfig } from "vitest/config";
 const core = (file: string) =>
   path.resolve(import.meta.dirname, "../packages/core/src", file);
 
+const suites = {
+  core: "packages/core/test/**/*.test.ts",
+  web: "packages/web/test/**/*.test.ts",
+  "infra/rooms": "packages/infra/test/{actor,rooms}.test.ts",
+  "infra/cloudflare": "packages/infra/test/cloudflare.test.ts",
+  "infra/rivet": "packages/infra/test/rivet.test.ts",
+  "infra/deployment": "packages/infra/test/deployment.test.ts",
+};
+
+const scope = process.env["WORD_RALLY_MUTATION_SCOPE"];
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -18,6 +29,8 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/{core,web}/test/**/*.test.ts"],
+    include: Object.entries(suites)
+      .filter(([name]) => !scope || name === scope)
+      .map(([, glob]) => glob),
   },
 });

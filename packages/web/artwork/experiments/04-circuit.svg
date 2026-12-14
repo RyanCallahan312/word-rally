@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 280">
+ <defs>
+  <path id="track" pathLength="100" d="M130 230H61Q22 230 33 201L72 89Q83 59 108 59H146Q164 59 176 45L184 35Q196 23 220 23H317Q360 23 337 58L294 119Q286 129 297 140L331 178Q351 207 319 207H276Q255 207 252 185L248 144Q246 130 228 130H177Q149 130 170 154L204 193Q229 230 191 230Z"/>
+  <pattern id="flag" width="12" height="12" patternUnits="userSpaceOnUse"><path fill="#f1fffc" d="M0 0h6v6H0zM6 6h6v6H6z"/></pattern>
+  <filter id="blur" x="-.2" y="-.3" width="1.4" height="1.6"><feGaussianBlur stdDeviation="6"/></filter>
+  <style>
+   @media (prefers-reduced-motion:no-preference) {
+    .ghost {animation:sprint 8s linear infinite}
+   }
+   @keyframes sprint {to{stroke-dashoffset:-100}}
+  </style>
+ </defs>
+ <g fill="none" stroke-linecap="round">
+  <use href="#track" stroke="#dcff54" stroke-width="10" opacity=".26" filter="url(#blur)"/>
+  <use href="#track" stroke="#0f1418" stroke-width="24"/>
+  <use href="#track" stroke="#4c5851" stroke-width="19"/>
+  <use href="#track" stroke="#232b2c" stroke-width="16"/>
+  <use href="#track" stroke="#cdff38" stroke-width="4"/>
+  <use href="#track" stroke="#fff" stroke-width="5" stroke-dasharray="6 94" opacity=".8" class="ghost"/>
+  <use href="#track" stroke="#fff" stroke-width="12" stroke-dasharray=".07 99.93" class="ghost"/>
+  <use href="#track" stroke="#fff" stroke-width="21" stroke-dasharray=".05 99.95" opacity=".35" class="ghost"/>
+  <path stroke="#808985" stroke-width="2" d="M96 214L96 195H120M101 230H306L322 246M178 130V100L190 88M330 94H349V119"/>
+  <path stroke="#ff8757" stroke-width="5" d="M32 161L47 116M275 8H321Q362 8 358 38M267 162L269 185Q269 191 280 191"/>
+  <path stroke="#5de6fc" stroke-width="4" d="M280 115L303 80M190 201Q199 214 180 214H158M115 74H146"/>
+ </g>
+ <path d="M117 214V181H155V205H119" fill="url(#flag)" stroke="#fff" stroke-width="2"/>
+ <g stroke="#b4bfbd" stroke-width="1.5" fill="#161c1d">
+  <circle cx="178" cy="130" r="4"/><circle cx="330" cy="94" r="3"/><circle cx="101" cy="230" r="3"/>
+ </g>
+ <g font-family="monospace" font-size="13" fill="#bac9c0">
+  <text x="258" y="248">S1</text>
+  <text x="193" y="92">S2</text>
+  <text x="339" y="135">S3</text>
+ </g>
+</svg>

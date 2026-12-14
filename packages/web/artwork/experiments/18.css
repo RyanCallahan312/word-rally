@@ -1,0 +1,269 @@
+/* Hyperdrive | Launch a curved constellation of radiant tiles over a planet, with a tiny pilot riding the team’s progress bar. */
+@import url("/art/pit.css");
+:root {
+  --scene: #161046 url("/art/18-orbit.svg") center center/cover;
+  --ink: #150e3a;
+  --accent: #ffdf61;
+  --win: #61faeb;
+  --post: #f9fbff;
+  --paper: var(--post);
+  --road: #20165a;
+  --surface: linear-gradient(150deg, #322680f7, #0a093aee);
+  --fuel: #70fff9;
+  --glass:
+    inset 0 0 0 4px #8f96ff2b, inset 0 0 30px #7862ea6b, 0 0 20px #422498a3,
+    0 12px 32px #1005404a;
+}
+.card,
+.controller .personal,
+header span {
+  border: 2px solid #978be9;
+  box-shadow: var(--glass);
+}
+.logo img {
+  filter: drop-shadow(0 0 28px #835bff);
+}
+.home .logo::after,
+.controller:has(.phone)::after,
+.countdown::before {
+  content: "";
+  background: url("/assets/racers/orbit.svg") center/contain no-repeat;
+  display: block;
+  height: 13vh;
+  margin: -3vh auto -1.8vh;
+  width: 100%;
+  animation: float 3s ease-in-out infinite alternate;
+}
+.home .logo {
+  width: min(86vw, 50dvh);
+}
+.home .card {
+  padding-block: 18px 24px;
+}
+.entry,
+.host-action {
+  gap: 10px;
+}
+.secondary:enabled,
+.primary:enabled {
+  border: 0;
+  box-shadow:
+    inset 0 4px #fff6,
+    0 5px #04afbd,
+    0 8px 25px #70ffed42;
+  border-radius: 30px;
+}
+.primary:enabled {
+  box-shadow:
+    inset 0 5px #fff6,
+    0 5px #ff8742,
+    0 8px 22px #ff903e4a;
+}
+.code,
+.stats .timer,
+.personal b {
+  color: var(--win);
+  text-shadow: 0 0 18px #4bf5ff91;
+}
+.member {
+  border-bottom: 1px solid #b5b0f93b;
+}
+.countdown {
+  height: 76vh;
+  gap: 5px;
+}
+.countdown strong {
+  color: white;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    0 0 24px #42fcea,
+    0 6px #58ccf3,
+    0 12px #312776;
+}
+.countdown::before {
+  height: 22vh;
+  margin: 0;
+}
+.warning {
+  color: #ffd284;
+}
+.board {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 1vh 0;
+}
+.stats {
+  border: 2px solid #817cdb;
+  border-radius: 50px;
+  background: #100b42d9;
+  box-shadow: var(--glass);
+  padding: 1.1vh 3%;
+}
+.board .stats {
+  width: 89%;
+  margin: auto;
+}
+.stats h2 {
+  font-size: min(4.8vh, 3vw);
+  color: #ffdc66;
+}
+.meter {
+  gap: 8px;
+}
+.track {
+  overflow: visible;
+  height: 9px;
+  border: 0;
+  background: #6053a0;
+}
+.fill {
+  border-radius: 15px;
+  background: linear-gradient(90deg, #8264ff, #5af5ff);
+  box-shadow: 0 0 12px #5afdff;
+  position: relative;
+}
+.board .fill::after {
+  content: "";
+  position: absolute;
+  height: 33px;
+  width: 33px;
+  right: -16px;
+  top: -13px;
+  background: url("/assets/racers/orbit.svg") center/contain no-repeat;
+  rotate: 12deg;
+}
+.board:not(.done) .rack {
+  margin: 5.8vh 0 3.8vh;
+  gap: 1.25vw;
+}
+.board .tile,
+.phone .tile {
+  background: linear-gradient(160deg, #fbffff 14%, #90ffff 50%, #65cef9 90%);
+  box-shadow:
+    inset 0 0 0 4px #ffffff80,
+    0 6px #0096dd,
+    0 11px #273d92,
+    0 15px 25px #4eeaff76;
+  border: 2px solid white;
+  color: #1c1762;
+  border-radius: 30%;
+}
+.board:not(.done) .tile {
+  translate: 0 var(--rise, 0);
+  rotate: var(--tilt, 0deg);
+  width: min(8vw, 12.8vh);
+}
+.board:not(.done) .tile:first-child {
+  --rise: 2.9vh;
+  --tilt: -10deg;
+}
+.board:not(.done) .tile:nth-child(2) {
+  --rise: 0.2vh;
+  --tilt: -6deg;
+}
+.board:not(.done) .tile:nth-child(3) {
+  --rise: -1vh;
+  --tilt: -2deg;
+}
+.board:not(.done) .tile:nth-last-child(3) {
+  --rise: -1vh;
+  --tilt: 2deg;
+}
+.board:not(.done) .tile:nth-last-child(2) {
+  --rise: 0.2vh;
+  --tilt: 6deg;
+}
+.board:not(.done) .tile:last-child {
+  --rise: 2.9vh;
+  --tilt: 10deg;
+}
+.board .tile.decoy {
+  background: #ff9896;
+}
+.clue {
+  display: inline-block;
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+  border-radius: 30px;
+  padding: 0.28em 1.2em;
+  background: #160a48c9;
+  color: #feffcd;
+}
+.slots {
+  gap: 1.4vh 1vw;
+  width: 95%;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.slot,
+.done .slot {
+  width: 23%;
+  border-radius: 16px;
+  background: #19134fe8;
+  border: 1px solid #958efa;
+  box-shadow: inset 0 0 22px #746bfd52;
+}
+.slot:not(.found) b {
+  color: #b5b6ff;
+}
+.slot.found {
+  background: linear-gradient(125deg, #97fff4, #3debe1);
+  border: 2px solid #cbfffb;
+  box-shadow: 0 0 14px #3cebffd9;
+}
+.done .rack {
+  margin: 3.4vh auto;
+}
+.done .slots {
+  gap: 0.75vh 1vw;
+}
+.results {
+  margin: 1.8vh 3% 0;
+  background: var(--surface);
+  padding: 1.4vh 1.6vw;
+  border-radius: 24px;
+  border: 2px solid #9186e7;
+}
+.phone .stats {
+  padding: 10px 12px;
+  margin: 0 -5px;
+}
+.phone .rack {
+  margin: 30px auto;
+}
+.phone .tile:disabled {
+  background: #1a154b;
+  color: #a59bde;
+  border-color: #665cd4;
+}
+.tools button {
+  background: #4941a5;
+  color: white;
+}
+.controller:has(.phone)::after {
+  height: min(25vh, 230px);
+  margin: 5vh auto 0;
+}
+@keyframes float {
+  to {
+    translate: 0 -10px;
+    rotate: 7deg;
+  }
+}
+@media (max-width: 780px) {
+  .board .slot {
+    width: 47%;
+  }
+  .stats h2 {
+    font-size: 1.1rem;
+  }
+  .board .stats {
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .board .tile {
+    box-shadow: 0 3px #0096dd;
+  }
+}

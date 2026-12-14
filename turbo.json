@@ -46,7 +46,7 @@
       "outputs": []
     },
     "//#test:tools": {
-      "dependsOn": ["@starter/core#test"],
+      "dependsOn": ["@starter/core#test", "word-rally-infra#test"],
       "outputs": []
     },
     "build": {
@@ -63,6 +63,10 @@
     },
     "test": {
       "dependsOn": ["build"],
+      "outputs": []
+    },
+    "word-rally-infra#test": {
+      "dependsOn": ["build", "word-rally-web#build"],
       "outputs": []
     }
   }

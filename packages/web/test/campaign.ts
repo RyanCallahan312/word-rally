@@ -1,178 +1,262 @@
 import assert from "node:assert/strict";
 
-import { catalog } from "@starter/core/catalog";
+import { BunPath, BunRuntime, BunStdio } from "@effect/platform-bun";
 import { points } from "@starter/core/scoring";
-import { Cause, Effect } from "effect";
-import { chromium } from "playwright-core";
+import {
+  Array as Arr,
+  Console,
+  Duration,
+  Effect,
+  Iterable,
+  MutableList,
+  Number as Num,
+  Option,
+  Path,
+  Schema,
+  Stdio,
+  String as Str,
+  pipe,
+} from "effect";
 import type { Page } from "playwright-core";
 
-const origin = Bun.argv[2] ?? "http://127.0.0.1:6351";
-const capture = Bun.argv[3] ?? "local";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
-const issues: string[] = [];
+import {
+  browser,
+  click,
+  diagnostics,
+  join,
+  playwright,
+  readCode,
+  readPuzzle,
+  waitFor,
+} from "./browser.ts";
 
-const page = async (width: number, height: number, path = "/") => {
-  const p = await browser.newPage({ viewport: { width, height } });
-  p.on("pageerror", (error) => issues.push(error.message));
-  p.on("console", (event) => {
-    if (["error", "warning"].includes(event.type())) {
-      issues.push(event.type());
-    }
+const Target = Schema.Struct({
+  origin: Schema.URLFromString,
+  capture: Schema.NonEmptyString,
+});
+
+const Progress = Schema.Struct({
+  total: Schema.Int,
+  latency: Schema.Array(Schema.Duration),
+});
+
+const setup = Effect.gen(function* setup() {
+  const stdio = yield* Stdio.Stdio;
+  const path = yield* Path.Path;
+
+  const [address = "http://127.0.0.1:6351", folder = "local"] =
+    yield* stdio.args;
+
+  const { origin: target, capture } = yield* Schema.decodeEffect(Target)({
+    origin: address,
+    capture: folder,
   });
-  p.setDefaultTimeout(15_000);
-  await p.goto(origin + path);
 
-  return p;
-};
+  const edge = yield* browser;
+  const issues = MutableList.make<string>();
 
-const shot = async (p: Page, name: string) => {
-  await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({ path: `.cache/${capture}/${name}.png` });
+  const page = Effect.fn("Campaign.page")(function* page(
+    width: number,
+    height: number,
+    route = "/"
+  ) {
+    const p = yield* playwright(() =>
+      edge.newPage({ viewport: { width, height } })
+    );
+
+    yield* diagnostics(p, issues);
+    p.setDefaultTimeout(15_000);
+    yield* playwright(() => p.goto(target.origin + route));
+
+    return p;
+  });
+
+  const shot = Effect.fn("Campaign.shot")(function* shot(
+    p: Page,
+    name: string
+  ) {
+    yield* playwright(() => p.evaluate(() => document.fonts.ready));
+    yield* playwright(() =>
+      p.screenshot({ path: path.join(".cache", capture, `${name}.png`) })
+    );
+    assert.ok(
+      yield* playwright(() =>
+        p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+      ),
+      name
+    );
+  });
+
+  const host = yield* page(1280, 720);
+  yield* shot(host, "home");
+  yield* click(host, "Host a game");
+
+  const code = yield* readCode(host);
+
   assert.ok(
-    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    name
-  );
-};
-
-const click = async (p: Page, name: string) =>
-  await p.getByRole("button", { name }).click();
-
-const join = async (p: Page, name: string) => {
-  await p.getByLabel("Nickname").fill(name);
-  await click(p, "Join game");
-  await p.getByText(`You're in, ${name}!`).waitFor();
-};
-
-const rack = (tiles: readonly string[]) => tiles.toSorted().join("");
-const latency: number[] = [];
-
-const sequence = <A>(
-  items: readonly A[],
-  step: (item: A, index: number) => Promise<void>
-) =>
-  Effect.runPromise(
-    Effect.forEach(
-      items,
-      (item, index) =>
-        Effect.tryPromise({
-          try: () => step(item, index),
-          catch: (cause) => new Cause.UnknownError(cause),
-        }),
-      { concurrency: 1, discard: true }
+    yield* playwright(() =>
+      host.getByRole("button", { name: "Start game" }).isDisabled()
     )
   );
 
-const play = async () => {
-  const host = await page(1280, 720);
-  await shot(host, "home");
-  await click(host, "Host a game");
-  const code = await host.locator(".code").textContent();
-  assert.ok(code);
-  assert.ok(
-    await host.getByRole("button", { name: "Start game" }).isDisabled()
+  const first = yield* page(360, 640, `/?room=${code}`);
+  yield* join(first, "June");
+  yield* waitFor(first.getByText("You're in, June!"));
+
+  const second = yield* page(360, 640);
+  yield* playwright(() =>
+    second.getByLabel("Room code").fill(Str.toLowerCase(code))
   );
-  const first = await page(360, 640, `/?room=${code}`);
-  await join(first, "June");
-  const second = await page(360, 640);
-  await second.getByLabel("Room code").fill(code.toLowerCase());
-  await click(second, "Join by code");
-  await join(second, "Jay");
-  await host.getByText("Jay", { exact: true }).waitFor();
-  await shot(host, "lobby");
-  await click(host, "Start game");
-  let total = 0;
+  yield* click(second, "Join by code");
+  yield* join(second, "Jay");
+  yield* waitFor(second.getByText("You're in, Jay!"));
+  yield* waitFor(host.getByText("Jay", { exact: true }));
+  yield* shot(host, "lobby");
+  yield* click(host, "Start game");
 
-  const round = async (level: number) => {
-    await host.locator(".board:not(.done)").waitFor();
-    await first.getByLabel("Your guess").waitFor();
+  return { host, first, second, code, shot, capture, issues };
+});
 
-    const faces = await host
-      .locator(".tile")
-      .evaluateAll((tiles) =>
-        tiles.map((t) => t.textContent?.slice(0, 1) ?? "")
-      );
+type Game = Effect.Success<typeof setup>;
 
-    const puzzle = catalog.find(
-      (p) =>
-        p.level === level &&
-        rack(p.tiles.map((t) => (t.hidden ? "?" : t.face))) === rack(faces)
+const controls = Effect.fn("Campaign.controls")(function* controls(
+  { first, shot }: Game,
+  level: number
+) {
+  yield* shot(first, `phone-${level}`);
+
+  if (level === 1) {
+    yield* click(first, "Shuffle");
+    const tile = first.locator(".tile").first();
+    yield* playwright(() => tile.click());
+    assert.ok(yield* playwright(() => tile.isDisabled()));
+    yield* click(first, "Undo");
+    assert.ok(yield* playwright(() => tile.isEnabled()));
+    yield* playwright(() => first.setViewportSize({ width: 360, height: 328 }));
+    yield* shot(first, "keyboard");
+    yield* playwright(() => first.setViewportSize({ width: 360, height: 640 }));
+  }
+
+  if (level === 2) {
+    yield* click(first, "Mystery letter");
+    yield* playwright(() =>
+      first.locator(".alphabet").getByText("A", { exact: true }).click()
     );
+    assert.equal(
+      yield* playwright(() => first.getByLabel("Your guess").inputValue()),
+      "A"
+    );
+    yield* click(first, "Clear");
+  }
+});
 
-    assert.ok(puzzle, `Missing level ${level} for ${faces.join("")}`);
-    await shot(first, `phone-${level}`);
+const resume = Effect.fn("Campaign.resume")(function* resume({
+  host,
+  first,
+}: Game) {
+  yield* playwright(() => first.reload());
+  yield* waitFor(first.getByLabel("Your guess"));
+  yield* playwright(() => host.reload());
+  yield* waitFor(host.locator(".found").nth(3));
+  assert.equal(yield* playwright(() => host.locator(".found").count()), 4);
+});
 
-    if (level === 1) {
-      await click(first, "Shuffle");
-      const tile = first.locator(".tile").first();
-      await tile.click();
-      assert.ok(await tile.isDisabled());
-      await click(first, "Undo");
-      assert.ok(await tile.isEnabled());
-      await first.setViewportSize({ width: 360, height: 328 });
-      await shot(first, "keyboard");
-      await first.setViewportSize({ width: 360, height: 640 });
-    }
+const guess = Effect.fn("Campaign.guess")(function* guess(
+  host: Page,
+  phone: Page,
+  word: string
+) {
+  const field = phone.getByLabel("Your guess");
+  yield* playwright(() => field.fill(word));
+  assert.equal(yield* playwright(() => field.inputValue()), word);
 
-    if (level === 2) {
-      await click(first, "Mystery letter");
-      await first.locator(".alphabet").getByText("A", { exact: true }).click();
-      assert.equal(await first.getByLabel("Your guess").inputValue(), "A");
-      await click(first, "Clear");
-    }
+  const [elapsed] = yield* playwright(() => field.press("Enter")).pipe(
+    Effect.andThen(
+      waitFor(host.locator(".found").getByText(word, { exact: true }))
+    ),
+    Effect.timed
+  );
 
-    const find = async (word: string, index: number) => {
-      const phone = index % 2 ? second : first;
-      const field = phone.getByLabel("Your guess");
-      await field.fill(word);
-      assert.equal(await field.inputValue(), word);
-      const start = performance.now();
-      await field.press("Enter");
-      await host.locator(".found").getByText(word, { exact: true }).waitFor();
-      latency.push(performance.now() - start);
-      total += points(word);
+  return elapsed;
+});
+
+const play = Effect.gen(function* play() {
+  const game = yield* setup;
+  const { host, first, second, code, shot } = game;
+
+  const round = Effect.fn("Campaign.round")(function* round(
+    previous: typeof Progress.Type,
+    level: number
+  ) {
+    const puzzle = yield* readPuzzle(host, first, level);
+    yield* controls(game, level);
+
+    const find = Effect.fnUntraced(function* find(word: string, index: number) {
+      const elapsed = yield* guess(host, index % 2 ? second : first, word);
 
       if (index === 3) {
-        await shot(host, `board-${level}`);
+        yield* shot(host, `board-${level}`);
 
         if (level === 1) {
-          await first.reload();
-          await first.getByLabel("Your guess").waitFor();
-          await host.reload();
-          await host.locator(".found").nth(3).waitFor();
-          assert.equal(await host.locator(".found").count(), 4);
+          yield* resume(game);
         }
       }
-    };
 
-    await sequence(puzzle.answers, find);
-    await host.locator(".done").waitFor();
-    await host.getByText(`${total} total pts`).waitFor();
-    await shot(host, `result-${level}`);
+      return elapsed;
+    });
+
+    const latency = yield* pipe(puzzle.answers, Effect.forEach(find));
+
+    const total =
+      previous.total + pipe(puzzle.answers, Iterable.map(points), Num.sumAll);
+
+    yield* waitFor(host.locator(".done"));
+    yield* waitFor(host.getByText(`${total} total pts`));
+    yield* shot(host, `result-${level}`);
     assert.ok(
-      await host.evaluate(
-        () => document.documentElement.scrollHeight <= innerHeight
+      yield* playwright(() =>
+        host.evaluate(
+          () => document.documentElement.scrollHeight <= innerHeight
+        )
       )
     );
-    await click(host, level === 5 ? "Play again" : "Next level");
+    yield* click(host, level === 5 ? "Play again" : "Next level");
+
+    return Progress.make({
+      total,
+      latency: Arr.appendAll(previous.latency, latency),
+    });
+  });
+
+  const { total, latency } = yield* Effect.reduce(
+    Arr.range(1, 5),
+    () => Progress.make({ total: 0, latency: [] }),
+    round
+  );
+
+  yield* waitFor(host.locator(".lobby"));
+  assert.equal(yield* readCode(host), code);
+  assert.equal(yield* playwright(() => host.locator(".member").count()), 2);
+  yield* shot(host, "replay");
+  yield* click(host, "Leave");
+  yield* waitFor(first.locator(".home"));
+  yield* waitFor(second.locator(".home"));
+  assert.deepEqual(MutableList.toArray(game.issues), []);
+
+  const sorted = Arr.sort(latency, Duration.Order);
+
+  const percentile = (fraction: number) => {
+    const sample = Arr.get(sorted, Math.floor(sorted.length * fraction));
+    assert.ok(Option.isSome(sample));
+
+    return Duration.toMillis(sample.value).toFixed(0);
   };
 
-  await sequence([1, 2, 3, 4, 5], round);
-  await host.locator(".lobby").waitFor();
-  assert.equal(await host.locator(".code").textContent(), code);
-  assert.equal(await host.locator(".member").count(), 2);
-  await shot(host, "replay");
-  await click(host, "Leave");
-  await first.locator(".home").waitFor();
-  await second.locator(".home").waitFor();
-  assert.deepEqual(issues, []);
-  const sorted = latency.toSorted((a, b) => a - b);
-  process.stdout.write(
-    `${capture} • 5 levels, ${total} points, ${sorted.length} finds. Enter to visible discovery p50 ${sorted[Math.floor(sorted.length / 2)]?.toFixed(0)} ms, p95 ${sorted[Math.floor(sorted.length * 0.95)]?.toFixed(0)} ms. Resume, replay and exit passed.\n`
+  yield* Console.log(
+    `${game.capture} • 5 levels, ${total} points, ${sorted.length} finds. Enter to visible discovery p50 ${percentile(0.5)} ms, p95 ${percentile(0.95)} ms. Resume, replay and exit passed.`
   );
-};
+});
 
-try {
-  await play();
-} finally {
-  await browser.close();
-}
+BunRuntime.runMain(
+  play.pipe(Effect.scoped, Effect.provide([BunPath.layer, BunStdio.layer]))
+);

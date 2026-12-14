@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <title>Desert highway under a setting sun</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#6b4088"/><stop offset=".25" stop-color="#f47368"/><stop offset=".53" stop-color="#ffc46d"/><stop offset=".77" stop-color="#fff2af"/>
+    </linearGradient>
+    <linearGradient id="sand" x2="0" y2="1"><stop stop-color="#ffd067"/><stop offset="1" stop-color="#c84b2a"/></linearGradient>
+    <linearGradient id="road" x2="0" y2="1"><stop stop-color="#d16c53"/><stop offset=".28" stop-color="#853e50"/><stop offset="1" stop-color="#412946"/></linearGradient>
+    <g id="hill">
+      <path fill="#964245" d="M0 298 39 204 76 191 98 26 113 17 118 0H230L243 26 259 149 269 147 279 56H321L335 209 361 217 403 298Z"/>
+      <path fill="#ed8040" d="M118 0H230L243 26 259 149 242 147 224 38 201 43 201 160 176 170 174 20 161 12 152 29 98 26 113 17ZM279 56H321L335 209 318 183 305 68 277 74Z"/>
+      <path fill="#6d3352" d="M76 191 98 26 123 37 98 182 131 184 144 161 205 160 232 190 261 183 284 238 335 209 361 217 403 298H0L39 204Z"/>
+      <path fill="#582d47" d="M39 204 124 209 176 298H0ZM100 196 189 179 221 259 174 245ZM253 209 269 215 290 276 269 276Z"/>
+    </g>
+    <g id="cactus" fill="none" stroke-linecap="round"><path d="M0 0V-147" stroke-width="27"/><path d="M-38-107V-81Q-38-59 0-60M41-130V-103Q41-82 0-83" stroke-width="22"/></g>
+    <g id="post"><path d="M-4 0V-78H4V0Z" fill="#652942"/><path d="M-29-83V-39H29V-83Z" stroke="#5a2330" stroke-width="3" fill="#ffc953"/><path d="M-23-75H-8L4-61-8-47H-23L-11-61ZM-3-75H12L24-61 12-47H-3L9-61Z" fill="#5a2330"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1280V720H0Z"/>
+  <circle cx="1045" cy="219" r="137" fill="#ffe989" stroke="#fff8ab26" stroke-width="40"/>
+  <path fill="#f8c89e" opacity=".65" d="M0 93H216L414 102 223 107H0ZM376 134H584L683 139H347ZM972 185H1280V197H1107ZM781 229 1038 238 1144 231 1048 223Z"/>
+  <use href="#hill" transform="translate(304 283) scale(.7)" opacity=".56"/>
+  <use href="#hill" transform="translate(1017 283) scale(-.7 .7)" opacity=".67"/>
+  <use href="#hill" transform="translate(-157 128) scale(1.25)"/>
+  <use href="#hill" transform="translate(1425 174) scale(-1.23 1.1)"/>
+  <path fill="#d96b40" d="M0 425 321 468 646 423 891 454 1280 418V531H0Z"/>
+  <path fill="url(#sand)" d="M0 469 607 484 1280 445V720H0Z"/>
+  <path fill="#ac4537" d="M0 498 349 484 453 503 65 539 334 534 407 558 0 595ZM1280 480 853 488 981 514 1280 531Z"/>
+  <path fill="#57263b" d="M0 677 136 648 330 682 449 720H0ZM1280 596 1013 628 956 707 1241 720H1280Z"/>
+  <path fill="#fff4b0" d="M588 481H690L1204 720H76Z"/>
+  <path fill="url(#road)" d="M588 481H690L1150 720H130Z"/>
+  <path fill="#ffca53" d="M638 483H641V499H638ZM635 512H644L649 553H631ZM627 586H653L664 720H615Z"/>
+  <path fill="#bb3d3c" d="M430 554H448L406 576H385ZM830 554H850L895 576H872ZM248 639H286L220 674H171ZM992 639H1030L1107 674H1060Z"/>
+  <g stroke="#4c2545"><use href="#cactus" transform="translate(61 567) scale(1.4)"/><use href="#cactus" transform="translate(213 523) scale(.45)"/><use href="#cactus" transform="translate(1206 646) scale(-1.35 1.35)"/><use href="#cactus" transform="translate(1068 522) scale(.6)"/></g>
+  <use href="#post" transform="translate(259 621) scale(1.18)"/>
+  <use href="#post" transform="translate(1009 618) scale(-1.16 1.16)"/>
+  <use href="#post" transform="translate(410 544) scale(.48)"/>
+  <use href="#post" transform="translate(870 544) scale(-.48 .48)"/>
+</svg>

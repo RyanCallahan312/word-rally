@@ -1,277 +1,352 @@
 import {
-  Admission,
-  AdmissionResponse,
   Admit,
-  Code,
   Command as Action,
-  Connection,
-  Failure,
   Message,
-  Receipt,
-  Snapshot,
+  Phase,
   admitJson,
   commandJson,
   messageJson,
 } from "@starter/core/protocol";
-import type { CommandData, ConnectionData } from "@starter/core/protocol";
-import type { Cause } from "effect";
+import type {
+  CommandData,
+  ConnectionData,
+  MessageData,
+} from "@starter/core/protocol";
+import { LocalMachine } from "@typeonce/effect-machine";
 import {
   Clock,
   Context,
   Effect,
   Layer,
-  Queue,
+  Option,
+  Predicate,
   Ref,
-  Result,
+  Schedule,
   Schema,
   Stream,
 } from "effect";
-import {
-  FetchHttpClient,
-  HttpClient,
-  HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
+import { HttpClient, HttpClientRequest, Url } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
 import { Socket } from "effect/socket";
 import { Command, Query, UiSchema } from "effect/ui";
 
-export const Entry = Schema.Struct({
-  code: Schema.String,
-  name: Schema.String,
-  restore: Schema.Boolean,
-  index: Schema.Int,
-});
+import { Entry, Offline, Seat, request, unavailable } from "./admission.ts";
+import type { RequestData } from "./admission.ts";
+import { Events, Link, Signal, connection } from "./connection.ts";
+import type { Input } from "./connection.ts";
 
-type RequestData = typeof Entry.Type;
-
-export const Signal = UiSchema.TaggedEnum({
-  Board: {
-    board: Snapshot,
-    code: Code,
-    player: Schema.NullOr(Schema.String),
-    time: Schema.Int,
-  },
-  Answer: { receipt: Receipt },
-  Retry: { attempt: Schema.Int },
-  End: { reason: Schema.String },
-});
+export { Signal } from "./connection.ts";
 
 const sessionKey = "word-rally.room.v1";
-const Seat = Schema.Struct({ code: Code, credential: Schema.NonEmptyString });
-const seatJson = Schema.fromJsonString(Seat);
+const playing = Schema.is(Phase.pick(["Playing"]));
+const closed = Schema.is(Phase.pick(["Expired"]));
+const ended = Signal.is("End");
+const running = Schema.is(Schema.Literal("active"));
 
-export const loadSeat = (storage: Storage) => {
-  const raw = storage.getItem(sessionKey);
-  const parsed = Schema.decodeUnknownResult(seatJson)(raw);
+const backoff = Schedule.min([
+  Schedule.exponential("500 millis"),
+  Schedule.spaced("6 seconds"),
+]).pipe(
+  Schedule.setInputType<Offline>(),
+  Schedule.while(({ input }) => input.retryable),
+  Schedule.upTo({ duration: "30 minutes" }),
+  Schedule.tap(() => Query.reconnecting)
+);
 
-  return Result.isSuccess(parsed) ? parsed.success : undefined;
-};
-
-class Offline extends Schema.TaggedError<
-  Offline,
-  { readonly brand: unique symbol }
->()("Offline", { reason: Schema.String }) {}
-
-const transient = () => new Offline({ reason: "Could not reach the room" });
-
-const entryAction = (entry: RequestData, seat?: typeof Seat.Type) => {
-  if (seat) {
-    return Admission.cases.Resume.make({ credential: seat.credential });
+const latest = (
+  revision: number,
+  message: MessageData
+): readonly [number, readonly MessageData[]] => {
+  if (Message.guards.CommandResult(message)) {
+    return [revision, [message]];
   }
 
-  return entry.code
-    ? Admission.cases.Join.make({ name: entry.name })
-    : Admission.cases.Create.make({});
+  return message.revision > revision
+    ? [message.revision, [message]]
+    : [revision, []];
 };
 
-const request = Effect.fn("Room.admission")(
-  function* request(
-    origin: string,
-    entry: RequestData,
-    seat?: typeof Seat.Type
-  ) {
-    const code = seat?.code ?? entry.code;
-    const path = code ? `/api/rooms/${code}/admissions` : "/api/rooms";
+const connectionFailure = (
+  failure: Offline | Socket.SocketError | Schema.SchemaError
+) => {
+  if (failure instanceof Offline) {
+    return failure;
+  }
 
-    const body = entryAction(entry, seat);
+  return Socket.isSocketError(failure) &&
+    failure.reason instanceof Socket.SocketCloseError &&
+    failure.reason.code === 4001
+    ? new Offline({ reason: "Seat opened elsewhere", retryable: false })
+    : unavailable(true);
+};
 
-    const req = yield* HttpClientRequest.post(origin + path).pipe(
-      HttpClientRequest.bodyJson(body)
-    );
+const decodeMessage = Schema.decodeEffect(messageJson);
 
-    const grant = yield* HttpClient.execute(req).pipe(
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(AdmissionResponse)),
-      Effect.timeout("20 seconds")
-    );
+const writeCommand = (output: Socket.Writer) => (action: CommandData) =>
+  Schema.encodeEffect(commandJson)(action).pipe(
+    Effect.flatMap((data) => output.write(data)),
+    Effect.mapError(connectionFailure)
+  );
 
-    if (!Schema.is(Connection)(grant)) {
-      return yield* new Offline({ reason: grant });
+const start = (receive: Stream.Stream<Input, Offline>, output: Socket.Writer) =>
+  LocalMachine.start(connection(receive, writeCommand(output))).pipe(
+    Effect.orDie
+  );
+
+const bind = (
+  output: Socket.Writer,
+  ref: Effect.Success<ReturnType<typeof start>>,
+  { board, time }: typeof Signal.cases.Board.Type
+) => ({
+  output,
+  send: Effect.fnUntraced(function* send(action: CommandData) {
+    if (
+      action.campaign !== board.campaign ||
+      ("round" in action && action.round !== board.round)
+    ) {
+      return yield* new Offline({ reason: "Round closed", retryable: false });
     }
 
-    return grant;
-  },
-  (task) =>
-    task.pipe(
-      Effect.mapError((cause) =>
-        cause instanceof Offline ? cause : transient()
+    if (!Action.guards.SubmitGuess(action)) {
+      if (!Link.matches(yield* ref.state, "Socket.Online")) {
+        return yield* unavailable(false);
+      }
+
+      return yield* ref
+        .send(Events.Control({ action }))
+        .pipe(Effect.mapError(() => unavailable(false)));
+    }
+
+    if (
+      !playing(board.phase) ||
+      (yield* Clock.currentTimeMillis) >= time + board.end - board.now
+    ) {
+      return yield* new Offline({ reason: "Round closed", retryable: false });
+    }
+
+    // Why: Direct writes bypass ref.send. A failed machine can retain its last online state.
+    const current = yield* ref.snapshot;
+
+    if (
+      !running(current.status) ||
+      !Link.matches(current.state, "Socket.Online")
+    ) {
+      return yield* unavailable(false);
+    }
+
+    yield* writeCommand(output)(action);
+  }),
+});
+
+const make = Effect.fnUntraced(function* make(origin: string) {
+  const client = (yield* HttpClient.HttpClient).pipe(
+    HttpClient.mapRequest(HttpClientRequest.prependUrl(origin))
+  );
+
+  const open = yield* Socket.WebSocketConstructor;
+  const writer = yield* Ref.make(Option.none<ReturnType<typeof bind>>());
+
+  const seats = KeyValueStore.toSchemaStore(
+    yield* KeyValueStore.KeyValueStore,
+    Seat
+  );
+
+  const saved = yield* seats.get(sessionKey).pipe(
+    Effect.orElseSucceed(() => Option.none<typeof Seat.Type>()),
+    Effect.flatMap(Ref.make)
+  );
+
+  const canResume = (code: string) =>
+    Ref.get(saved).pipe(
+      Effect.map(Option.exists((seat) => !code || seat.code === code))
+    );
+
+  // Invariant: a late close can only clear the exact grant this watch owns.
+  const forget = (owned: Option.Option<typeof Seat.Type>) =>
+    Ref.modify(saved, (current) =>
+      current === owned ? [true, Option.none()] : [false, current]
+    ).pipe(
+      Effect.flatMap((cleared) =>
+        cleared ? seats.remove(sessionKey) : Effect.void
+      ),
+      Effect.ignore
+    );
+
+  const connect = Effect.fnUntraced(function* connect(
+    grant: ConnectionData,
+    owned: Option.Option<typeof Seat.Type>
+  ) {
+    const url = yield* Url.fromString(
+      grant.url,
+      origin.replace("http", "ws")
+    ).pipe(
+      Effect.fromResult,
+      Effect.mapError(() => unavailable(false))
+    );
+
+    // Invariant: each socket consumes a one-use ticket. Only a new admission can reconnect.
+    const socket = yield* Socket.fromWebSocket(
+      Effect.acquireRelease(
+        Effect.try({
+          try: () => open(url.href, [...grant.protocols]),
+          catch: (cause) =>
+            new Socket.SocketError({
+              reason: new Socket.SocketOpenError({ kind: "Unknown", cause }),
+            }),
+        }),
+        (peer) => Effect.sync(() => peer.close(1000))
+      ),
+      { openTimeout: "12 seconds", disableReconnects: true }
+    );
+
+    const read = yield* Socket.readerString(socket);
+    const output = yield* socket.writer;
+    yield* Effect.addFinalizer(() =>
+      Ref.update(
+        writer,
+        Option.filter((current) => current.output !== output)
       )
-    )
-);
+    );
+    yield* output.write(
+      yield* Schema.encodeEffect(admitJson)(
+        Admit.make({ ticket: grant.ticket })
+      )
+    );
 
-const ended = Schema.is(
-  Failure.pick(["Expired", "Unknown room", "Unauthorized"])
-);
+    const interpret = Effect.fnUntraced(function* interpret(
+      message: MessageData
+    ) {
+      if (Message.guards.CommandResult(message)) {
+        return Signal.Answer({ receipt: message });
+      }
 
-const left = Schema.is(Schema.Literal("Left"));
-const closed = Schema.is(Schema.Literal("Expired"));
+      if (closed(message.phase)) {
+        return Signal.End({ reason: "Room closed" });
+      }
 
-const make = Effect.fnUntraced(function* make(
-  origin: string,
-  storage: Storage
-) {
-  const writer = yield* Ref.make<Socket.Writer | undefined>(undefined);
+      return Signal.Board({
+        board: message,
+        code: grant.code,
+        player: grant.player,
+        time: yield* Clock.currentTimeMillis,
+      });
+    });
 
-  const watch = (entry: RequestData) =>
-    Stream.unwrap(
-      Effect.gen(function* subscribe() {
-        const queue = yield* Queue.bounded<typeof Signal.Type, Cause.Done>(16);
-        yield* Effect.gen(function* listen() {
-          const finish = Effect.fnUntraced(function* finish(reason: string) {
-            storage.removeItem(sessionKey);
-            yield* Queue.offer(queue, Signal.End({ reason }));
-            yield* Queue.end(queue);
-          });
+    const receive = Stream.fromPull(Effect.succeed(read)).pipe(
+      Stream.mapEffect((text) => decodeMessage(text)),
+      Stream.mapAccum(() => -1, latest),
+      Stream.mapEffect(interpret),
+      Stream.mapError(connectionFailure)
+    );
 
-          let seat = entry.restore ? loadSeat(storage) : undefined;
-          let attempts = 0;
+    const ref = yield* start(receive, output);
 
-          const session = Effect.fnUntraced(function* session(
-            grant: ConnectionData
-          ) {
-            const url = new URL(grant.url, origin.replace("http", "ws"));
-
-            const socket = yield* Socket.makeWebSocket(url.href, {
-              protocols: [...grant.protocols],
-              openTimeout: "12 seconds",
-            });
-
-            const reader = yield* socket.reader;
-            const output = yield* socket.writer;
-            yield* Effect.addFinalizer(() =>
-              Ref.update(writer, (current) =>
-                current === output ? undefined : current
-              )
-            );
-            yield* output.write(
-              yield* Schema.encodeEffect(admitJson)(
-                Admit.make({ version: 1, ticket: grant.ticket })
-              )
-            );
-            let revision = -1;
-
-            while (true) {
-              for (const frame of yield* reader.pull) {
-                const text = Schema.is(Schema.String)(frame)
-                  ? frame
-                  : new TextDecoder().decode(frame);
-
-                const message = yield* Schema.decodeEffect(messageJson)(text);
-
-                if (Message.guards.CommandResult(message)) {
-                  if (left(message.outcome)) {
-                    return yield* finish("");
-                  }
-
-                  yield* Queue.offer(
-                    queue,
-                    Signal.Answer({ receipt: message })
-                  );
-                } else if (message.revision > revision) {
-                  if (closed(message.phase)) {
-                    return yield* finish("Room closed");
-                  }
-
-                  ({ revision } = message);
-                  attempts = 0;
-                  yield* Ref.set(writer, output);
-                  yield* Queue.offer(
-                    queue,
-                    Signal.Board({
-                      board: message,
-                      code: grant.code,
-                      player: grant.player,
-                      time: yield* Clock.currentTimeMillis,
-                    })
-                  );
-                }
-              }
-            }
-          }, Effect.scoped);
-
-          while (true) {
-            const joined = yield* Effect.result(request(origin, entry, seat));
-
-            if (Result.isSuccess(joined)) {
-              const { success: grant } = joined;
-              seat = Seat.make({
-                code: grant.code,
-                credential: grant.credential,
-              });
-
-              const saved = yield* Schema.encodeEffect(seatJson)(seat).pipe(
-                Effect.orDie
-              );
-
-              storage.setItem(sessionKey, saved);
-              const connected = yield* Effect.result(session(grant));
-
-              if (Result.isSuccess(connected)) {
-                return;
-              }
-
-              const { failure: error } = connected;
-
-              if (
-                Socket.isSocketError(error) &&
-                error.reason instanceof Socket.SocketCloseError &&
-                error.reason.code === 4001
-              ) {
-                return yield* finish("Seat opened elsewhere");
-              }
-            } else if (!seat || ended(joined.failure.reason)) {
-              return yield* finish(joined.failure.reason);
-            }
-
-            attempts += 1;
-            yield* Queue.offer(queue, Signal.Retry({ attempt: attempts }));
-            yield* Effect.sleep(
-              Math.min(6000, 250 * 2 ** Math.min(attempts, 5))
-            );
+    return ref.changes.pipe(
+      Stream.mapEffect((snapshot) =>
+        Effect.gen(function* change() {
+          if ("cause" in snapshot) {
+            return yield* Effect.failCause(snapshot.cause).pipe(Effect.orDie);
           }
-        }).pipe(Effect.forkScoped);
 
-        return Stream.fromQueue(queue);
-      })
+          const lost = Link.get(snapshot.state, "Disconnected");
+
+          if (Option.isSome(lost)) {
+            return yield* lost.value.failure;
+          }
+
+          const end = Link.get(snapshot.state, "Ended");
+
+          if (Option.isSome(end)) {
+            if (end.value.forget) {
+              yield* forget(owned);
+            }
+
+            return Signal.End({ reason: end.value.reason });
+          }
+
+          return snapshot.state.value.frame;
+        })
+      ),
+      Stream.filter(Predicate.isNotNull),
+      Stream.changes,
+      Stream.tap((signal) =>
+        Signal.is("Board")(signal)
+          ? Ref.set(writer, Option.some(bind(output, ref, signal)))
+          : Effect.void
+      ),
+      Stream.takeUntil(ended)
+    );
+  });
+
+  const attempt = Effect.fnUntraced(function* attempt(
+    entry: RequestData,
+    active: typeof saved
+  ) {
+    const grant = yield* request(client, entry, yield* Ref.get(active));
+
+    const next = Seat.make({
+      code: grant.code,
+      credential: grant.credential,
+    });
+
+    // Why: retain the live seat for reconnects even when this browser blocks storage.
+    const owned = Option.some(next);
+    yield* Ref.set(active, owned);
+    yield* Ref.set(saved, owned);
+    yield* seats.set(sessionKey, next).pipe(Effect.ignore);
+
+    return yield* connect(grant, owned);
+  });
+
+  const frames = Effect.fnUntraced(function* frames(entry: RequestData) {
+    // Invariant: fresh admissions cannot resume or evict another room's seat.
+    const active = yield* Ref.make(
+      Entry.guards.Restore(entry)
+        ? yield* Ref.get(saved)
+        : Option.none<typeof Seat.Type>()
+    );
+
+    const clear = Ref.get(active).pipe(Effect.flatMap(forget));
+
+    return Stream.unwrap(attempt(entry, active)).pipe(
+      Stream.mapError(connectionFailure),
+      Stream.retry(backoff),
+      Stream.catch(({ reason, retryable }) =>
+        Stream.fromEffect(
+          Effect.as(retryable ? Effect.void : clear, Signal.End({ reason }))
+        )
+      )
+    );
+  });
+
+  // Why: the query needs an initial value to mark as waiting before the first board.
+  const watch = (entry: RequestData) =>
+    Stream.concat(
+      Stream.succeed(Signal.Connecting()),
+      Stream.unwrap(frames(entry))
     ).pipe(Stream.withSpan("Room.frames"));
 
   const send = Effect.fn("Room.send")(function* send(action: CommandData) {
-    const active = yield* Ref.get(writer);
+    const active = yield* Ref.get(writer).pipe(
+      Effect.flatMap(Effect.fromOption(() => unavailable(false)))
+    );
 
-    if (!active) {
-      return yield* transient();
-    }
-
-    const data = yield* Schema.encodeEffect(commandJson)(action);
-    yield* active.write(data);
+    yield* active.send(action);
   });
 
-  return { watch, send };
+  return { canResume, watch, send };
 });
 
 class Session extends Context.Service<
   Session,
   Effect.Success<ReturnType<typeof make>>
->()("web/Session") {}
+>()("web/Session") {
+  static readonly layer = (origin: string) =>
+    Layer.effect(Session, make(origin));
+}
+
+export const canResume = (code: string) =>
+  Session.use((session) => session.canResume(code));
 
 export class Frames extends Query.StreamService<Frames>()("web/Frames", {
   args: Entry,
@@ -284,7 +359,11 @@ export class Frames extends Query.StreamService<Frames>()("web/Frames", {
 }
 
 export const Sent = UiSchema.TaggedEnum({
-  Sent: { id: Schema.String, ok: Schema.Boolean },
+  Sent: {
+    id: Schema.String,
+    ok: Schema.Boolean,
+    reason: Schema.optional(Schema.String),
+  },
 });
 
 export class Send extends Command.Service<Send>()("web/Send", {
@@ -298,7 +377,8 @@ export class Send extends Command.Service<Send>()("web/Send", {
         ({ action }) =>
           session.send(action).pipe(
             Effect.match({
-              onFailure: () => Sent.Sent({ id: action.id, ok: false }),
+              onFailure: ({ reason }) =>
+                Sent.Sent({ id: action.id, ok: false, reason }),
               onSuccess: () => Sent.Sent({ id: action.id, ok: true }),
             })
           )
@@ -306,10 +386,7 @@ export class Send extends Command.Service<Send>()("web/Send", {
   );
 }
 
-export const services = (origin: string, storage: Storage) =>
+export const services = (origin: string) =>
   Layer.merge(Frames.layer, Send.layer).pipe(
-    Layer.provide(Layer.effect(Session, make(origin, storage))),
-    Layer.provide(
-      Layer.merge(Socket.layerWebSocketConstructorGlobal, FetchHttpClient.layer)
-    )
+    Layer.provideMerge(Session.layer(origin))
   );

@@ -1,0 +1,338 @@
+/* Brass & Boost | A vintage racing dashboard pairs an analog bezel with split-flap letters and jewel-green indicator lamps. */
+@import url("/art/pit.css");
+:root {
+  --ink: #0a1716;
+  --accent: #ffce76;
+  --post: #fff1ce;
+  --paper: var(--post);
+  --road: #12231f;
+  --cream: #f4ecd5;
+  --win: #98f3cb;
+  --fuel: #ffae4d;
+  --metal: linear-gradient(
+    145deg,
+    #f7e8c0,
+    #b4834c 30%,
+    #fff2c1 45%,
+    #c19257 58%,
+    #efd7a2
+  );
+  --surface: linear-gradient(155deg, #1c3932, #0f221f);
+  --scene:
+    radial-gradient(ellipse at 50% 55%, transparent 50%, #020a0ac9),
+    repeating-linear-gradient(115deg, #1b473d2b 0 2px, #0000 2px 5px),
+    linear-gradient(
+      90deg,
+      #091a16 13%,
+      #af8d52 13% 13.25%,
+      #142322 13.25% 14%,
+      #b08447 14% 17%,
+      #142322 17% 17.75%,
+      #af8d52 17.75% 18%,
+      #0a3029 18% 82%,
+      #af8d52 82% 82.25%,
+      #142322 82.25% 83%,
+      #b08447 83% 86%,
+      #142322 86% 86.75%,
+      #af8d52 86.75% 87%,
+      #091a16 87%
+    );
+  --bezel:
+    inset 0 0 0 2px #e3bc7d, inset 0 0 0 6px #0d1c18, inset 0 0 0 7px #896e46,
+    0 8px 28px #000a;
+  --dial: url("/art/17-dial.svg") center/contain no-repeat;
+  --type: 900 1rem/1.2 Nunito, sans-serif;
+}
+.card,
+.board,
+.controller .personal,
+.rack {
+  box-shadow: var(--bezel);
+  border: 3px solid #090d0a;
+}
+.logo {
+  position: relative;
+  padding: 14px;
+  width: min(85vw, 50dvh);
+}
+.logo::after,
+.board .meter::before {
+  content: "★  GRAND TOUR  ★";
+  display: block;
+  font: var(--type);
+  letter-spacing: 0.28em;
+  color: #ffdf92;
+  text-shadow: 0 2px #000;
+}
+h2,
+.code,
+button,
+.member span,
+.personal b {
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+h2,
+.member span,
+.personal b {
+  color: var(--accent);
+}
+input {
+  border: 3px solid #997741;
+  background: #fff7df;
+}
+button:not(.link) {
+  border-radius: 11px;
+  font-family: Nunito, sans-serif;
+  font-weight: 1000;
+}
+.primary:enabled,
+.secondary:enabled {
+  background: var(--metal);
+  box-shadow:
+    inset 0 -3px #8b5f24,
+    0 4px #030f0c;
+}
+.home .primary {
+  font-size: 1.26rem;
+}
+.secondary {
+  font-size: 0.81rem;
+}
+.warning,
+.picker h2 {
+  background: var(--ink);
+  color: #ffba8b;
+}
+header span,
+header .link,
+.home > .link {
+  color: var(--post);
+  background: var(--road);
+  border: 1px solid #deb97a;
+  border-radius: 8px;
+}
+.member {
+  border-color: #977a4f;
+}
+.countdown {
+  gap: 10px;
+}
+.countdown strong {
+  font: 950 min(22vh, 29vw)/1 Nunito;
+  color: #f6d596;
+  -webkit-text-stroke: 0;
+  display: grid;
+  place-items: center;
+  width: min(84vw, 59vh);
+  aspect-ratio: 1;
+  background: var(--dial);
+  text-shadow: 0 3px 6px #000;
+}
+.board {
+  padding: 1.8vh 2.5% 2.5vh;
+  position: relative;
+  border-radius: 36px;
+  background: radial-gradient(circle at 50% -25%, #345347, #071411);
+}
+.board .stats {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  text-align: center;
+  justify-items: center;
+}
+.board .stats h2,
+.board .stats strong {
+  font: 1000 min(3.7vh, 2.2vw) Nunito;
+  color: var(--post);
+}
+.board:not(.done) .stats :is(h2, strong) {
+  display: grid;
+  place-content: center;
+  background: var(--dial);
+  height: min(18.5vh, 13vw);
+  aspect-ratio: 1;
+  font: 1000 min(2.4vh, 1.5vw) Nunito;
+  letter-spacing: 0;
+}
+.board:not(.done) .stats .timer {
+  font-size: min(3.75vh, 2.8vw);
+  color: var(--win);
+}
+.board .meter {
+  width: 100%;
+  font: var(--type);
+  font-variant-numeric: tabular-nums;
+  row-gap: 5px;
+}
+.board .meter::before {
+  grid-column: 1/-1;
+  text-align: center;
+  font-size: min(3vh, 1.1rem);
+  margin-bottom: 6px;
+}
+.track {
+  background: #000;
+  border: 2px solid #020e0c;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px #e0bd7c;
+}
+.fill {
+  background: repeating-linear-gradient(
+    90deg,
+    #93f8af 0 9px,
+    #001811 10px 13px
+  );
+  box-shadow: 0 0 18px #25ff90;
+}
+.board .rack {
+  width: fit-content;
+  padding: 1.5vh 16px 1.7vh;
+  gap: 5px;
+  border-radius: 18px;
+  background: #060f0d;
+  margin: 1.3vh auto;
+}
+.tile,
+.phone .tile {
+  background: linear-gradient(
+    #fff7da,
+    #d7c39a 48%,
+    #3f3b2e 49%,
+    #ece1bc 51%,
+    #fff6d6 54%,
+    #d7c49f
+  );
+  border-radius: 7px;
+  color: #0f2923;
+  border: 1px solid #030d0c;
+  box-shadow:
+    0 3px 0 #8d7959,
+    inset 0 1px 2px #fff;
+}
+.board .tile {
+  font: 1000 min(5vw, 7.7vh)/1 Nunito;
+  aspect-ratio: 1.03;
+  width: min(8vw, 11.6vh);
+}
+.board .tile small {
+  font-size: 0.24em;
+  right: 6%;
+  bottom: 5%;
+}
+.clue {
+  font: var(--type);
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-top: 2vh;
+}
+.slot,
+.done .slot {
+  border: 1px solid #506256;
+  border-radius: 10px;
+  background: #071614;
+  box-shadow: inset 0 3px 10px #0006;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.55vh 10px;
+  gap: 6px;
+}
+.slot b,
+.done .slot b {
+  font: 1000 min(3vh, 1.8vw) Nunito;
+  letter-spacing: 0;
+}
+.slot small {
+  font-size: 0.74rem;
+}
+.slot::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  flex: none;
+  background: #515441;
+  border-radius: 50%;
+  border: 2px solid #8d7959;
+}
+.slot.found {
+  background: linear-gradient(#1f4a39, #0f352b);
+  color: #c6ffcf;
+  border-color: #71ad90;
+}
+.slot.found::before {
+  background: #a0ff9d;
+  box-shadow:
+    0 0 14px #33ff8e,
+    0 0 3px #c0ffb7;
+  border: 2px solid #75da99;
+}
+.board.done {
+  margin-top: 5vh;
+  padding-block: 4vh;
+}
+.done .slot {
+  padding-block: 1.2vh;
+}
+.done .rack {
+  margin-block: 2.5vh;
+}
+.results {
+  border-top: 1px solid #94734d;
+  margin-top: 2vh;
+}
+.small .phone {
+  padding-block: 26px;
+}
+.phone .rack {
+  padding: 16px 2px 20px;
+  background: #020e0b;
+  border-radius: 16px;
+}
+.phone .tile {
+  font-family: Nunito, sans-serif;
+  font-weight: 1000;
+}
+.small .personal {
+  padding: 20px;
+}
+.small .controller:has(.phone)::after {
+  content: "";
+  background: var(--dial);
+  display: block;
+  margin: 3vh auto;
+  height: 22vh;
+}
+@media (max-width: 780px) {
+  .board .stats {
+    display: flex;
+  }
+  .board:not(.done) .stats :is(h2, strong) {
+    height: auto;
+    aspect-ratio: auto;
+    font-size: 1rem;
+    background: none;
+  }
+  .board .meter::before {
+    display: none;
+  }
+  .board .rack {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+  .slot,
+  .done .slot {
+    display: grid;
+    justify-content: center;
+    gap: 0;
+  }
+  .slot::before {
+    display: none;
+  }
+  .board .slot b {
+    font-size: 1rem;
+  }
+}

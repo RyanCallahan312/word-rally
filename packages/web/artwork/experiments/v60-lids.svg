@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+<defs><g id="lid"><path fill="#111015" d="M-20-10Q72-82 161 33L146 54Q46 89 -20-10Z"/><path fill="#f8edc1" d="M0 0Q52 31 142 29Q53 52 0 0M38 19L4 13L33 13Z"/></g></defs>
+<use href="#lid" transform="translate(500 195) scale(1.22)"/><use href="#lid" transform="translate(940 195) scale(-1.22 1.22)"/>
+</svg>

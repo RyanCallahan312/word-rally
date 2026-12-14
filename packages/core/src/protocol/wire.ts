@@ -8,7 +8,13 @@ export const Nickname = Schema.String.check(
   Schema.isPattern(/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,15}$/u)
 );
 
+export const Letter = Schema.String.check(Schema.isPattern(/^[A-Z]$/u));
+
 const Identifier = Schema.NonEmptyString.check(Schema.isMaxLength(80));
+
+// Why: A round appends a dot and a single level digit to the campaign identifier.
+const RoundId = Schema.NonEmptyString.check(Schema.isMaxLength(82));
+const Version = Schema.tag(1);
 
 export const Admission = Schema.TaggedUnion({
   Create: {},
@@ -52,19 +58,50 @@ export type ConnectionData = typeof Connection.Type;
 
 export const AdmissionResponse = Schema.Union([Connection, Failure]);
 
+export const Theme = Schema.Literals([
+  "classic",
+  "01",
+  "02",
+  "04",
+  "05",
+  "07",
+  "14",
+  "17",
+  "18",
+  "20",
+  "22",
+  "26",
+  "27",
+  "32",
+  "33",
+  "37",
+  "40",
+  "41",
+  "49",
+  "60",
+  "61",
+  "62",
+  "63",
+  "64",
+  "65",
+]);
+
+export type ThemeData = typeof Theme.Type;
+
 const fields = {
-  version: Schema.Literal(1),
+  version: Version,
   id: Identifier,
   campaign: Identifier,
 };
 
 export const Command = Schema.TaggedUnion({
   StartCampaign: fields,
-  NextLevel: { ...fields, round: Identifier },
+  SetTheme: { ...fields, theme: Theme },
+  NextLevel: { ...fields, round: RoundId },
   PlayAgain: fields,
   SubmitGuess: {
     ...fields,
-    round: Identifier,
+    round: RoundId,
     word: Schema.String.check(Schema.isMaxLength(24)),
   },
   Leave: fields,
@@ -73,7 +110,7 @@ export const Command = Schema.TaggedUnion({
 export type CommandData = typeof Command.Type;
 
 export const Admit = Schema.TaggedStruct("Admit", {
-  version: Schema.Literal(1),
+  version: Version,
   ticket: Identifier,
 });
 
@@ -93,7 +130,7 @@ export const Outcome = Schema.Literals([
 export type OutcomeData = typeof Outcome.Type;
 
 export const Receipt = Schema.TaggedStruct("CommandResult", {
-  version: Schema.Literal(1),
+  version: Version,
   id: Identifier,
   revision: Schema.Int,
   outcome: Outcome,
@@ -138,11 +175,13 @@ export const Phase = Schema.Literals([
 ]);
 
 export const Snapshot = Schema.TaggedStruct("RoomSnapshot", {
-  version: Schema.Literal(1),
+  version: Version,
   revision: Schema.Int,
   now: Schema.Int,
   campaign: Identifier,
-  round: Identifier,
+  // Compat: v1 rooms and snapshots without a theme use classic.
+  theme: Schema.optionalKey(Theme),
+  round: RoundId,
   phase: Phase,
   level: Schema.Int,
   players: Schema.Array(Player),

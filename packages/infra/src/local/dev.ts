@@ -1,28 +1,64 @@
 import { BunRuntime } from "@effect/platform-bun";
 import * as Alchemist from "alchemy/Alchemist";
-import { Cause, Console, Effect, Layer, Redacted, Stream } from "effect";
+import {
+  Cause,
+  Console,
+  Effect,
+  Layer,
+  Redacted,
+  Schema,
+  Stream,
+} from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import gateway from "../cloudflare/gateway.ts";
 import { stackName } from "../deployment/target.ts";
-import { container, Podman, readCommand } from "../platform/platform.ts";
+import {
+  container,
+  Podman,
+  readCommand,
+  runScript,
+} from "../platform/platform.ts";
 import { GameRoom, poolName } from "../rooms/rooms.ts";
 import { changes } from "./changes.ts";
 import { verifyGame } from "./integration.ts";
-import { bundle, namespace, prepare, probe, waitForRoom } from "./local.ts";
 import { devEndpoint, Local, LocalError, publishSession } from "./session.ts";
 import { site } from "./site.ts";
+import { bundle, namespace, prepare, probe, waitForRoom } from "./stack.ts";
 
-const test = Bun.argv.includes("--test");
-const name = test ? "word-rally-test" : "word-rally-dev";
+const environment = process.env;
+const Mode = Schema.Literals(["dev", "lan", "test", "verify"]);
+const testing = Schema.is(Mode.pick(["test", "verify"]));
 
 const engine = "docker.io/rivetdev/engine:3.1.3";
 const image = "localhost/word-rally-node:3.1.3";
 
-// Why: Alchemy reads these variables directly and passes them to subprocesses.
-process.env["ALCHEMY_DIR"] = `.cache/${name}`;
+// Why: Alchemy and its child processes consult these variables directly.
+export const useDirectories = (env: NodeJS.ProcessEnv, name: string) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const directory = env["ALCHEMY_DIR"];
+      const home = env["ALCHEMY_HOME"];
+      env["ALCHEMY_DIR"] = `.cache/${name}`;
+      env["ALCHEMY_HOME"] = `.cache/${name}/home`;
 
-process.env["ALCHEMY_HOME"] = `.cache/${name}/home`;
+      return { directory, home };
+    }),
+    ({ directory, home }) =>
+      Effect.sync(() => {
+        if (directory === undefined) {
+          delete env["ALCHEMY_DIR"];
+        } else {
+          env["ALCHEMY_DIR"] = directory;
+        }
+
+        if (home === undefined) {
+          delete env["ALCHEMY_HOME"];
+        } else {
+          env["ALCHEMY_HOME"] = home;
+        }
+      })
+  );
 
 const checkGateway = (connection: Local) =>
   Effect.tryPromise({
@@ -46,7 +82,16 @@ const checkGateway = (connection: Local) =>
     )
   );
 
-const run = Effect.gen(function* runLocal() {
+const browser = (script: string, origin: string) =>
+  runScript(["--cwd", "../web", script, origin]).pipe(
+    Effect.timeout("4 minutes")
+  );
+
+const run = Effect.fn("Local.run")(function* runLocal(
+  mode: typeof Mode.Type,
+  name: string
+) {
+  const test = testing(mode);
   const { run: podman } = yield* Podman;
   const random = yield* SecureRandom.SecureRandom;
 
@@ -149,10 +194,16 @@ const run = Effect.gen(function* runLocal() {
     const relay = yield* site(connection, 16_352, false, true);
     yield* verifyGame(direct, relay, restart);
 
+    if (Schema.is(Mode.pick(["verify"]))(mode)) {
+      yield* browser("test/e2e.ts", relay);
+      yield* browser("test/campaign.ts", direct);
+      yield* browser("test/matrix.ts", relay);
+    }
+
     return;
   }
 
-  yield* site(connection, 6351, Bun.argv.includes("--lan"));
+  yield* site(connection, 6351, Schema.is(Mode.pick(["lan"]))(mode));
   yield* publishSession(connection.token);
 
   yield* Console.log(
@@ -175,9 +226,23 @@ const run = Effect.gen(function* runLocal() {
   );
 });
 
-BunRuntime.runMain(
-  run.pipe(
+const launch = Effect.fn("Local.launch")(function* launch(
+  mode: typeof Mode.Type
+) {
+  const name = testing(mode) ? "word-rally-test" : "word-rally-dev";
+  yield* useDirectories(environment, name);
+
+  yield* run(mode, name).pipe(
     Effect.scoped,
     Effect.provide(Podman.layer.pipe(Layer.provideMerge(Alchemist.layer())))
-  )
-);
+  );
+}, Effect.scoped);
+
+export const verifyStack = launch("verify");
+
+if (import.meta.main) {
+  const development = Bun.argv.includes("--lan") ? "lan" : "dev";
+  BunRuntime.runMain(
+    launch(Bun.argv.includes("--test") ? "test" : development)
+  );
+}

@@ -1,10 +1,23 @@
 import { BunServices } from "@effect/platform-bun";
 import { it, layer } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Theme } from "@starter/core/protocol";
+import { Deferred, Effect, Fiber, FileSystem, Layer } from "effect";
 import { Digest } from "effect/crypto";
 import { expect } from "vitest";
 
-import { ReleaseError, resolveRelease } from "../src/deployment/release.ts";
+import {
+  ReleaseError,
+  resolveRelease,
+  runRelease,
+} from "../src/deployment/release.ts";
+import {
+  buildRevision,
+  sourceRevision,
+  VerificationError,
+  verify,
+} from "../src/deployment/verification.ts";
+import type { workspace } from "../src/deployment/verification.ts";
+import { CommandError } from "../src/platform/command.ts";
 
 const services = Layer.merge(BunServices.layer, Digest.layerWebCrypto);
 
@@ -77,5 +90,272 @@ it.live(
       );
 
       expect(invalid).toBeInstanceOf(ReleaseError);
+    }).pipe(Effect.provide(services))
+);
+
+const offline = [
+  ["--cwd", "../..", "build", "--force"],
+  ["--cwd", "../..", "check"],
+  ["local stack"],
+  ["--cwd", "../..", "tools/mutation.ts"],
+];
+
+const rehearsal = (
+  after: (count: number) => Effect.Effect<void, CommandError> = () =>
+    Effect.void
+) => {
+  const calls: string[][] = [];
+  const inputs = { source: "head", build: "output" };
+
+  const record = (args: readonly string[]) =>
+    Effect.suspend(() => {
+      calls.push([...args]);
+
+      return after(calls.length);
+    });
+
+  const checks: typeof workspace = {
+    source: Effect.sync(() => inputs.source),
+    build: Effect.sync(() => inputs.build),
+    run: record,
+    stack: record(["local stack"]),
+  };
+
+  return { calls, checks, inputs };
+};
+
+const noDocker = () => Effect.succeed({});
+
+layer(services)((test) => {
+  test.effect(
+    "deploy requires a verified build and a plan for the same stage",
+    () =>
+      Effect.gen(function* deploy() {
+        for (const args of [
+          ["deploy", "production"],
+          ["deploy", "staging"],
+          ["deploy", "preview", "rooms"],
+        ]) {
+          const release = yield* resolveRelease(args, () =>
+            Effect.succeed("rooms")
+          );
+
+          const { calls, checks } = rehearsal();
+          yield* runRelease(release, checks, noDocker);
+          expect(calls).toEqual([
+            ...offline,
+            ["alchemy", "plan", "--stage", release.target.stage],
+            ["alchemy", "deploy", "--stage", release.target.stage],
+          ]);
+        }
+      })
+  );
+
+  test.effect("changed inputs or a failed step prevent deployment", () =>
+    Effect.gen(function* stop() {
+      const release = yield* resolveRelease(["deploy", "production"]);
+
+      const beforePublish = [
+        ...offline,
+        ["alchemy", "plan", "--stage", "production"],
+      ];
+
+      const failure = new CommandError({ command: "bun", message: "fixture" });
+
+      for (const [index] of beforePublish.entries()) {
+        const { calls, checks } = rehearsal((count) =>
+          count > index ? Effect.fail(failure) : Effect.void
+        );
+
+        const failed = yield* Effect.flip(
+          runRelease(release, checks, noDocker)
+        );
+
+        expect(failed).toBe(failure);
+        expect(calls).toEqual(beforePublish.slice(0, index + 1));
+      }
+
+      for (const field of ["source", "build"] as const) {
+        for (const after of [2, 3, 4, 5]) {
+          const { checks, inputs, calls } = rehearsal((count) =>
+            Effect.sync(() => {
+              if (count === after) {
+                inputs[field] = "edited";
+              }
+            })
+          );
+
+          const drift = yield* Effect.flip(
+            runRelease(release, checks, noDocker)
+          );
+
+          expect(drift).toBeInstanceOf(VerificationError);
+          expect(calls).toEqual(beforePublish.slice(0, after));
+        }
+      }
+    })
+  );
+
+  test.effect(
+    "local verification never calls Alchemy and cannot authorize a later deploy",
+    () =>
+      Effect.gen(function* noReuse() {
+        const { calls, checks, inputs } = rehearsal();
+        yield* verify(checks);
+        expect(calls).toEqual(offline);
+        inputs.source = "new";
+        const release = yield* resolveRelease(["deploy", "staging"]);
+        yield* runRelease(release, checks, noDocker);
+        expect(calls.slice(offline.length, 2 * offline.length)).toEqual(
+          offline
+        );
+      })
+  );
+
+  test.effect(
+    "interrupting the browser suite cannot leave a release pending",
+    () =>
+      Effect.gen(function* interrupt() {
+        const release = yield* resolveRelease(["deploy", "staging"]);
+        const started = yield* Deferred.make<undefined>();
+
+        const { calls, checks } = rehearsal((count) =>
+          count === 3
+            ? Deferred.succeed(started, undefined).pipe(
+                Effect.andThen(Effect.never)
+              )
+            : Effect.void
+        );
+
+        const fiber = yield* runRelease(release, checks, noDocker).pipe(
+          Effect.forkChild
+        );
+
+        yield* Deferred.await(started);
+        yield* Fiber.interrupt(fiber);
+        expect(calls).toEqual(offline.slice(0, 3));
+      })
+  );
+
+  test.effect("smoke, plan and preview removal never start a deployment", () =>
+    Effect.gen(function* otherActions() {
+      const { calls, checks } = rehearsal();
+
+      for (const args of [
+        ["plan", "production"],
+        ["smoke", "staging"],
+        ["destroy", "preview", "rooms"],
+      ]) {
+        const release = yield* resolveRelease(args, () =>
+          Effect.succeed("rooms")
+        );
+
+        yield* runRelease(
+          release,
+          { ...checks, source: unexpected(), build: unexpected() },
+          unexpected
+        );
+      }
+
+      expect(calls).toEqual([
+        ["alchemy", "plan", "--stage", "production"],
+        ["smoke", "staging"],
+        ["alchemy", "destroy", "--stage", "preview-rooms"],
+      ]);
+    })
+  );
+});
+
+it.live(
+  "the published themes include their artwork and keep WebGL out of the main bundle",
+  () =>
+    Effect.gen(function* themes() {
+      const fs = yield* FileSystem.FileSystem;
+      const read = (file: string) => fs.readFileString(`../web/dist/${file}`);
+
+      expect(yield* read("app.js")).not.toContain("THREE.WebGLRenderer");
+      expect(yield* read("sculpture.js")).toContain("THREE.WebGLRenderer");
+      expect(yield* read("licenses.txt")).toContain("Three.js");
+
+      const [, ...numbers] = Theme.literals;
+
+      const published = (yield* fs.readDirectory("../web/dist"))
+        .filter((file) => file.startsWith("theme-"))
+        .toSorted();
+
+      expect(published).toEqual(numbers.map((id) => `theme-${id}.css`));
+
+      for (const id of numbers) {
+        const name = `theme-${id}.css`;
+        const css = yield* read(name);
+
+        expect(css, name).not.toMatch(/@import|\/art\/|\/assets\//u);
+        expect(css.includes(".prism > i"), name).toBe(
+          ["22", "26", "27", "41", "49", "60", "61", "62", "65"].includes(id)
+        );
+      }
+
+      expect(yield* read("theme-01.css")).toContain(
+        "data:image/svg+xml;base64,"
+      );
+    }).pipe(Effect.provide(services))
+);
+
+it.live(
+  "release fingerprints bind the actual checkout, core modules and complete web assets",
+  () =>
+    Effect.gen(function* bind() {
+      const fs = yield* FileSystem.FileSystem;
+      const source = yield* sourceRevision;
+      const output = yield* buildRevision;
+
+      const changedFile = (suffix: string) =>
+        FileSystem.make({
+          ...fs,
+          readFile: (path) =>
+            path.endsWith(suffix)
+              ? Effect.succeed(new Uint8Array([0, 1, 128, 255]))
+              : fs.readFile(path),
+        });
+
+      expect(source).toMatch(/^[a-f0-9]{64}$/u);
+      expect(output).toMatch(/^[a-f0-9]{64}$/u);
+
+      const edited = yield* sourceRevision.pipe(
+        Effect.provideService(FileSystem.FileSystem, changedFile("bun.lock"))
+      );
+
+      expect(edited).not.toBe(source);
+
+      for (const file of [
+        "app.js",
+        "wire.js",
+        "themes.webp",
+        "sculpture.js",
+        "theme-40.css",
+      ]) {
+        const changed = yield* buildRevision.pipe(
+          Effect.provideService(FileSystem.FileSystem, changedFile(file))
+        );
+
+        expect(changed).not.toBe(output);
+      }
+
+      for (const directory of ["../web/dist", "../core/dist"]) {
+        const incomplete = FileSystem.make({
+          ...fs,
+          readDirectory: (path, options) =>
+            path === directory
+              ? Effect.succeed([])
+              : fs.readDirectory(path, options),
+        });
+
+        const error = yield* buildRevision.pipe(
+          Effect.provideService(FileSystem.FileSystem, incomplete),
+          Effect.flip
+        );
+
+        expect(error).toBeInstanceOf(VerificationError);
+      }
     }).pipe(Effect.provide(services))
 );

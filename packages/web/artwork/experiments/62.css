@@ -1,0 +1,94 @@
+/* Last Train Curse | A subway exorcist breaks a masked apparition’s spell before the first train of the morning. */
+@import url("/art/anime.css");
+:root {
+  --atlas: url("/art/v62-scene.webp");
+  --paper: #f1e8ff;
+  --night: #160d28;
+  --edge: #7540a8;
+  --spark: #d1ff41;
+  --blot: #1a032c;
+  --shade: #8b2be2;
+  --setting:
+    repeating-radial-gradient(
+      circle at 90% 45%,
+      #9751e51f 0 1px,
+      transparent 3px 6vw
+    ),
+    conic-gradient(
+      from 0.25turn at 85% 38%,
+      #09071a,
+      #2e184e,
+      #0d081f,
+      #461576,
+      #09071a
+    );
+  --cut: 4px;
+  --title: "Last Train Curse";
+  --intro: "End of the line";
+  --first: "Hollow signal";
+  --half: "Seal the platform";
+  --goal: "Mask breaker";
+  --bonus: "First light";
+}
+
+@media (min-width: 801px) {
+  .room:not(.small):has(.board) {
+    grid-template-columns: minmax(0, 1fr) var(--art-width);
+    grid-template-areas: "head head" "stats stats" "words art" "words rack" "words clue" "results results";
+  }
+}
+.room .slot {
+  border-radius: 24px 4px 24px 4px;
+}
+.room .slot.found {
+  box-shadow: inset 0 -4px 0 #659c26;
+}
+.story-art {
+  border: 2px solid #ce93ff;
+  box-shadow: 0 0 20px #9830ff87;
+}
+.room[data-scene="1"] .story-art i:nth-child(6) {
+  inset: 12% 9% 12% auto;
+  aspect-ratio: 1;
+  opacity: 0.85;
+  background: repeating-conic-gradient(#dc7fff 0 1deg, transparent 1deg 12deg);
+  border-radius: 50%;
+  border: 3px double white;
+  mask: radial-gradient(
+    transparent 0 52%,
+    #000 53% 60%,
+    transparent 61% 64%,
+    #000 65%
+  );
+  animation: seal62 11s linear infinite;
+}
+@keyframes seal62 {
+  to {
+    rotate: -360deg;
+  }
+}
+.story-art::after {
+  font-style: normal;
+  letter-spacing: 0.09em;
+}
+.room .stats,
+.room .phone {
+  border-bottom: 3px solid var(--spark);
+}
+.room .rack .tile {
+  transform: rotateY(13deg) rotateX(15deg);
+  color: white;
+  background: linear-gradient(130deg, #a03feb, #420d8b);
+  outline: 1px solid #c581ff;
+}
+.room .rack .tile:nth-child(odd) {
+  transform: rotateY(-12deg) rotateX(15deg);
+}
+.room .rack .tile:is(:hover, :focus-visible):enabled {
+  transform: translateY(-7px) rotateY(-20deg);
+  background: var(--spark);
+  color: var(--blot);
+}
+.room .rack .tile:disabled {
+  transform: rotateX(25deg) scale(0.93);
+}

@@ -97,6 +97,11 @@ it.live(
         name: "wordrally-production",
         domain: "wordrally.devryan.io",
         workersDev: false,
+        env: { TRANSPORT: "direct" },
+      });
+      expect(resources["GameRoomsNodes"]?.Props).toMatchObject({
+        machineType: "e2-small",
+        nodeCount: 1,
       });
 
       const worker = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(
@@ -143,6 +148,7 @@ it.live(
           WORD_RALLY_ACCESS_EMAIL: "one@example.com,two@example.com",
         },
         { ...access, WORD_RALLY_ACCESS_IDP_ID: "invalid" },
+        { ...access, WORD_RALLY_ACCESS_EMAIL: "*@example.com" },
       ]) {
         const failure = yield* deploymentStack(
           RivetCloud.getCluster,
@@ -184,6 +190,7 @@ it.live("compiles the preview without zone, route or sibling resources", () =>
     expect(resources["Gateway"]?.Props).toMatchObject({
       name: "wordrally-preview-room-list",
       workersDev: false,
+      env: { TRANSPORT: "relay" },
     });
     expect(output.url).toBe("https://room-list-preview-wordrally.devryan.io");
     expect(resources["Access"]?.Props).toMatchObject({
@@ -240,6 +247,27 @@ it.live(
       expect(resources["Access"]?.Props.domain).toBe(
         "staging-wordrally.devryan.io"
       );
+      expect(resources["Gateway"]?.Props).toMatchObject({
+        name: "wordrally-staging",
+        workersDev: false,
+        env: { TRANSPORT: "relay" },
+      });
+      expect(resources["Access"]?.Props).toMatchObject({
+        type: "self_hosted",
+        appLauncherVisible: false,
+        allowedIdps: [access.WORD_RALLY_ACCESS_IDP_ID],
+      });
+      expect(resources["Access"]?.Props.policies).toEqual([
+        {
+          name: "Word Rally owner",
+          decision: "allow",
+          include: [{ email: access.WORD_RALLY_ACCESS_EMAIL }],
+        },
+      ]);
+      expect(resources["GameRoomsNodes"]?.Props).toMatchObject({
+        machineType: "e2-small",
+        nodeCount: 1,
+      });
       expect(resources["StageCluster"]?.Props.cluster).toBe(
         "word-rally-staging"
       );

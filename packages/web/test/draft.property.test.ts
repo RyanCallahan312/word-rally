@@ -96,6 +96,21 @@ it("keeps tapped copies through edits without reusing a tile consumed by an earl
   assert.equal(word(chosen), "ET");
 });
 
+it("preserves a guessed letter on reveal until the player edits that position", () => {
+  const tiles = rack([..."?TEATS"]);
+  const guess = tap(tap(fresh(tiles), 0, "?"), 0, "A");
+  const revealed = rack([..."RTEATS"]);
+  const typed = typeWord(revealed, guess, "aat");
+
+  assert.equal(word(typed), "AAT");
+  assert.deepEqual(typed.picked, [
+    { id: 0, face: "A" },
+    { id: 3, face: "A" },
+    { id: 1, face: "T" },
+  ]);
+  assert.equal(word(typeWord(revealed, typed, "rat")), "RAT");
+});
+
 it.prop(
   "shuffling changes the order while preserving the selection, picker and full tile inventory",
   { letters: faces },
@@ -114,6 +129,13 @@ it.prop(
   },
   { arbitrary: { seed: "controller-shuffle", runs: 40 } }
 );
+
+it("shuffles alternate positions before moving the first tile to the end", () => {
+  const initial = fresh(rack([..."STREAM"]));
+  const shuffled = shuffle(initial);
+  assert.deepEqual(shuffled.order, [1, 3, 5, 2, 4, 0]);
+  assert.deepEqual(shuffle(shuffled).order, [3, 2, 0, 5, 4, 1]);
+});
 
 it("leaves an empty selection alone before the first board arrives", () => {
   assert.deepEqual(shuffle(fresh()), { order: [], picked: [], picker: null });

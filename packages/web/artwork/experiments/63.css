@@ -1,0 +1,90 @@
+/* Sunfox | A fox cub follows drifting blossoms through a shrine and rises into a nine-tailed guardian. */
+@import url("/art/anime.css");
+:root {
+  --atlas: url("/art/v63-scene.webp");
+  --paper: #522622;
+  --night: #fff6da;
+  --edge: #d69155;
+  --spark: #b42926;
+  --blot: #fff5c6;
+  --shade: #c8854f;
+  --setting:
+    radial-gradient(ellipse at 96% 0, #ff949a, transparent 45%),
+    radial-gradient(ellipse at 6% 90%, #efb882, transparent 50%), #fff1ca;
+  --cut: 24px;
+  --title: "Sunfox";
+  --intro: "Among the petals";
+  --first: "A spirit stirs";
+  --half: "The shrine path";
+  --goal: "Nine tails";
+  --bonus: "Sunward";
+}
+
+:root {
+  --display: bold 1.6rem/1 Georgia, serif;
+}
+.room header b,
+.story-art::before,
+.story-art::after,
+.stats h2,
+.timer,
+.rack .tile,
+.slot b {
+  font-family: Georgia, serif;
+  font-style: normal;
+}
+.room header b::before {
+  border-radius: 50%;
+  width: 0.85em;
+  transform: none;
+}
+.room .story-art {
+  outline: 1px solid #d69155;
+  outline-offset: 4px;
+  border-radius: 10% 4% / 16% 6%;
+}
+.story-art > i:nth-child(6) {
+  background:
+    radial-gradient(ellipse 7px 3px, #ffb6bc 80%, transparent) 20% 40%/118px
+      99px,
+    radial-gradient(ellipse 5px 3px, #fff8e1 80%, transparent) center/90px 140px;
+  animation-direction: reverse;
+  mix-blend-mode: normal;
+  rotate: -23deg;
+  opacity: 0.78;
+}
+.room .rack .tile {
+  border-radius: 50%;
+  border: 4px double #db9651;
+  background: #fff9e8;
+  color: var(--paper);
+  box-shadow: 0 4px 0 var(--shade);
+  font-weight: bold;
+}
+.room .rack .tile small {
+  right: 11%;
+  bottom: 6%;
+  font-size: 0.25em;
+}
+.room .rack .tile:is(:hover, :focus-visible):enabled {
+  transform: rotate(-9deg) translateY(-4px);
+  background: var(--spark);
+  color: var(--night);
+}
+.room .rack .tile:disabled {
+  color: var(--night);
+}
+.room .stats {
+  border-radius: 40px;
+}
+.room .slot.found {
+  background: linear-gradient(100deg, #8a2020, #d13d21);
+  box-shadow: inset 0 0 0 2px var(--night);
+}
+.room .track {
+  border-radius: 100px;
+  background: #ebcf9c;
+}
+.room .countdown strong {
+  -webkit-text-stroke-color: #fff1c0;
+}

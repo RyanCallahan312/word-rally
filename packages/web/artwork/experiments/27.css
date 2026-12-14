@@ -1,0 +1,400 @@
+/* Spellbound | Gilded spellbooks hover in a moonlit library and swing open when you choose their letters. */
+@import url("/art/dream.css");
+:root {
+  --page: #190931 url("/art/27-library.svg") center/cover;
+  --caption: #ffedb3;
+  --text: #32163e;
+  --sheet: #ffe8c4;
+  --pop: #eaa94f;
+  --good: #9df4ce;
+  --frame: 3px solid #d89436;
+  --lift:
+    inset 0 0 0 4px #431c47, inset 0 0 0 6px #bc7041, 0 9px #2c1031,
+    0 22px 38px #140929b5;
+  --foil: linear-gradient(125deg, #ad6737, #ffe1a1, #c78535 65%, #fff6a5);
+  --display: bold 1.4rem/1.08 Georgia, serif;
+}
+body {
+  font-family: Georgia, serif;
+}
+h2,
+.code {
+  font-family: Georgia, serif;
+  font-weight: bold;
+}
+.card,
+button:not(.link),
+input,
+.controller .personal {
+  border-radius: 8px;
+}
+header span,
+.home > .link,
+.home > .link:enabled:hover {
+  color: var(--caption);
+  background: #271037;
+  border: 2px solid #e2b96a;
+  border-radius: 6px;
+}
+header .link,
+.personal b {
+  color: var(--caption);
+}
+header .link {
+  background: #241333;
+}
+header b {
+  filter: drop-shadow(0 0 7px #1a0526);
+}
+.warning {
+  background: #fff4d9;
+  padding: 5px;
+}
+.member span,
+.team .primary {
+  font-family: Georgia, serif;
+  font-weight: bold;
+}
+.primary:enabled {
+  background: var(--foil);
+}
+.logo img {
+  filter: drop-shadow(0 0 38px #fca3ff80);
+}
+.countdown {
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 6px 13px #190427;
+}
+.countdown h2 {
+  background: #24102e;
+  border: 2px solid #de9b42;
+  padding: 0.35em 0.8em;
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+}
+.countdown strong {
+  color: var(--caption);
+  font-family: Georgia, serif;
+  font-size: min(38vw, 26vh);
+  text-shadow:
+    0 6px 0 #865420,
+    0 0 36px #fbbb35;
+}
+.countdown::before,
+.controller:has(.phone)::after {
+  content: "";
+  background:
+    repeating-conic-gradient(#f9cb7e 0 0.5deg, transparent 0.5deg 7.5deg),
+    repeating-conic-gradient(#fff2bd 0deg 2deg, transparent 2deg 12deg);
+  mask: radial-gradient(
+    closest-side,
+    #0000 0 77%,
+    #000 78% 95%,
+    transparent 96%
+  );
+  width: min(71vw, 57vh);
+  aspect-ratio: 1;
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  translate: -50% -50%;
+  animation: spell 25s linear infinite;
+  pointer-events: none;
+}
+.board {
+  max-width: 920px;
+  text-shadow: 0 3px 4px #231136;
+}
+.board .stats {
+  background: linear-gradient(90deg, #341336, #503266, #341336);
+  padding: 1.4vh 3%;
+  border: 2px solid #d88f48;
+  border-radius: 8px;
+  box-shadow:
+    0 3px 0 #1d1130,
+    inset 0 0 15px #120824;
+}
+.board .stats h2,
+.board .stats strong {
+  font-size: min(4.4vh, 3vw);
+  font-weight: bold;
+}
+.meter {
+  font-family: Nunito, sans-serif;
+}
+.track {
+  background: #1a0f30;
+  box-shadow: inset 0 0 0 1px #c2a585;
+}
+.fill {
+  background: linear-gradient(90deg, #d7763c, #ffcc6d, #ffffb5);
+  box-shadow: 0 0 18px #ffb950;
+}
+.board .rack {
+  gap: 2.5vw;
+  margin: 5.5vh auto 3.8vh;
+}
+.tile,
+.phone .tile {
+  --depth3d: min(3.6vh, 2.1vw);
+  --pages: repeating-linear-gradient(#e4b875 0 2px, #fbda99 2px 4px);
+  --bottom3d: var(--pages);
+  --top3d: var(--pages);
+  --right3d: repeating-linear-gradient(90deg, #ffe8a5 0 3px, #cd8c54 3px 4px);
+  --left3d: linear-gradient(#442246, #b95151);
+  --back3d: #642847;
+  --cover: #a53158;
+  --turn: -1;
+  background: transparent;
+  color: #fff0b9;
+  text-shadow:
+    0 1px #ffeaa5,
+    0 3px #3e1548,
+    0 0 13px #ffebaa66;
+  font-family: Georgia, serif;
+  font-weight: bold;
+  border-radius: 0;
+  transform: rotateX(calc(11deg + 8deg * var(--my, 0)))
+    rotateY(calc(var(--turn) * 18deg + var(--mx, 0) * 20deg))
+    rotateZ(calc(var(--turn) * 6deg));
+  transform-origin: center;
+  perspective: 580px;
+}
+.board .tile {
+  width: min(7.6vw, 12vh);
+  aspect-ratio: 0.76;
+  font-size: min(4vw, 7vh);
+  animation: levitate 3.2s ease-in-out calc(-0.6s * var(--index, 0)) infinite;
+}
+.board .rack:has(.tile:nth-child(8)) {
+  gap: 1.4vw;
+}
+.tile:nth-child(even) {
+  --turn: 1;
+  --cover: #125666;
+}
+.tile:nth-child(3n) {
+  --cover: #63368c;
+}
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: -2px -3px -3px -6px;
+  background:
+    linear-gradient(
+      90deg,
+      #2c1334 0 4%,
+      #ffca80 4% 6%,
+      #54273d 6% 9%,
+      transparent 9%
+    ),
+    radial-gradient(circle at 50% 48%, #ffffff1c, transparent 75%), var(--cover);
+  border: 2px solid #d69550;
+  box-shadow:
+    inset 0 0 0 4px var(--cover),
+    inset 0 0 0 6px #fdc47b,
+    0 1px 0 #210b22;
+  transform-origin: left;
+  transform: translateZ(-0.8px);
+  transition: transform 0.36s ease-in-out;
+}
+.tile::after {
+  position: absolute;
+  content: "✦";
+  font:
+    700 0.24em Georgia,
+    serif;
+  top: 5%;
+  left: 44%;
+  color: #ffe38a;
+}
+.tile small {
+  position: absolute;
+  bottom: 9%;
+  right: 12%;
+}
+.tile:hover,
+.phone .tile:enabled:hover {
+  transform: translateZ(34px) rotateY(-4deg);
+  box-shadow: none;
+}
+.tile:hover::before {
+  transform: translateZ(-0.8px) rotateY(-18deg);
+}
+.phone .tile:disabled {
+  background: #ffe995;
+  color: var(--text);
+  text-shadow: 0 1px #fff;
+  transform: rotateY(-13deg) translateZ(-5px);
+}
+.phone .tile:disabled::before {
+  transform: rotateY(-81deg);
+}
+.phone .tile:disabled::after {
+  color: #bd7a28;
+}
+.board .clue {
+  font-family: Nunito, sans-serif;
+  font-size: 0.94rem;
+  color: #fff4d3;
+  letter-spacing: 0.04em;
+}
+.slots {
+  gap: 1.5vh 1vw;
+  margin-top: 2.3vh;
+}
+.slot,
+.done .slot {
+  background: #1c0d35ec;
+  border: 1px solid #a7755b;
+  border-radius: 4px;
+  padding: 1.1vh 0.4vw;
+  box-shadow:
+    inset 0 0 13px #4f2469,
+    0 4px #160828;
+}
+.slot b {
+  font:
+    bold min(3.34vh, 2.2vw) Georgia,
+    serif;
+}
+.slot small {
+  font:
+    800 0.75rem Nunito,
+    sans-serif;
+}
+.slot::before {
+  content: "✧";
+  position: absolute;
+  left: 7%;
+  color: #ffbf70;
+}
+.slot.found {
+  background: linear-gradient(105deg, #f4cc91, #fff4c9);
+  text-shadow: none;
+  border-color: #ffce72;
+  box-shadow: 0 0 14px #ee9cff66;
+  animation: summon 0.56s var(--bounce);
+}
+.slot.found::before {
+  content: "✦";
+  color: #aa5538;
+  animation: flare 0.56s linear;
+}
+.done .tile {
+  width: min(8vh, 6vw);
+  font-size: min(4vh, 3vw);
+}
+.done .rack {
+  margin: 2vh auto 3vh;
+}
+.done .slot {
+  padding: 0.6vh;
+}
+.results {
+  background: #291038;
+  border: 2px solid #e4ab60;
+  box-shadow: 0 6px 11px #140619;
+  border-radius: 9px;
+  margin-top: 2.4vh;
+}
+.results .member {
+  border: 0;
+}
+.phone {
+  padding: 22px 16px;
+}
+.phone .stats {
+  font-family: Nunito, sans-serif;
+}
+.phone .track {
+  background: #362047;
+}
+.phone .rack {
+  margin: 34px auto 28px;
+}
+.phone .tile {
+  --depth3d: 15px;
+}
+.phone .rack:has(.tile:nth-child(6):last-child) {
+  max-width: 302px;
+  gap: 24px 28px;
+}
+.phone .rack:has(.tile:nth-child(6):last-child) .tile {
+  width: 23%;
+  height: min(10vh, 92px);
+}
+.phone .rack:has(.tile:nth-child(7)) .tile {
+  --depth3d: 6px;
+  transform: rotateY(-6deg);
+}
+.phone .rack:has(.tile:nth-child(7)) .tile:disabled::before {
+  transform: translateZ(-2px) rotateY(-88deg);
+}
+.phone .feedback {
+  font-family: Nunito, sans-serif;
+}
+.controller .personal {
+  background: #241033;
+  color: #fce9b9;
+  padding: 16px;
+}
+.controller:has(.phone)::after {
+  position: relative;
+  display: block;
+  top: 0;
+  left: 0;
+  margin: 2.3vh auto 0;
+  translate: none;
+  width: min(14vh, 30vw);
+}
+@keyframes summon {
+  from {
+    transform: perspective(490px) rotateX(86deg) translateZ(-22px);
+    transform-origin: center bottom;
+  }
+}
+@keyframes flare {
+  45% {
+    transform: scale(2.8) rotate(90deg);
+    color: #ffbd3b;
+  }
+}
+@keyframes spell {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes levitate {
+  0%,
+  100% {
+    translate: 0 -0.8vh;
+  }
+  50% {
+    translate: 0 0.8vh;
+  }
+}
+@media (max-width: 780px) {
+  .board .stats {
+    padding: 15px;
+  }
+  .board .stats h2,
+  .board .timer {
+    font-size: 1.2rem;
+  }
+  .board .rack {
+    gap: 2vw;
+  }
+  .board .tile {
+    --depth3d: 8px;
+  }
+  .slot::before {
+    display: none;
+  }
+  .home .secondary,
+  .compose .primary {
+    font-size: 1rem;
+  }
+}
