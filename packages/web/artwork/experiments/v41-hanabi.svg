@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -120 240 240">
+  <defs>
+    <g id="petal">
+      <path fill="#ffeaa3" d="M0-9Q-3-32-1-58L1-63Q-1-29 0-9ZM0-68L-1-82 2-85 1-69ZM1-89L0-95 3-97 3-90Z"/>
+      <path fill="#f67442" d="M2-100Q-3-105 3-113 8-107 2-100Z"/>
+      <path fill="#ffeeb7" d="M3-104L2-109 4-110 5-106Z"/>
+      <path fill="#eb6540" d="M1-10L4-45 6-50 6-42ZM6-56L5-67 8-72 8-60Z"/>
+      <path fill="#ffcf65" d="M7-76Q4-82 9-87 13-81 7-76Z"/>
+    </g>
+    <g id="spray">
+      <use href="#petal" transform="rotate(0)"/>
+      <use href="#petal" transform="rotate(60)"/>
+      <use href="#petal" transform="rotate(120)"/>
+      <use href="#petal" transform="rotate(180)"/>
+      <use href="#petal" transform="rotate(240)"/>
+      <use href="#petal" transform="rotate(300)"/>
+    </g>
+  </defs>
+  <use href="#spray"/>
+  <use href="#spray" transform="rotate(12)"/>
+  <use href="#spray" transform="rotate(24)"/>
+  <use href="#spray" transform="rotate(36)"/>
+  <use href="#spray" transform="rotate(48)"/>
+  <g transform="scale(.38) rotate(7)">
+      <use href="#petal" transform="rotate(0)"/>
+      <use href="#petal" transform="rotate(30)"/>
+      <use href="#petal" transform="rotate(60)"/>
+      <use href="#petal" transform="rotate(90)"/>
+      <use href="#petal" transform="rotate(120)"/>
+      <use href="#petal" transform="rotate(150)"/>
+      <use href="#petal" transform="rotate(180)"/>
+      <use href="#petal" transform="rotate(210)"/>
+      <use href="#petal" transform="rotate(240)"/>
+      <use href="#petal" transform="rotate(270)"/>
+      <use href="#petal" transform="rotate(300)"/>
+      <use href="#petal" transform="rotate(330)"/>
+  </g>
+  <circle r="6" fill="#ffe8a1"/>
+</svg>

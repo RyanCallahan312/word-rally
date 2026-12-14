@@ -51,6 +51,9 @@ header span {
   border: 2px solid var(--gold);
   box-shadow: 0 0 0 5px #080907;
 }
+.stats .timer.urgent {
+  color: #ff996a;
+}
 .board .stats h2 {
   font-style: italic;
 }
@@ -84,8 +87,14 @@ header span {
   bottom: 4px;
 }
 .rack .tile small {
-  right: 18%;
-  bottom: 13%;
+  right: 12%;
+  bottom: 7%;
+  font-size: 0.24em;
+}
+.rack .tile.decoy small {
+  right: 50%;
+  translate: 50%;
+  font-size: 0.21em;
 }
 .rack .tile:disabled {
   --left3d: #574938;
@@ -98,25 +107,22 @@ header span {
   box-shadow: inset 0 0 6px #1d1414;
   opacity: 1;
 }
-.board:not(.done) .rack {
-  margin: 15vh auto 2vh;
-}
 .board:not(.done) .tile {
   --off: calc(var(--index, 0) - (var(--letters, 6) - 1) * 0.5);
   width: min(7.3vw, 11vh);
   font-size: min(4.71vw, 7.15vh);
-  transform-origin: 50% 0;
   transform: translateY(calc(-0.27vh * var(--off) * var(--off)))
     rotate(calc(-5deg * var(--off)))
     rotateX(calc(-19deg + 10deg * var(--my, 0)))
     rotateY(clamp(-22deg, 6deg * var(--off) + 9deg * var(--mx, 0), 22deg));
 }
 [data-hit] .board .tile {
-  animation: grin60 0.36s ease-out calc(9ms * var(--index, 0));
+  animation: grin60 0.31s ease-out calc(17ms * var(--index, 0));
 }
 @keyframes grin60 {
   50% {
     translate: 0 -12px;
+    rotate: -5deg;
   }
 }
 .board .clue {
@@ -160,14 +166,7 @@ header span {
 .board .slot.found:nth-child(even) {
   transform: rotate(1.5deg);
 }
-.board.done {
-  margin-top: max(0px, 31dvh - clamp(60px, 10vh, 86px));
-  background: #141114;
-  padding: 8px 2%;
-}
-.board.done .stats {
-  box-shadow: none;
-}
+
 .room .countdown h2 {
   transform: rotate(-4deg);
 }
@@ -184,108 +183,321 @@ header span {
 .small .personal {
   transform: rotate(-2deg);
 }
-/* Each half has a stationary eye and an independently lifting lid. */
+/* The six stage plates share the same 1440 × 900 registration marks. */
 .story-art {
   --frame: center / 100% 100% no-repeat;
-  background: var(--scene) url("/art/v60-night.svg") var(--frame);
+  --gleam: #ffb730;
+  --ember: #ff7c1e;
+  --sky: #56414a;
+  --haze: #edc483;
+  background:
+    radial-gradient(circle at 14% 16%, #fff1c3 0 4.4%, transparent 4.5%),
+    repeating-conic-gradient(
+      from 3deg at 50% 57%,
+      #23121b24 0 6deg,
+      transparent 6deg 17deg
+    ),
+    radial-gradient(ellipse at 50% 46%, var(--haze), transparent 66%),
+    var(--sky);
+  transition: background-color 1s;
 }
-.story-art > i {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition:
-    opacity 0.55s,
-    filter 0.6s,
-    clip-path 0.58s;
+.room[data-scene="1"] .story-art {
+  --sky: #95503b;
 }
-.story-art > i:first-child,
-.story-art > i:nth-child(6) {
-  mix-blend-mode: multiply;
+.room[data-scene="2"] .story-art {
+  --sky: #b65c2e;
 }
-.story-art > i:first-child {
-  opacity: calc(var(--charge) * 0.86);
-  background: linear-gradient(
-    110deg,
-    #ec5123,
-    #482049 35%,
-    #782433 68%,
-    #d91b2a
-  );
+.room[data-scene="3"] .story-art {
+  --sky: #81203d;
+  --gleam: #ff5725;
+  --ember: #ec1934;
 }
-.story-art > i:nth-child(6) {
-  background: linear-gradient(150deg, #2052b5, #104865 46%, #453484);
+.room[data-scene="4"] .story-art {
+  --sky: #173665;
+  --gleam: #51ffff;
+  --ember: #0ccbe8;
+  --haze: #4bb7c3;
 }
-.room[data-scene="4"] .story-art > i:first-child {
-  opacity: 0;
-}
-.room[data-scene="4"] .story-art > i:nth-child(6) {
-  opacity: 0.86;
-}
-.story-art > i:is(:nth-child(2), :nth-child(3)) {
-  --open: 0;
-  opacity: 1;
-  z-index: 1;
-  filter: drop-shadow(0 0 5px #ffbf00) drop-shadow(0 0 22px #ff5f26);
-}
-.story-art > i:nth-child(2) {
-  clip-path: inset(0 50% 0 0);
-}
-.story-art > i:nth-child(3) {
-  clip-path: inset(0 0 0 50%);
-}
-.room:not([data-scene="0"]) .story-art > i:nth-child(2),
-.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
-  .story-art
-  > i:nth-child(3) {
-  --open: 1;
-}
-.story-art > i:is(:nth-child(2), :nth-child(3))::before,
-.story-art > i:is(:nth-child(2), :nth-child(3))::after {
+.story-art::before,
+.story-art::after,
+.story-art > i,
+.story-art > i::before,
+.story-art > i::after {
   content: "";
   position: absolute;
   inset: 0;
   transition:
-    clip-path 0.58s ease-out,
-    translate 0.58s ease-out,
-    opacity 0.48s;
+    opacity 0.64s,
+    filter 0.75s,
+    rotate 0.66s,
+    scale 0.68s;
 }
-.story-art > i:is(:nth-child(2), :nth-child(3))::before {
-  background: url("/art/v60-eyes.svg") var(--frame);
-  clip-path: inset(calc(31% - 16% * var(--open)) 0 0);
-  opacity: var(--open);
+.story-art::before {
+  inset: -65%;
+  background: repeating-conic-gradient(
+    #ffe291 0 3deg,
+    transparent 3deg 8deg,
+    #8ffffc 8deg 9deg,
+    transparent 9deg 18deg
+  );
+  opacity: 0;
 }
-.story-art > i:is(:nth-child(2), :nth-child(3))::after {
-  background: url("/art/v60-lids.svg") var(--frame);
-  translate: 0 calc(-8% * var(--open));
-  opacity: calc(1 - var(--open));
+.room[data-scene="4"] .story-art::before {
+  opacity: 0.72;
+  animation: halo60 60s linear infinite;
 }
-.story-art > i:nth-child(4) {
-  z-index: 1;
-  background: url("/art/v60-storm.svg") center/cover no-repeat;
-  filter: drop-shadow(0 0 16px #ff963f);
-  clip-path: inset(0 0 100% 0);
+@keyframes halo60 {
+  to {
+    rotate: 1turn;
+  }
 }
-.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:nth-child(4) {
+.story-art::after {
+  inset: -25% -10% 0;
+  background:
+    conic-gradient(
+      from -36deg at 24% 83%,
+      transparent 0 42deg,
+      #ffeac4aa 42deg,
+      #fff2b744 56deg,
+      transparent 56deg
+    ),
+    conic-gradient(
+      from -50deg at 76% 83%,
+      transparent 0 21deg,
+      #ffefbd77 21deg,
+      #ffefbd44 33deg,
+      transparent 33deg
+    );
+  transform-origin: 50% 82%;
+  opacity: 0;
+  z-index: -1;
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art::after {
   opacity: 1;
-  clip-path: inset(0);
+  animation: search60 6.3s ease-in-out infinite alternate;
 }
-.room[data-scene="4"]
+@keyframes search60 {
+  from {
+    rotate: -12deg;
+  }
+  to {
+    rotate: 13deg;
+  }
+}
+.story-art > i:first-child {
+  background: url("/art/v60-night.svg") var(--frame);
+}
+.story-art > i:first-child::before {
+  background: url("/art/v60-windows.svg") var(--frame);
+  filter: drop-shadow(0 0 6px #ff802b);
+  opacity: 0;
+}
+.room[data-scene="1"] .story-art > i:first-child::before {
+  opacity: 0.27;
+}
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
   .story-art
-  > i:is(:nth-child(2), :nth-child(3), :nth-child(4)) {
-  filter: drop-shadow(0 0 9px #58e3ff) drop-shadow(0 0 34px #00eeff);
+  > i:first-child::before {
+  opacity: 1;
+}
+.story-art > i:first-child::after {
+  background: url("/art/v60-storm.svg") var(--frame);
+  filter: drop-shadow(0 0 9px var(--gleam));
+  opacity: 0;
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:first-child::after {
+  opacity: 1;
+  animation: crackle60 3.6s ease-in-out infinite;
+}
+.room[data-scene="4"] .story-art > i:first-child::after {
+  animation-duration: 2.4s;
+}
+@keyframes crackle60 {
+  0%,
+  55%,
+  100% {
+    opacity: 0.25;
+  }
+  15%,
+  67%,
+  88% {
+    opacity: 1;
+  }
+  29%,
+  78% {
+    opacity: 0.48;
+  }
+}
+/* Keep the face together as it breathes; ears pivot at the base, not the tip. */
+.story-art > i:nth-child(n + 2) {
+  animation: breathe60 4.8s ease-in-out infinite;
+}
+@keyframes breathe60 {
+  50% {
+    translate: 0 0.65%;
+  }
+}
+.story-art > i:nth-child(2)::before,
+.story-art > i:nth-child(2)::after {
+  background: url("/art/v60-ears.svg") var(--frame);
+  clip-path: inset(0 50% 0 0);
+  transform-origin: 32% 23%;
+  rotate: -20deg;
+}
+.story-art > i:nth-child(2)::after {
+  clip-path: inset(0 0 0 50%);
+  transform-origin: 68% 23%;
+  rotate: 20deg;
+}
+.room:not([data-scene="0"]) .story-art > i:nth-child(2)::before,
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(2)::after {
+  rotate: 0deg;
+  animation: prick60 4s ease-in-out var(--delay, 0s) infinite;
+}
+.story-art > i:nth-child(2)::after {
+  --delay: -1.6s;
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:nth-child(2) {
+  scale: 1 1.12;
+  transform-origin: 50% 23%;
+  filter: drop-shadow(0 0 5px var(--ember));
+}
+@keyframes prick60 {
+  0%,
+  70%,
+  83%,
+  100% {
+    transform: rotate(0);
+  }
+  74% {
+    transform: rotate(-8deg);
+  }
+  78% {
+    transform: rotate(3deg);
+  }
+}
+.story-art > i:nth-child(3) {
+  background: url("/art/v60-head.svg") var(--frame);
+}
+.story-art > i:nth-child(3)::before {
+  background: url("/art/v60-whiskers.svg") var(--frame);
+  transform-origin: 50% 31%;
+  opacity: 0.65;
+}
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(3)::before {
+  opacity: 1;
+  animation: twitch60 3.1s ease-in-out infinite;
+}
+.room:is([data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(3)::before {
+  filter: drop-shadow(0 0 3px var(--gleam)) drop-shadow(0 0 11px var(--ember));
+}
+@keyframes twitch60 {
+  12%,
+  24%,
+  32% {
+    scale: 1;
+  }
+  18%,
+  28% {
+    scale: 1.04 0.82;
+  }
+}
+[data-hit] .story-art > i:nth-child(3)::after {
+  background:
+    radial-gradient(ellipse 7% 3% at 35% 31%, var(--gleam), transparent),
+    radial-gradient(ellipse 7% 3% at 65% 31%, var(--gleam), transparent);
+  animation: blush60 0.44s ease-out both;
+}
+@keyframes blush60 {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.85;
+  }
+}
+/* Clip each eye independently so a new score can reverse a half-lifted lid. */
+.story-art > i:nth-child(4),
+.story-art > i:nth-child(5) {
+  --open: 0;
+  clip-path: inset(0 50% 0 0);
+  filter: drop-shadow(0 0 5px var(--gleam)) drop-shadow(0 0 17px var(--ember));
 }
 .story-art > i:nth-child(5) {
-  background: repeating-conic-gradient(
-    from 3deg at 50% 63.3%,
-    #ffc 0 0.5deg,
-    transparent 1deg 13deg
+  clip-path: inset(0 0 0 50%);
+}
+.story-art > i:is(:nth-child(4), :nth-child(5))::before,
+.story-art > i:is(:nth-child(4), :nth-child(5))::after {
+  clip-path: inset(calc(29% - 13% * var(--open)) 0 0);
+  transition: clip-path 0.68s cubic-bezier(0.2, 0.68, 0.24, 1);
+}
+.story-art > i:is(:nth-child(4), :nth-child(5))::before {
+  background: linear-gradient(
+    var(--ember) 19%,
+    var(--gleam) 22%,
+    #fff4ac 26%,
+    #ffa526 28%
   );
-  mask: radial-gradient(ellipse at 50% 63.3%, transparent 35%, black 88%);
+  mask: url("/art/v60-eyes.svg") var(--frame);
 }
-.room[data-scene="4"] .story-art > i:nth-child(5) {
-  opacity: 0.83;
+.story-art > i:is(:nth-child(4), :nth-child(5))::after {
+  background: url("/art/v60-pupils.svg") var(--frame);
 }
-.room:not([data-scene="0"]) header b {
+.story-art > i:nth-child(6)::before,
+.story-art > i:nth-child(6)::after {
+  --open: 0;
+  background: url("/art/v60-lids.svg") var(--frame);
+  clip-path: inset(0 50% 0 0);
+  translate: 0 calc(-8% * var(--open));
+  opacity: calc(1 - var(--open));
+  transition:
+    translate 0.65s,
+    opacity 0.54s;
+}
+.story-art > i:nth-child(6)::after {
+  clip-path: inset(0 0 0 50%);
+}
+.room:not([data-scene="0"]) .story-art > i:nth-child(4),
+.room:not([data-scene="0"]) .story-art > i:nth-child(6)::before,
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(5),
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:nth-child(6)::after {
+  --open: 1;
+}
+.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
+  .story-art
+  > i:is(:nth-child(4), :nth-child(5))::after {
+  animation: watch60 5.8s ease-in-out infinite;
+}
+@keyframes watch60 {
+  0%,
+  100% {
+    translate: 0;
+  }
+  16%,
+  35% {
+    translate: -1.8% 0.2%;
+  }
+  46%,
+  60% {
+    translate: 0.45% 0.35%;
+  }
+  68%,
+  85% {
+    translate: 1.9%;
+  }
+}
+.room header b {
   color: #ffedbc;
   text-shadow: 2px 2px 0 #100d17;
   -webkit-text-stroke: 4px #100d17;
@@ -293,6 +505,81 @@ header span {
 }
 .room[data-scene="4"] .board .slot.found {
   box-shadow: inset 0 0 0 3px #39e2ee;
+}
+@media (min-width: 801px) {
+  .board .stats {
+    min-height: 7.6vh;
+    width: min(51vw, 750px);
+    margin: auto;
+    padding: 0.8vh 1vw;
+  }
+  .board .stats h2 {
+    font-size: clamp(17px, 2.65vh, 28px);
+  }
+  .board .stats .timer.urgent {
+    font-size: min(2vw, 3.6vh);
+    white-space: nowrap;
+  }
+  .board .stats .meter {
+    font-size: 0.8rem;
+  }
+  .board .rack {
+    margin: 16vh auto 2vh;
+    transition: margin 0.58s;
+  }
+  .board .tile {
+    transform-origin: 50% 0;
+    transition:
+      transform 0.56s,
+      width 0.56s,
+      font-size 0.56s;
+  }
+  .board .slots,
+  .board .slot {
+    transition:
+      margin 0.56s,
+      padding 0.56s;
+  }
+  .board .slot b {
+    transition: font-size 0.56s;
+  }
+  .board.done .rack {
+    margin: 17vh auto 1vh;
+  }
+  .board.done .tile {
+    width: min(6vw, 7vh);
+    font-size: min(4vw, 4.4vh);
+  }
+  .board.done .slots {
+    margin: 1.2vh auto;
+  }
+  .board.done .slot {
+    padding-block: 0.25vh;
+  }
+  .board.done .slot b {
+    font-size: clamp(16px, 2.75vh, 26px);
+  }
+}
+.board .clue {
+  display: inline-block;
+  background: var(--panel);
+  padding: 0.12em 0.8em;
+}
+.board .results {
+  /* Make room for the roster while the rack shrinks. */
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  overflow-clip-margin: 9px;
+  background: var(--panel);
+  padding: 5px 12px;
+  animation: curtain60 0.62s ease-in-out both;
+}
+@keyframes curtain60 {
+  from {
+    height: 0;
+    opacity: 0;
+    translate: 0 5px;
+  }
 }
 @media (max-width: 800px) {
   .room header b {
@@ -321,24 +608,20 @@ header span {
     height: max(62.5vw, 58dvh);
     mask: linear-gradient(black 72%, transparent);
   }
-  .room .board.done,
-  .room.small .phone {
+  /* Frame the street and lightning within the narrower portrait crop. */
+  .room .story-art > i:first-child {
+    width: 100vw;
+    margin: auto;
+  }
+  .room .board,
+  .room.small .controller {
     margin-top: max(0px, calc(20dvh - 60px));
   }
-  .room .card.phone:has(.picker) {
+  .room.small .controller:has(.picker) {
     margin-top: 8px;
-  }
-  .room.small header b {
-    color: #ffe9b7;
-    text-shadow: 2px 2px #100d17;
-    -webkit-text-stroke: 4px #100d17;
-    paint-order: stroke;
   }
 }
 @media (max-height: 680px) {
-  .room.small .phone {
-    margin-top: 4vh;
-  }
   .room.small .phone .rack {
     margin: 16px auto;
   }

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 330">
+  <defs>
+    <linearGradient id="flame" x2="0" y2="1">
+      <stop stop-color="#e64a26"/>
+      <stop offset=".7" stop-color="#ffcd62"/>
+      <stop offset="1" stop-color="#fff7c1"/>
+    </linearGradient>
+    <g id="light">
+      <path fill="#8a3028" d="M-6-16H6V13H-6Z"/>
+      <path fill="url(#flame)" stroke="#ffb349" d="M-6-14Q-16-11-8 10Q0 14 8 10Q16-11 6-14Z"/>
+      <path stroke="#b23a20" stroke-width="1.1" fill="none" d="M-9-10Q0-12 9-10M-10-5H10M-10 0Q0 2 10 0M-9 5Q0 8 9 5M0 13V18"/>
+      <path fill="#fff0b5" d="M-1 18L1 18 2 23H-2Z"/>
+    </g>
+  </defs>
+  <use href="#light" transform="translate(55 57) rotate(12) scale(.85)"/>
+  <use href="#light" transform="translate(109 126) rotate(-6) scale(.48)"/>
+  <use href="#light" transform="translate(27 263) rotate(-9) scale(.55)"/>
+  <use href="#light" transform="translate(247 239) rotate(6) scale(.72)"/>
+  <use href="#light" transform="translate(374 92) rotate(-14) scale(.54)"/>
+  <use href="#light" transform="translate(426 206) rotate(8) scale(.96)"/>
+  <use href="#light" transform="translate(319 41) rotate(-9) scale(.35)"/>
+</svg>

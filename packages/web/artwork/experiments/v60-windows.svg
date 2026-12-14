@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <path id="panes" fill="#ffda77" d="M30-19L56-55 48-15ZM21 10L38 8 37 24 23 24ZM43 8L59 6 58 24H42ZM25 29H37V45L26 43ZM42 29L57 28 56 47 42 45ZM19 84L38 82 36 118 22 117ZM42 82L57 81 54 122 41 119ZM20 159L35 157 34 175 21 175ZM40 157L55 155 53 175H39ZM22 181H34V194L23 192ZM39 180H53L52 196 38 195ZM19 235L33 233 32 268 19 266ZM38 233L53 230 51 271 37 268ZM18 310L49 305 48 345 18 342Z"/>
+    <g id="street">
+      <use href="#panes" transform="translate(172 311) skewX(-9) scale(.85 1.18)"/>
+      <use href="#panes" transform="translate(8 192) skewX(11)"/>
+      <use href="#panes" transform="translate(-97 463) skewX(13) scale(1.45 1.2)"/>
+      <use href="#panes" transform="translate(220 468) skewX(-14) scale(1.35 1.5)"/>
+    </g>
+  </defs>
+  <use href="#street"/>
+  <use href="#street" transform="translate(1440 0) scale(-1 1)"/>
+</svg>

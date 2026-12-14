@@ -1,8 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 485 55" preserveAspectRatio="none">
-<defs><g id="car"><path d="M0 48V11Q0 3 7 3H141Q148 3 148 11V48Z" fill="#9e3438" stroke="#0d1a31" stroke-width="3"/><path fill="#f6cb83" d="M2 10H146V32H2Z"/><path d="M5 21H142" stroke="#14223e" stroke-width="16" stroke-dasharray="3 13"/><path d="M4 41H144" stroke="#f6cb83" stroke-width="2"/><path stroke="#111c34" stroke-width="7" d="M13 51H39M110 51H137"/></g></defs>
-<use href="#car" transform="translate(0 0) "/>
-<use href="#car" transform="translate(152 0) "/>
-<use href="#car" transform="translate(304 0) "/>
-<path d="M451 3L464 6 478 25V49H451V44H457V11Z" fill="#a32030" stroke="#102441" stroke-width="3"/>
-<circle cx="477" cy="31" r="5" fill="#fff6bb"/>
+<title>Night express</title>
+<defs>
+<linearGradient id="lit" x2="0" y2="1"><stop offset="0.00" stop-color="#e88638"/><stop offset="0.50" stop-color="#fff0ab"/><stop offset="1.00" stop-color="#ffc160"/></linearGradient>
+<linearGradient id="steel" x2="0" y2="1"><stop offset="0.00" stop-color="#65869b"/><stop offset="0.50" stop-color="#204261"/><stop offset="1.00" stop-color="#07162d"/></linearGradient>
+<g id="wheel">
+<circle r="6" fill="#050e21"/>
+<circle r="4.4" fill="none" stroke="#7792a0" stroke-width="1.3"/>
+<path stroke="#486079" d="M-4 0H4M0-4V4M-3-3L3 3M3-3L-3 3"/>
+<circle r="1.6" fill="#d79c54"/>
+</g>
+<g id="truck"><use href="#wheel" transform="translate(0 49) scale(1)"/><use href="#wheel" transform="translate(15 49) scale(1)"/><path stroke="#07162b" stroke-width="3" d="M-2 47H17"/></g>
+<g id="pane">
+<path fill="url(#lit)" d="M0 0H13V14H0Z"/>
+<path stroke="#66352b" stroke-width=".9" d="M0 5H13M6.5 0V14"/>
+</g>
+<g id="coach">
+<path fill="#081831" stroke="#030f21" stroke-width="2" d="M3 22H116V47H3Z"/>
+<path fill="url(#steel)" stroke="#06162b" stroke-width="2" d="M1 21Q2 14 12 14H108Q118 14 119 21Z"/>
+<path fill="#abc1bf" d="M5 17Q10 14 18 15H107L112 16Z"/>
+<path fill="#a55036" d="M4 37H115V42H4Z"/>
+<path stroke="#ffce80" d="M4 38H115M4 44H115"/>
+<use href="#pane" transform="translate(5 22) scale(1)"/><use href="#pane" transform="translate(21 22) scale(1)"/><use href="#pane" transform="translate(37 22) scale(1)"/><use href="#pane" transform="translate(53 22) scale(1)"/><use href="#pane" transform="translate(69 22) scale(1)"/><use href="#pane" transform="translate(85 22) scale(1)"/><use href="#pane" transform="translate(101 22) scale(1)"/>
+<path stroke="#102442" stroke-width="2" d="M20 21V44M100 21V44"/>
+<use href="#truck" transform="translate(13 0) scale(1)"/><use href="#truck" transform="translate(91 0) scale(1)"/>
+<path stroke="#061225" stroke-width="4" d="M115 43H128"/>
+</g>
+<g id="driver">
+<use href="#wheel" transform="translate(0 0) scale(1.48)"/>
+</g>
+</defs>
+<path fill="#c1d9d5" opacity=".83" d="M448 20Q441 11 410 15L376 13Q364 18 337 11L283 9Q239 3 184 6L213 3Q283 1 312 5Q324-2 350 4Q376-4 390 5Q417 1 425 8Q448 6 454 19Z"/>
+<path fill="#f8efd0" d="M453 19Q434 7 400 11Q366 6 339 8L309 6 346 6Q370-2 387 7Q410 3 417 9Q441 6 453 19ZM132 9L253 6 307 9Z"/>
+<path fill="#547d99" d="M416 13Q390 9 352 11L375 13ZM363 5Q374 1 382 6Q374 4 363 5ZM421 10Q438 9 444 14Z"/>
+<use href="#coach" transform="translate(0 0) scale(1)"/><use href="#coach" transform="translate(123 0) scale(1)"/><use href="#coach" transform="translate(246 0) scale(1)"/>
+<g fill="#091932" stroke="#030e21" stroke-width="2">
+<path d="M371 45V18H400V44ZM367 18Q369 13 375 13H401L406 18Z"/>
+<path d="M412 27V21Q419 12 426 21V27M445 28L442 16H457L454 28"/>
+<path fill="url(#steel)" d="M399 25H462Q472 26 472 35V43H399Z"/>
+<path d="M370 41H475V46H370ZM466 45H474L482 53H471Z"/>
+</g>
+<use href="#pane" transform="translate(376 21) scale(1)"/><use href="#pane" transform="translate(391 21) scale(.46 1)"/>
+<path stroke="#d8924d" stroke-width="2" d="M372 39H469M441 17H458M407 26V38M434 26V38M461 26V38"/>
+<path stroke="#aec6c9" d="M371 15H400M401 28H461"/>
+<use href="#truck" transform="translate(379 0) scale(1)"/><use href="#driver" transform="translate(412 46) scale(1)"/><use href="#driver" transform="translate(431 46) scale(1)"/><use href="#driver" transform="translate(450 46) scale(1)"/><use href="#wheel" transform="translate(465 49) scale(1)"/>
+<path stroke="#e2ae69" stroke-width="2.2" d="M412 48H450L460 43"/>
+<circle cx="474" cy="31" r="7" fill="#07172b"/>
+<circle cx="475" cy="31" r="5" fill="#ffb347"/>
+<circle cx="476" cy="31" r="3.8" fill="#fff9cb"/>
 </svg>

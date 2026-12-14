@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <g id="pupil">
+      <path fill="#100d15" d="M574 172Q547 204 576 252Q598 205 574 172Z"/>
+      <path fill="#fffce1" d="M567 182L571 195 584 198 570 202 566 216 562 203 551 200 562 195Z"/>
+    </g>
+  </defs>
+  <use href="#pupil"/>
+  <use href="#pupil" transform="translate(1440 0) scale(-1 1)"/>
+</svg>

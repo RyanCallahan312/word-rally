@@ -3,6 +3,8 @@
 :root {
   --ink: #0b213d;
   --cream: #fff2d5;
+  --depth: 0 3px var(--ink);
+  --aqua: #ffd384;
   --yellow: #ffba67;
   --line: 2px solid var(--ink);
   --display: bold 1.38rem/1 Georgia, serif;
@@ -84,15 +86,6 @@ header b {
   font-style: italic;
   letter-spacing: 0.03em;
 }
-header b:before {
-  content: "◉";
-  background: #ac2c32;
-  padding: 3px 6px;
-  margin-right: 10px;
-}
-header span {
-  background: #ae3434;
-}
 .board {
   padding: 1vh 0;
   border: none;
@@ -102,17 +95,7 @@ header span {
   margin: 1vh auto;
 }
 .board .stats {
-  background: #0c2344ed;
   padding: 7px 22px;
-  border-block: 1px solid #d9cb95;
-}
-.track {
-  background: #244163;
-  border-color: #daaa6a;
-  border-radius: 0;
-}
-.fill {
-  background: #ffad51;
 }
 .rack {
   perspective: 780px;
@@ -132,7 +115,8 @@ header span {
   box-shadow:
     inset 5px 0 8px #8c260a45,
     inset -5px -2px 8px #8c260a55,
-    0 0 18px #ff993955;
+    0 3px #76251b,
+    0 0 16px #ff993949;
   padding-bottom: 0.12em;
   transform-origin: 50% -10%;
   transform: rotateY(calc(12deg * var(--mx, 0))) rotateX(-8deg);
@@ -213,26 +197,144 @@ header span {
 }
 .clue {
   display: inline-block;
-  background: #132c50;
   padding: 0.2em 1.5em;
 }
 .slots {
   gap: 1vh 10px;
 }
+/* A double keyline, printed moon seal and paper cartouches. */
+header b::before,
+.slot.found::after {
+  content: "";
+  display: inline-block;
+  width: 1.3em;
+  aspect-ratio: 1;
+  background: url("/art/v41-seal.svg") center / contain no-repeat;
+  vertical-align: middle;
+  rotate: -6deg;
+  margin-right: 0.4em;
+}
+header b,
+.room header .link {
+  text-shadow:
+    1px 2px 2px #071832,
+    -1px -1px 2px #071832;
+}
+header span {
+  background: #a83429;
+  border: 3px double #ffe1a2;
+}
+.card,
+.personal,
+.results {
+  background: linear-gradient(110deg, #fff5de, #f6e5bf);
+  border: 4px double var(--ink);
+  box-shadow:
+    0 0 0 2px #ead4a5,
+    0 5px #091833;
+}
+.room .primary,
+.room .alphabet button {
+  background: #a83429;
+  color: #fff3d4;
+  border: 3px double #ffe6ae;
+}
+.room .member .avatar {
+  background: #f5c071;
+}
+.room .tools button,
+.room .compose input {
+  background: #fff8e7;
+}
+.board .stats,
+.clue {
+  border: 3px double #f8d799;
+  background: #0a2243f5;
+  box-shadow: 0 2px #081731;
+}
+.board .stats h2 {
+  font-size: clamp(20px, 3.6vh, 34px);
+}
+.stats .urgent {
+  color: #ff9972;
+}
+.phone .stats .urgent {
+  color: #9c2d23;
+}
+.track {
+  background: #193657;
+  border: 2px solid #d6af78;
+  border-radius: 1px;
+  height: 12px;
+}
+.fill {
+  background: linear-gradient(90deg, #c74828, #ff9b42 60%, #ffe19b);
+  box-shadow: inset 0 -2px #9f4028;
+}
 .slot {
+  position: relative;
   overflow: hidden;
-  background: #0b2241e8;
-  border: 1px solid #e7cd8b99;
-  border-radius: 0;
-  padding: 0.7vh 5px;
+  background: #0b2241f2;
+  border: 1px solid #c9b785;
+  border-radius: 2px;
+  padding: 0.62vh 5px;
+  box-shadow:
+    inset 3px 0 #537188,
+    inset -3px 0 #537188;
 }
 .slot.found {
-  background: #ad3331;
-  border: 1px solid #ffcd92;
+  background: linear-gradient(115deg, #fff6dd, #efdbad);
+  color: var(--ink);
+  border-color: #102541;
+  box-shadow:
+    inset 0 0 0 2px #fdf1ca,
+    inset 0 0 0 3px #88663e;
+}
+.slot.found::after {
+  position: absolute;
+  bottom: 9%;
+  right: 3%;
+  margin: 0;
+  width: min(12%, 2.8vh);
 }
 .slot small {
   font-size: clamp(12px, 2vh, 16px);
   color: #ffe2aa;
+}
+.slot.found small {
+  color: #8a2e1e;
+  max-width: 70%;
+}
+.board .tile {
+  transition:
+    width 0.5s,
+    font-size 0.5s,
+    translate 0.2s;
+}
+.board .rack,
+.board .slots,
+.board .slot {
+  transition:
+    margin 0.5s,
+    padding 0.5s,
+    gap 0.5s;
+}
+.board .slot b {
+  transition: font-size 0.5s;
+}
+.board .results {
+  /* Make room for the roster while the rack shrinks. */
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  overflow-clip-margin: 9px;
+  animation: print41 0.6s ease-in-out both;
+}
+@keyframes print41 {
+  from {
+    height: 0;
+    opacity: 0;
+    translate: 0 5px;
+  }
 }
 .story-art {
   /* The covered 1440 × 810 valley anchors both the rail and the waterline. */
@@ -246,14 +348,12 @@ header span {
   left: calc(3% + var(--story, 0) * 60%);
   bottom: calc(var(--valley-height) * 76 / 810);
   width: 33vw;
-  height: 7vh;
+  aspect-ratio: 485 / 55;
   background: url("/art/v41-express.svg") center/100% 100% no-repeat;
   transition: left 1.5s cubic-bezier(0.22, 0.76, 0.3, 1);
   pointer-events: none;
 }
-.card {
-  border: 4px double #a1402a;
-}
+
 .board.done .rack {
   margin: 2vh 0;
 }
@@ -264,7 +364,7 @@ header span {
   margin-block: 0.7vh;
 }
 [data-hit] .board .tile {
-  animation: swing41 0.4s ease-out calc(var(--index, 0) * 24ms);
+  animation: swing41 0.32s ease-out calc(var(--index, 0) * 16ms);
 }
 @keyframes swing41 {
   25% {
@@ -288,8 +388,14 @@ header span {
   .board .tile {
     width: 9.5vw;
   }
-  .room header b:before {
+  .room header b::before {
     display: none;
+  }
+  .small .controller {
+    margin-top: 2vh;
+  }
+  .small .personal {
+    margin-top: 12px;
   }
 }
 
@@ -300,7 +406,7 @@ header span {
   inset: 0;
   background:
     linear-gradient(transparent 54%, #fe5d3d38 71%, transparent 94%),
-    linear-gradient(#67237d88, transparent 65%);
+    linear-gradient(#18325766, transparent 65%);
   opacity: var(--story);
   transition: opacity 1s;
 }
@@ -308,81 +414,44 @@ header span {
   position: absolute;
   aspect-ratio: 1;
   width: min(22vw, 35vh);
-  left: 10%;
-  top: 26%;
+  left: 16%;
+  top: 24%;
   translate: -50% -50%;
-  color: #ffc265;
-  background:
-    radial-gradient(circle, #fffde4 0 5%, transparent 31%),
-    repeating-conic-gradient(currentColor 0 1.4deg, transparent 1.6deg 9deg);
-  border-radius: 50%;
-  mask: radial-gradient(
-    circle,
-    #000 7%,
-    #0009 10%,
-    #000 21%,
-    transparent 22% 23%,
-    #000 25% 30%,
-    transparent 30% 33%,
-    #0009 35%,
-    #000 42%,
-    transparent 43% 46%,
-    black 46% 48%,
-    transparent 49% 50%,
-    #000 50% 52%,
-    transparent 53% 56%,
-    #000 56% 58%,
-    transparent 60%
-  );
+  background: url("/art/v41-hanabi.svg") center / contain no-repeat;
   opacity: 0;
-}
-.story-art i:nth-child(-n + 5)::after {
-  content: "";
-  position: absolute;
-  inset: 13%;
-  background: repeating-conic-gradient(
-    from 4.5deg,
-    #fff8d3 0 2deg,
-    transparent 2deg 9deg
-  );
-  border-radius: 50%;
 }
 .story-art i:nth-child(2) {
   --delay: 1.1s;
   left: 19%;
   top: 35%;
   width: min(15vw, 24vh);
-  color: #7dffed;
 }
 .story-art i:nth-child(3) {
   --delay: 2.3s;
-  left: 79%;
-  top: 33%;
+  left: 87%;
+  top: 40%;
   width: min(17vw, 29vh);
-  color: #ff8970;
 }
 .story-art i:nth-child(4) {
   --delay: 3.4s;
-  left: 95%;
-  top: 18%;
-  color: #ff7760;
+  left: 73%;
+  top: 28%;
 }
 .story-art i:nth-child(5) {
   --delay: 4.7s;
   left: 4%;
   top: 45%;
   width: min(13vw, 24vh);
-  color: #ffd693;
 }
 /* The original moon falls outside the valley crop on portrait screens. */
 @media (max-aspect-ratio: 1/1) {
   .story-art {
     background-image:
       radial-gradient(
-        circle at 78% 23%,
-        #fff6d6 0 8vw,
-        #bde6df24 8.2vw 9.5vw,
-        transparent 9.7vw
+        circle at 40% 5%,
+        #fff6d6 0 3.8vw,
+        #bde6df24 3.9vw 4.4vw,
+        transparent 4.5vw
       ),
       var(--valley);
   }
@@ -391,20 +460,22 @@ header span {
 .room:is([data-scene="2"], [data-scene="3"]) .story-art i:nth-child(2),
 .room[data-scene="3"] .story-art i:nth-child(3),
 .room[data-scene="4"] .story-art i:nth-child(-n + 5) {
-  animation: bloom41 6s ease-out var(--delay, 0s) infinite;
+  opacity: 0.86;
+  animation: bloom41 6s ease-out var(--delay, 0s) infinite both;
 }
 @keyframes bloom41 {
   0% {
     opacity: 0;
     scale: 0.08;
   }
-  8% {
+  8%,
+  29% {
     opacity: 0.96;
   }
   22% {
     scale: 0.95;
   }
-  44%,
+  60%,
   100% {
     opacity: 0;
     scale: 1.12;
@@ -414,7 +485,7 @@ header span {
   position: absolute;
   inset: 0 0 calc(var(--valley-height) * 250 / 810);
   overflow: hidden;
-  opacity: var(--story);
+  opacity: calc(0.1 + 0.9 * var(--story));
   transition: opacity 0.8s;
   mask: linear-gradient(transparent, black 12% 80%, transparent);
 }
@@ -422,17 +493,13 @@ header span {
 .story-art i:nth-child(6)::after {
   content: "";
   position: absolute;
-  --pitch: 137px;
+  --pitch: 330px;
   inset: 0 0 calc(-1 * var(--pitch));
-  background:
-    radial-gradient(ellipse 3px 6px, #ffefa4 10%, #ff9531 71%, transparent 93%),
-    radial-gradient(ellipse 14px 16px, #ff962979, transparent);
-  background-size: 193px var(--pitch);
-  animation: lanterns41 15s linear infinite;
+  background: url("/art/v41-lanterns.svg") left top / auto var(--pitch);
+  animation: lanterns41 22s linear infinite;
 }
 .story-art i:nth-child(6)::after {
   --pitch: 211px;
-  background-size: 263px var(--pitch);
   background-position: 67px 29px;
   opacity: 0.65;
   animation: lanterns41 29s linear -11s infinite;
@@ -447,20 +514,19 @@ header span {
 }
 @media (max-width: 780px) {
   .story-art i:nth-child(-n + 5) {
-    top: 22%;
+    top: 9%;
     width: 24vw;
   }
   .story-art i:nth-child(2),
   .story-art i:nth-child(4) {
-    top: 14%;
+    top: 6%;
   }
   .story-art i:nth-child(3),
   .story-art i:nth-child(5) {
-    top: 32%;
+    top: 12%;
   }
   .story-art::after {
     width: 51vw;
-    height: 4vh;
     left: calc(2% + var(--story) * 45%);
   }
 }

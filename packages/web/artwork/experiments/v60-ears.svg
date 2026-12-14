@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <g id="ear">
+      <path fill="#100e17" d="M420 279L315 31 393 76 382 54 612 177Z"/>
+      <path fill="#4f3440" d="M347 72L459 147 445 126 536 181 444 228Z"/>
+      <path fill="#cf8960" d="M342 66L437 211 389 152 397 179ZM402 118L448 146 435 128 499 163 464 151 476 166Z"/>
+      <path fill="#120f19" d="M389 204L398 152 429 221 426 177 482 214 463 190 542 189 446 252Z"/>
+    </g>
+  </defs>
+  <use href="#ear"/>
+  <use href="#ear" transform="translate(1440 0) scale(-1 1)"/>
+</svg>
