@@ -1,0 +1,199 @@
+import type { ThemeFrame } from "./frame.ts";
+
+// Why: A single oversized triangle covers the panel without a diagonal seam or vertex buffers.
+const vertex = `#version 300 es
+void main() {
+  vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const fragment = `#version 300 es
+precision highp float;
+uniform vec2 uCenter;
+uniform vec2 uPointer;
+uniform float uTime;
+uniform float uHit;
+out vec4 color;
+
+const vec3 paper = vec3(246., 246., 239.) / 255.;
+const vec3 ink = vec3(17., 18., 16.) / 255.;
+const vec3 lime = vec3(211., 255., 38.) / 255.;
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - uCenter) / length(uCenter);
+  float radius = length(p);
+  float depth = log2(max(radius, 0.01));
+
+  // Bend the walls rather than rotating a flat plate. Parallax goes to zero at the dial.
+  float angle = 0.67 * depth + 0.28 * sin(2.3 * depth - uTime * 0.47);
+  p -= uPointer * radius * radius * 0.065;
+  vec2 q = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * p;
+
+  // A sixth-power superellipse gives rounded corners with no angular branch cut.
+  vec2 square = q * q;
+  vec2 sixth = square * square * square;
+  float wall = log2(max(sixth.x + sixth.y, 1e-12)) / 6.0;
+
+  // Shift half a period behind the crest, keeping the echo's edges in focus.
+  float wave = radius - mix(0.12, 1.24, uHit);
+  float echo = smoothstep(-0.20, -0.11, wave) * (1.0 - smoothstep(-0.04, 0.04, wave));
+  float phase = 7.0 * wall - uTime * 0.46 - 0.5 * echo;
+  float aa = max(0.5 * fwidth(phase), 0.0001);
+  float edge = abs(fract(phase) - 0.5) - 0.25;
+  float band = smoothstep(-aa, aa, edge);
+  band = mix(band, 0.5, smoothstep(0.14, 0.35, aa));
+
+  float crest = 1.0 - smoothstep(0.012, 0.045, abs(wave));
+  float light = 1.0 - smoothstep(0.002, 0.008, abs(wave - 0.051));
+  vec3 base = mix(ink, paper, band);
+  color = vec4(mix(base, lime, max(light, crest * (0.24 + 0.76 * band))), 1.0);
+}`;
+
+const link = (gl: WebGL2RenderingContext) => {
+  const program = gl.createProgram();
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+
+  if (!program || !vs || !fs) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    gl.deleteProgram(program);
+
+    return;
+  }
+
+  gl.shaderSource(vs, vertex);
+  gl.shaderSource(fs, fragment);
+  gl.compileShader(vs);
+  gl.compileShader(fs);
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+  gl.detachShader(program, vs);
+  gl.detachShader(program, fs);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+
+    return;
+  }
+
+  return program;
+};
+
+export const createShader49 = (win: Window, request: () => void) => {
+  const doc = win.document;
+  const canvas = doc.createElement("canvas");
+
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    depth: false,
+  });
+
+  if (!gl) {
+    return;
+  }
+
+  const program = link(gl);
+
+  if (!program) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+
+    return;
+  }
+
+  gl.useProgram(program);
+  const center = gl.getUniformLocation(program, "uCenter");
+  const pointer = gl.getUniformLocation(program, "uPointer");
+  const time = gl.getUniformLocation(program, "uTime");
+  const hit = gl.getUniformLocation(program, "uHit");
+  const resize = new ResizeObserver(request);
+  let previous = 0;
+  let elapsed = 0;
+  let disposed = false;
+  let active = false;
+
+  const visibility = () => {
+    previous = 0;
+    request();
+  };
+
+  const destroy = () => {
+    if (disposed) {
+      return;
+    }
+
+    disposed = true;
+    active = false;
+    resize.disconnect();
+    doc.removeEventListener("visibilitychange", visibility);
+    canvas.removeEventListener("webglcontextlost", destroy);
+    delete canvas.parentElement?.dataset["shader"];
+    canvas.remove();
+
+    if (!gl.isContextLost()) {
+      gl.useProgram(null);
+      gl.deleteProgram(program);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  };
+
+  doc.addEventListener("visibilitychange", visibility);
+  canvas.addEventListener("webglcontextlost", destroy);
+  resize.observe(canvas);
+
+  const render = ({ t, still, x, y, hit: age }: ThemeFrame) => {
+    const art = doc.querySelector(".story-art");
+
+    if (disposed || doc.hidden || !art) {
+      active = false;
+
+      return;
+    }
+
+    active = !still;
+
+    if (canvas.parentElement !== art) {
+      delete canvas.parentElement?.dataset["shader"];
+      art.append(canvas);
+    }
+
+    const ratio = Math.min(win.devicePixelRatio || 1, 2);
+    const bounds = art.getBoundingClientRect();
+    const width = Math.round(bounds.width * ratio);
+    const height = Math.round(bounds.height * ratio);
+
+    if (!width || !height) {
+      return;
+    }
+
+    if (width !== canvas.width || height !== canvas.height) {
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+    }
+
+    if (previous && !still) {
+      elapsed += Math.min(t - previous, 64) / 1000;
+    }
+
+    previous = still ? 0 : t;
+    gl.uniform2f(center, width / 2, height / 2);
+    gl.uniform1f(time, elapsed);
+    gl.uniform1f(hit, still ? 1 : Math.min(age / 680, 1));
+    gl.uniform2f(pointer, x, -y);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    art.toggleAttribute("data-shader", true);
+  };
+
+  return {
+    render,
+    destroy,
+    get active() {
+      return active;
+    },
+  };
+};

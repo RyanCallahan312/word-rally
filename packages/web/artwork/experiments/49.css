@@ -14,6 +14,7 @@ body {
   overflow-x: clip;
 }
 .room {
+  --header: clamp(58px, 9vh, 90px);
   --dial: min(23vw, 44vh);
   width: min(1180px, 94%);
   padding-bottom: 10px;
@@ -105,14 +106,6 @@ body {
 .phone .rack button.tile:enabled:active {
   translate: 0 3px;
 }
-[data-hit] .board:not(.done) .tile {
-  animation: bounce49 0.38s calc(7ms * var(--index, 0)) ease-out;
-}
-@keyframes bounce49 {
-  45% {
-    translate: 0 -9px;
-  }
-}
 
 header {
   color: var(--cream);
@@ -171,7 +164,7 @@ header .link {
 }
 .countdown strong {
   position: absolute;
-  top: calc(50dvh - clamp(58px, 9vh, 90px));
+  top: calc(50dvh - var(--header));
   translate: 0 -50%;
   width: var(--dial);
   aspect-ratio: 1;
@@ -291,8 +284,7 @@ input {
   color: #d5d5cc;
 }
 .slot.found {
-  transform-origin: left center;
-  animation: reveal49 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+  animation: none;
   background: var(--yellow);
   color: var(--ink);
 }
@@ -324,44 +316,17 @@ input {
 .phone .track {
   background: #191916;
 }
-/* Both plates turn around the dial. Pointer motion changes their relative
-   angles without moving the vanishing point. */
 .story-art {
   background: var(--ink);
 }
-.story-art::before,
-.story-art > i:first-child {
-  content: "";
+.story-art:not([data-shader]) {
+  background: var(--ink) url("/art/v49-tunnel.svg") center / cover;
+}
+.story-art > canvas {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  aspect-ratio: 1;
-}
-.story-art::before {
-  width: 145vmax;
-  background: url("/art/v49-tunnel.svg") center / contain;
-  rotate: calc(var(--mx, 0) * 6deg);
-  animation:
-    turn49 56s linear infinite,
-    breathe49 6s ease-in-out infinite alternate;
-}
-.story-art > i:first-child {
-  width: calc(var(--dial) * 1.53);
-  background: url("/art/v49-rings.svg") center / contain;
-  rotate: calc(var(--my, 0) * -8deg - var(--story) * 48deg);
-  transition: rotate 0.65s ease-out;
-  animation: turn49 36s linear infinite reverse;
-}
-@keyframes turn49 {
-  to {
-    transform: rotate(1turn);
-  }
-}
-@keyframes breathe49 {
-  to {
-    scale: 1.085;
-  }
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .story-art::after {
   content: "";
@@ -394,6 +359,9 @@ input {
   color: var(--yellow);
   border: 2px solid var(--yellow);
 }
+.board:not(.done) .timer.urgent {
+  border-color: var(--yellow);
+}
 .timer.urgent::first-line {
   font-size: 0.5em;
   letter-spacing: 0;
@@ -405,32 +373,36 @@ input {
 .member .avatar {
   color: var(--ink);
 }
+.room:not(.small):has(.countdown),
+.room:has(.board) {
+  width: 100%;
+}
+.room:has(.board) {
+  padding-bottom: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: var(--header) minmax(calc(100dvh - var(--header)), auto);
+  align-items: center;
+}
+.room:has(.board.done) {
+  overflow: clip;
+}
+.room:has(.board) .story-art {
+  position: absolute;
+  top: var(--header);
+}
 @media (min-width: 930px) {
   .room:not(.small) {
     width: 100%;
     padding-bottom: 0;
-    --header: clamp(58px, 9vh, 90px);
     --panel: 46vw;
   }
   .room:not(.small) header {
     padding-inline: 4vw;
   }
-  .room:not(.small):has(.board) {
-    position: relative;
-    display: grid;
-    grid-template-columns: 100%;
-    grid-template-rows: var(--header) minmax(calc(100dvh - var(--header)), auto);
-    align-items: center;
-  }
-  .room:has(.board) .story-art {
-    position: absolute;
-    top: var(--header);
-  }
   .room:has(.board:not(.done)) .story-art {
     width: var(--panel);
-  }
-  .room:has(.board:not(.done)) .story-art::before {
-    width: max(76vw, 114vh);
   }
   .board.done {
     width: min(92%, 1180px);
@@ -459,21 +431,6 @@ input {
     border: 1vw double var(--ink);
     box-shadow: 0 0 0 0.9vw var(--ink);
   }
-  .board:not(.done) .timer.urgent {
-    border-color: var(--yellow);
-  }
-  .board .timer::after {
-    content: "";
-    position: absolute;
-    inset: -13%;
-    border-radius: 50%;
-    border: 0.52vw solid var(--yellow);
-    opacity: var(--charge);
-    transition: opacity 0.35s;
-  }
-  [data-hit] .board .timer::after {
-    animation: pulse49 0.45s ease-out;
-  }
   .board:not(.done) .rack {
     margin: 4vh auto 3.5vh;
     gap: 0.9vw;
@@ -500,14 +457,29 @@ input {
     text-align: right;
   }
 }
-@keyframes pulse49 {
-  from {
-    scale: 0.95;
-    opacity: 1;
+@media (max-width: 929px) {
+  .room:has(.board) {
+    --panel: min(30dvh, 62vw);
   }
-  to {
-    scale: 1.45;
-    opacity: 0;
+  .room:has(.board:not(.done)) .story-art {
+    height: var(--panel);
+  }
+  .board.done {
+    width: 94%;
+    margin: auto;
+  }
+  .board:not(.done) {
+    align-self: start;
+    margin: var(--panel) 0 0;
+  }
+  .board:not(.done) .timer {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--header) + var(--panel) / 2);
+    translate: -50% -50%;
+    font-size: calc(var(--panel) * 0.18);
+    border: 4px double var(--ink);
+    box-shadow: 0 0 0 4px var(--ink);
   }
 }
 @media (max-width: 780px) {
@@ -565,19 +537,7 @@ input {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .story-art::before,
-  .story-art > i:first-child {
-    rotate: none;
-  }
   .rack .tile {
     --tilt: rotateX(13deg) rotateY(21deg);
-  }
-}
-@keyframes reveal49 {
-  from {
-    transform: perspective(500px) rotateY(-78deg);
-  }
-  70% {
-    transform: perspective(500px) rotateY(5deg);
   }
 }

@@ -1,6 +1,7 @@
 import { Array as Arr, Effect } from "effect";
 
 import type { createSculpture } from "./sculpture.ts";
+import { createShader49 } from "./shader49.ts";
 import type { Numbered } from "./surface.ts";
 
 type Renderer = ReturnType<typeof createSculpture>;
@@ -86,14 +87,16 @@ const coordinates = (win: Window) => {
 const layout = ".stats, .rack, .tile, .clue, .slots, .slot";
 const finish = { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
-const scaleRatio = (first: number, last: number) =>
-  Math.max(0.5, Math.min(2, first / last));
+const tileScale = (first: DOMRect, last: DOMRect) => {
+  const x = first.width / last.width;
+  const y = first.height / last.height;
+
+  return Math.abs(x / y - 1) > 0.05 ? 1 : Math.max(0.5, Math.min(2, x));
+};
 
 const invert = (first: DOMRect, last: DOMRect) => ({
   x: first.left - last.left + (first.width - last.width) / 2,
   y: first.top - last.top + (first.height - last.height) / 2,
-  sx: scaleRatio(first.width, last.width),
-  sy: scaleRatio(first.height, last.height),
 });
 
 const capture = (board: Element) => {
@@ -127,25 +130,17 @@ const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
   const animations: Animation[] = [];
 
   for (const { node, start, end } of boxes) {
-    const delta = invert(start, end);
     const parent = boxes.find((box) => box.node === node.parentElement);
-
-    if (parent) {
-      // Why: the parent already moves its children. Invert only the residual in local space.
-      const group = invert(parent.start, parent.end);
-      const from = invert(start, parent.start);
-      const to = invert(end, parent.end);
-      delta.x = from.x / group.sx - to.x;
-      delta.y = from.y / group.sy - to.y;
-      delta.sx /= group.sx;
-      delta.sy /= group.sy;
-    }
-
-    const { x, y, sx, sy } = delta;
+    // Why: ancestors only translate. Subtract their full movement once, in screen pixels.
+    const group = parent ? invert(parent.start, parent.end) : { x: 0, y: 0 };
+    const delta = invert(start, end);
+    const x = delta.x - group.x;
+    const y = delta.y - group.y;
+    const scale = node.matches(".tile") ? tileScale(start, end) : 1;
 
     // Why: keep the incoming roster below the moving last row, even on tall boards.
     if (node === slots && results) {
-      const offset = y + ((sy - 1) * end.height) / 2;
+      const offset = y + (start.height - end.height) / 2;
 
       if (offset > 0) {
         animations.push(
@@ -157,19 +152,15 @@ const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
       }
     }
 
-    if (
-      Math.max(Math.abs(x), Math.abs(y), Math.abs(sx - 1), Math.abs(sy - 1)) >
-      0.001
-    ) {
-      animations.push(
-        node.animate(
-          [
-            { translate: `${x}px ${y}px`, scale: `${sx} ${sy}` },
-            { translate: "none", scale: "none" },
-          ],
-          { ...finish, composite: "add" }
-        )
-      );
+    if (Math.max(Math.abs(x), Math.abs(y), Math.abs(scale - 1)) > 0.001) {
+      const translate = [`${x}px ${y}px`, "none"];
+
+      const frames =
+        scale === 1
+          ? { translate }
+          : { translate, scale: [String(scale), "none"] };
+
+      animations.push(node.animate(frames, { ...finish, composite: "add" }));
     }
   }
 
@@ -245,7 +236,10 @@ const watchBoard = (win: Window) => {
   };
 };
 
-const animate = (win: Window, renderer?: Renderer) => {
+const animate = (
+  win: Window,
+  create?: (request: () => void) => Renderer | undefined
+) => {
   const doc = win.document;
   const root = doc.documentElement;
   const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
@@ -325,6 +319,7 @@ const animate = (win: Window, renderer?: Renderer) => {
     token ??= win.requestAnimationFrame(draw);
   };
 
+  const renderer = create?.(request);
   const close = pointer.listen(request);
 
   // Why: CSS-only themes sleep between input, board changes and short animation bursts.
@@ -381,27 +376,37 @@ const load = Effect.tryPromise({
   catch: () => "Renderer unavailable" as const,
 });
 
-export const browserScreen = (win: Window) => ({
-  attach: (theme: Numbered) => {
-    const sheet = win.document.createElement("link");
-    sheet.rel = "stylesheet";
-    sheet.href = `/theme-${theme}.css`;
-    win.document.head.append(sheet);
+export const browserScreen = (win: Window) => {
+  let current: Numbered | undefined;
 
-    const stop = watchBoard(win);
+  return {
+    attach: (theme: Numbered) => {
+      current = theme;
+      const sheet = win.document.createElement("link");
+      sheet.rel = "stylesheet";
+      sheet.href = `/theme-${theme}.css`;
+      win.document.head.append(sheet);
 
-    return () => {
-      stop();
-      sheet.remove();
-    };
-  },
-  animate: () => animate(win),
-  load: load.pipe(
-    Effect.map(
-      ({ createSculpture }) =>
-        (id: number) =>
-          animate(win, createSculpture(id, win.document))
+      const stop = watchBoard(win);
+
+      return () => {
+        stop();
+        sheet.remove();
+        current = undefined;
+      };
+    },
+    animate: () =>
+      animate(
+        win,
+        current === "49" ? (request) => createShader49(win, request) : undefined
+      ),
+    load: load.pipe(
+      Effect.map(
+        ({ createSculpture }) =>
+          (id: number) =>
+            animate(win, () => createSculpture(id, win.document))
+      ),
+      Effect.orElseSucceed(() => null)
     ),
-    Effect.orElseSucceed(() => null)
-  ),
-});
+  };
+};

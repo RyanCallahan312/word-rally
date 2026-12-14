@@ -474,15 +474,13 @@ header span {
 [data-flip] .board.done :is(.rack, .tile, .slots, .slot, .slot b) {
   transition: none;
 }
-/* Unfold into the space vacated by the last row, without extending the page. */
 [data-flip] .board.done .results {
-  transform-origin: top;
   animation-name: results-unfold;
 }
 @keyframes results-unfold {
   from {
     opacity: 0;
-    scale: 1 0.5;
+    translate: 0 10px;
   }
 }
 /* Let Classic grow to the roster's intrinsic height, including wrapped rows. */
