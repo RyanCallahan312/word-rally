@@ -3,7 +3,9 @@
 :root {
   --display: bold 1.6rem/1 Georgia, serif;
   --alert: #9b2522;
-  --atlas: url("/art/v63-scene.webp");
+  --backdrop: url("/art/v63-bg.webp");
+  --lead: url("/art/v63-fg1.webp");
+  --accent: url("/art/v63-fg2.webp");
   --paper: #522622;
   --night: #fff6da;
   --edge: #d69155;
@@ -14,17 +16,9 @@
     radial-gradient(ellipse at 96% 0, #ff949a, transparent 45%),
     radial-gradient(ellipse at 6% 90%, #efb882, transparent 50%), #fff1ca;
   --cut: 24px;
-  --title: "Sunfox";
-  --intro: "Among the petals";
-  --first: "A spirit stirs";
-  --half: "The shrine path";
-  --goal: "Nine tails";
-  --bonus: "Sunward";
 }
 
 .room header b,
-.story-art::before,
-.story-art::after,
 .rack .tile,
 .slot b {
   font-family: Georgia, serif;
@@ -46,18 +40,6 @@
   outline: 1px solid #d69155;
   outline-offset: 4px;
   border-radius: 18px;
-}
-.story-art::before,
-.story-art::after {
-  border-radius: 10px;
-  clip-path: none;
-  padding: 0.46em 0.8em;
-}
-.story-art::before {
-  inset: 7px 7px auto auto;
-}
-.story-art::after {
-  inset: auto auto 7px 7px;
 }
 .room[data-scene="1"] .story-art i:first-child {
   box-shadow: inset 0 0 58px 10px #ffbd45a6;
@@ -137,4 +119,37 @@
 }
 .room .countdown strong {
   -webkit-text-stroke-color: #fff1c0;
+}
+
+.story-art > i:nth-child(1) {
+  --lead-origin: 55% 86%;
+  --lead-time: 2.1s;
+  --lead-move: scale(1.012, 1.035);
+  --accent-time: 2.8s;
+  --accent-move: translate3d(0.8%, -2.5%, 0) rotate(1.2deg);
+}
+.story-art > i:nth-child(2) {
+  --pan: translate3d(-1%, 0, 0) scale(1.06);
+  --lead-origin: 53% 52%;
+  --lead-time: 1.95s;
+  --lead-move: translate3d(1.25%, -1.85%, 0) rotate(-1.25deg) scale(1.02);
+  --accent-origin: 8% 64%;
+  --accent-move: translate3d(-1.2%, 0, 0) rotate(0.8deg) scale(1.025);
+}
+.story-art > i:nth-child(3) {
+  --lead-time: 3s;
+  --lead-move: scale(1.015, 1.032);
+  --accent-origin: 51% 22%;
+  --accent-time: 2s;
+  --accent-move: scale(1.085);
+}
+.story-art > i:nth-child(4) {
+  --pan: translate3d(-1.2%, 0.6%, 0) scale(1.06);
+  --lead-origin: 52% 35%;
+  --lead-move: translate3d(1.25%, -2%, 0) rotate(-1.3deg) scale(1.015);
+  --accent-time: 3.9s;
+  --accent-move: translate3d(-2.5%, 2.4%, 0) rotate(-1.7deg);
+}
+.story-art > i:nth-child(3)::before {
+  z-index: 1;
 }

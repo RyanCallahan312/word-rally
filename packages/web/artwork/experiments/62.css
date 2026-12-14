@@ -1,7 +1,9 @@
 /* Last Train Curse | A subway exorcist breaks a masked apparition’s spell before the first train of the morning. */
 @import url("/art/anime.css");
 :root {
-  --atlas: url("/art/v62-scene.webp");
+  --backdrop: url("/art/v62-bg.webp");
+  --lead: url("/art/v62-fg1.webp");
+  --accent: url("/art/v62-fg2.webp");
   --paper: #f1e8ff;
   --night: #160d28;
   --edge: #7540a8;
@@ -24,12 +26,6 @@
     );
   --right3d: #6325a2;
   --cut: 4px;
-  --title: "Last Train Curse";
-  --intro: "End of the line";
-  --first: "Hollow signal";
-  --half: "Seal the platform";
-  --goal: "Mask breaker";
-  --bonus: "First light";
 }
 
 @media (min-width: 801px) {
@@ -66,11 +62,6 @@
     rotate: -360deg;
   }
 }
-.story-art::before,
-.story-art::after {
-  font-style: normal;
-  letter-spacing: 0.09em;
-}
 .room .board .stats,
 .room .phone {
   border-bottom: 3px solid var(--spark);
@@ -96,4 +87,36 @@
 }
 .room .rack button.tile:enabled:active {
   transform: translateY(2px) rotateX(12deg) rotateY(-8deg);
+}
+
+.story-art > i:nth-child(1) {
+  --lead-origin: 15% 67%;
+  --lead-move: translate3d(0.5%, -0.5%, 0) rotate(1deg) scale(1.018);
+  --accent-origin: 84% 44%;
+  --accent-move: translate3d(-1%, -1.6%, 0) rotate(-1.4deg) scale(1.035);
+}
+.story-art > i:nth-child(2) {
+  --pan-time: 4s;
+  --pan: scale(1.08);
+  --lead-move: translate3d(0, -1.4%, 0) scale(1.02);
+  --accent-time: 2.2s;
+  --accent-move: rotate(1.8deg) scale(1.04);
+}
+.story-art > i:nth-child(3) {
+  --pan-time: 1.8s;
+  --pan: scale(1.075);
+  --lead-origin: 22% 91%;
+  --lead-time: 1.2s;
+  --lead-move: translate3d(-0.7%, 0, 0) rotate(-1.4deg) scale(1.018);
+  --accent-origin: 73% 40%;
+  --accent-time: 1.05s;
+  --accent-move: translate3d(1.9%, -1%, 0) rotate(1.8deg) scale(1.025);
+  --accent-tremor: tremor61 0.19s;
+}
+.story-art > i:nth-child(4) {
+  --pan: translate3d(0.9%, 0, 0) scale(1.055);
+  --lead-time: 3.5s;
+  --lead-move: rotate(-1deg) scale(1.02);
+  --accent-time: 4.6s;
+  --accent-move: translate3d(0.9%, -2.4%, 0) rotate(1deg);
 }

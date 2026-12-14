@@ -1,7 +1,9 @@
 /* Scarlet Vow | Two rivals duel in a bamboo grove, trading ink and fire before a final bow. */
 @import url("/art/anime.css");
 :root {
-  --atlas: url("/art/v64-scene.webp");
+  --backdrop: url("/art/v64-bg.webp");
+  --lead: url("/art/v64-fg1.webp");
+  --accent: url("/art/v64-fg2.webp");
   --paper: #fff9f0;
   --night: #171415;
   --edge: #625753;
@@ -19,12 +21,6 @@
       #242021 51.1%
     );
   --cut: 0;
-  --title: "Scarlet Vow";
-  --intro: "The challenge";
-  --first: "No retreat";
-  --half: "First strike";
-  --goal: "Scarlet impact";
-  --bonus: "Mutual respect";
 }
 
 @media (min-width: 801px) {
@@ -37,8 +33,7 @@
   }
 }
 .room header b,
-.room .slot b,
-.story-art::after {
+.room .slot b {
   font-style: italic;
   letter-spacing: 0.04em;
   font-weight: 1000;
@@ -109,4 +104,41 @@
 .room .countdown strong {
   color: white;
   -webkit-text-stroke-color: #070708;
+}
+
+.story-art > i:nth-child(1) {
+  --lead-origin: 18% 72%;
+  --lead-move: rotate(1deg) scale(1.02);
+  --accent-origin: 83% 74%;
+  --accent-move: rotate(-1.2deg) scale(1.02);
+}
+.story-art > i:nth-child(2) {
+  --pan-time: 2.5s;
+  --pan: scale(1.08);
+  --lead-time: 1.5s;
+  --lead-origin: 8% 76%;
+  --lead-move: translate3d(1.2%, -0.6%, 0) rotate(1.1deg) scale(1.025);
+  --accent-origin: 88% 68%;
+  --accent-time: 1.65s;
+  --accent-move: translate3d(-1.3%, -1%, 0) rotate(-1.3deg) scale(1.025);
+}
+.story-art > i:nth-child(3) {
+  --pan-time: 1.25s;
+  --pan: scale(1.088);
+  --lead-origin: 45% 44%;
+  --lead-time: 0.85s;
+  --lead-move: translate3d(0.95%, -0.3%, 0) rotate(1deg) scale(1.026);
+  --accent-origin: 55% 44%;
+  --accent-time: 0.92s;
+  --accent-move: translate3d(-1%, 0.4%, 0) rotate(-1deg) scale(1.028);
+  --lead-tremor: tremor61 0.24s;
+  --accent-tremor: tremor61 0.21s;
+}
+.story-art > i:nth-child(4) {
+  --lead-origin: 27% 94%;
+  --lead-time: 3.6s;
+  --lead-move: translate3d(0, 1.15%, 0) rotate(1.7deg);
+  --accent-origin: 72% 94%;
+  --accent-time: 3.9s;
+  --accent-move: translate3d(0, 1.25%, 0) rotate(-1.6deg);
 }

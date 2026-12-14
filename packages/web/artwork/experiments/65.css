@@ -1,7 +1,9 @@
 /* Burning Orbit | A stranded pilot threads an asteroid field and dives through a wormhole to get home. */
 @import url("/art/anime.css");
 :root {
-  --atlas: url("/art/v65-scene.webp");
+  --backdrop: url("/art/v65-bg.webp");
+  --lead: url("/art/v65-fg1.webp");
+  --accent: url("/art/v65-fg2.webp");
   --paper: #e0fcff;
   --night: #0c1639;
   --edge: #4061ae;
@@ -15,12 +17,6 @@
       100px,
     radial-gradient(ellipse at 60% 25%, #32317d, transparent 62%), #080f2b;
   --cut: 13px;
-  --title: "Burning Orbit";
-  --intro: "Pilot adrift";
-  --first: "Signal acquired";
-  --half: "Gate approach";
-  --goal: "Warp speed";
-  --bonus: "Home at last";
 }
 
 .room .board .stats {
@@ -33,9 +29,7 @@
   box-shadow: 0.18em 0 var(--spark);
 }
 .room .timer,
-.room .meter,
-.story-art::before,
-.story-art::after {
+.room .meter {
   font-family:
     ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono",
     monospace;
@@ -107,4 +101,44 @@
   translate: 0 -5px;
   background: var(--spark);
   color: var(--blot);
+}
+
+.story-art > i:nth-child(1) {
+  --lead-origin: 27% 69%;
+  --lead-time: 2.2s;
+  --lead-move: translate3d(0.5%, 0.55%, 0) rotate(-0.95deg) scale(1.017);
+  --accent-time: 5s;
+  --accent-move: translate3d(-1.35%, 1.6%, 0) rotate(1.2deg);
+  --lead-tremor: tremor61 0.43s;
+}
+.story-art > i:nth-child(2) {
+  --pan: translate3d(-0.8%, 0.6%, 0) scale(1.06);
+  --lead-origin: 52% 56%;
+  --lead-time: 2.4s;
+  --lead-move: translate3d(1.45%, -1.2%, 0) rotate(-1.8deg) scale(1.025);
+  --accent-origin: 80% 29%;
+  --accent-time: 6.5s;
+  --accent-move: rotate(6deg) scale(1.08);
+}
+.story-art > i:nth-child(3) {
+  --pan-time: 1.45s;
+  --pan: scale(1.1);
+  --lead-origin: 52% 45%;
+  --lead-time: 1.1s;
+  --lead-move: translate3d(-0.45%, 1.2%, 0) rotate(1.45deg) scale(1.03);
+  --accent-time: 0.95s;
+  --accent-move: scale(1.13);
+  --lead-tremor: tremor61 0.18s;
+}
+.story-art > i:nth-child(4) {
+  --pan: translate3d(0.65%, 0.6%, 0) scale(1.055);
+  --lead-origin: 33% 80%;
+  --lead-time: 3.1s;
+  --lead-move: translate3d(0, -0.45%, 0) rotate(0.85deg) scale(1.015);
+  --accent-origin: 76% 43%;
+  --accent-time: 6s;
+  --accent-move: translate3d(-0.9%, 1.2%, 0) rotate(-1.25deg) scale(1.035);
+}
+.story-art > i:nth-child(-n + 4)::before {
+  z-index: 1;
 }

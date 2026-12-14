@@ -1,7 +1,9 @@
 /* Cityfall | Two titans tear through the harbor as a blue shock wave breaks the siege. */
 @import url("/art/anime.css");
 :root {
-  --atlas: url("/art/v61-scene.webp");
+  --backdrop: url("/art/v61-bg.webp");
+  --lead: url("/art/v61-fg1.webp");
+  --accent: url("/art/v61-fg2.webp");
   --paper: #dffffa;
   --night: #0c1829;
   --edge: #35617c;
@@ -12,12 +14,6 @@
     repeating-linear-gradient(115deg, #151c3440 0 7px, transparent 7px 38px),
     radial-gradient(ellipse at 5% 50%, #124361, transparent 70%), #060d1b;
   --cut: 0;
-  --title: "Cityfall";
-  --intro: "Harbor alarm";
-  --first: "Titans inbound";
-  --half: "Collision course";
-  --goal: "Shock wave";
-  --bonus: "King of the bay";
 }
 
 .room header b::before,
@@ -67,4 +63,39 @@
   transform: translateY(-5px) rotateX(14deg) rotateY(-9deg) skew(-6deg);
   background-color: var(--spark);
   color: var(--blot);
+}
+
+.story-art > i:nth-child(1) {
+  --lead-origin: 12% 64%;
+  --lead-move: translate3d(0.8%, -0.6%, 0) rotate(1deg) scale(1.025);
+  --accent-origin: 90% 31%;
+  --accent-move: translate3d(-1%, 1.2%, 0) rotate(-1.3deg) scale(1.022);
+}
+.story-art > i:nth-child(2) {
+  --pan-time: 2.4s;
+  --pan: scale(1.08);
+  --lead-origin: 8% 40%;
+  --lead-time: 1.35s;
+  --lead-move: translate3d(1.25%, 0.6%, 0) rotate(-1.1deg) scale(1.03);
+  --accent-origin: 91% 38%;
+  --accent-time: 1.55s;
+  --accent-move: translate3d(-1.25%, 0.8%, 0) rotate(1.2deg) scale(1.03);
+}
+.story-art > i:nth-child(3) {
+  --pan-time: 1.6s;
+  --pan: scale(1.09);
+  --lead-origin: 38% 48%;
+  --lead-time: 1.2s;
+  --lead-move: translate3d(-1.5%, -1%, 0) rotate(-1.3deg);
+  --accent-time: 1.7s;
+  --accent-move: translate3d(1.7%, -2.1%, 0) rotate(-1.6deg);
+}
+.story-art > i:nth-child(4) {
+  transform-origin: 50% 18%;
+  --pan: translate3d(0.7%, 0.25%, 0) scale(1.05);
+  --lead-origin: 45% 23%;
+  --lead-move: translate3d(0, -0.9%, 0) scale(1.018);
+  --accent-origin: 90% 14%;
+  --accent-time: 4s;
+  --accent-move: translate3d(1.6%, -2.5%, 0) rotate(1.8deg) scale(0.94);
 }

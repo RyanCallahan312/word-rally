@@ -239,8 +239,8 @@ header span {
 .results .primary {
   font-size: 1.25rem;
 }
-/* The illustrations share one per-theme atlas. The individual shots stay
-   still, while foreground effects animate independently of the cuts. */
+/* Each shot uses the same quadrant on all three atlases. Move the camera
+   with the parent so both cutouts track it even mid-wipe. */
 .story-art {
   background: var(--night);
   border-radius: var(--cut);
@@ -251,12 +251,14 @@ header span {
   inset: 0;
 }
 .story-art > i:nth-child(-n + 4) {
+  --play: paused;
   inset: 50% auto auto 50%;
   width: 100%;
   aspect-ratio: 16 / 9;
   translate: -50% -50%;
-  background-image: var(--atlas);
-  background-size: 202% 202%;
+  background-image: var(--backdrop);
+  background-size: 200% 200%;
+  transform: scale(1.015);
   opacity: 0;
   clip-path: polygon(0 0, 0 0, -40% 100%, 0 100%);
   /* Hold the outgoing cel until the diagonal wipe covers it. */
@@ -264,22 +266,91 @@ header span {
     opacity 0s 0.36s,
     clip-path 0s 0.36s;
 }
-.story-art > i:nth-child(1) {
-  background-position: 0.3% 0.3%;
+.story-art > i:nth-child(-n + 4)::before,
+.story-art > i:nth-child(-n + 4)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-size: inherit;
+  background-position: inherit;
+}
+.story-art > i:nth-child(-n + 4)::before {
+  background-image: var(--lead);
+  transform-origin: var(--lead-origin, 50% 85%);
+}
+.story-art > i:nth-child(-n + 4)::after {
+  background-image: var(--accent);
+  transform-origin: var(--accent-origin, center);
 }
 .story-art > i:nth-child(2) {
-  background-position: 99.7% 0.3%;
+  background-position: right top;
 }
 .story-art > i:nth-child(3) {
-  background-position: 0.3% 99.7%;
+  background-position: left bottom;
 }
 .story-art > i:nth-child(4) {
-  background-position: 99.7% 99.7%;
+  background-position: right bottom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story-art > i:nth-child(-n + 4) {
+    animation: camera61 var(--pan-time, 6s) ease-in-out infinite alternate
+      var(--play);
+  }
+  .story-art > i:nth-child(-n + 4)::before {
+    translate: calc(var(--mx, 0) * 0.55%) calc(var(--my, 0) * 0.65%);
+    animation:
+      lead61 var(--lead-time, 2.6s) ease-in-out infinite alternate var(--play),
+      var(--lead-tremor, none) ease-in-out infinite alternate var(--play);
+  }
+  .story-art > i:nth-child(-n + 4)::after {
+    translate: calc(var(--mx, 0) * -0.4%) calc(var(--my, 0) * -0.5%);
+    animation:
+      accent61 var(--accent-time, 3.3s) ease-in-out infinite alternate
+        var(--play),
+      var(--accent-tremor, none) ease-in-out infinite alternate var(--play),
+      var(--kick, none) 0.44s ease-out;
+  }
+  [data-hit] .story-art {
+    --kick: kick61;
+  }
+}
+@keyframes camera61 {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: var(--pan, translate3d(-0.65%, 0.5%, 0) scale(1.06));
+  }
+}
+@keyframes lead61 {
+  to {
+    transform: var(--lead-move);
+  }
+}
+@keyframes accent61 {
+  to {
+    transform: var(--accent-move);
+  }
+}
+/* A small secondary roll rides over the main pose during turbulence. */
+@keyframes tremor61 {
+  from {
+    rotate: -0.12deg;
+  }
+  to {
+    rotate: 0.12deg;
+  }
+}
+@keyframes kick61 {
+  30% {
+    scale: 1.018;
+  }
 }
 .room:is([data-scene="0"], [data-scene="1"]) .story-art i:first-child,
 .room[data-scene="2"] .story-art i:nth-child(2),
 .room[data-scene="3"] .story-art i:nth-child(3),
 .room[data-scene="4"] .story-art i:nth-child(4) {
+  --play: running;
   z-index: 1;
   opacity: 1;
   clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%);
@@ -301,9 +372,6 @@ header span {
 .story-art > i:nth-child(5),
 .story-art > i:nth-child(6) {
   z-index: 2;
-}
-.story-art > i:nth-child(5) {
-  background: linear-gradient(transparent 70%, #0009);
 }
 .story-art > i:nth-child(6) {
   /* Both patterns tile exactly over the 174 × 232px drift. */
@@ -348,49 +416,6 @@ header span {
     scale: 1.25;
   }
 }
-.story-art::before,
-.story-art::after {
-  position: absolute;
-  z-index: 3;
-  padding: 0.48em 0.9em;
-  font:
-    1000 italic clamp(12px, 1.5vw, 21px)/1 Nunito,
-    sans-serif;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.story-art::after {
-  content: var(--tag);
-  left: 0;
-  bottom: 0;
-  background: var(--spark);
-  color: var(--blot);
-  padding-right: 1.75em;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.85em) 100%, 0 100%);
-}
-.story-art::before {
-  content: var(--title);
-  background: var(--night);
-  color: var(--paper);
-  font-size: clamp(11px, 1.03vw, 17px);
-  right: 0;
-  top: 0;
-}
-.room {
-  --tag: var(--intro);
-}
-.room[data-scene="1"] {
-  --tag: var(--first);
-}
-.room[data-scene="2"] {
-  --tag: var(--half);
-}
-.room[data-scene="3"] {
-  --tag: var(--goal);
-}
-.room[data-scene="4"] {
-  --tag: var(--bonus);
-}
 .room:not(:has(.board, .controller, .ready)) .story-art {
   opacity: 0.28;
   filter: blur(4px);
@@ -402,10 +427,6 @@ header span {
 }
 .room:not(:has(.board, .controller, .ready)) .story-art > i:nth-child(-n + 4) {
   width: max(100%, calc(106dvh * 16 / 9));
-}
-.room:not(:has(.board, .controller, .ready)) .story-art::before,
-.room:not(:has(.board, .controller, .ready)) .story-art::after {
-  content: none;
 }
 .room .countdown strong {
   color: var(--spark);
@@ -522,10 +543,6 @@ header span {
   width: 100%;
   margin: 0 auto 10px;
 }
-.small .story-art::after,
-.small .story-art::before {
-  font-size: 0.65rem;
-}
 .small .card.phone {
   padding: 12px 10px;
 }
@@ -602,15 +619,24 @@ header span {
   .small .feedback {
     margin-top: 8px;
   }
+  /* Keep the full shot on short phones: a center crop cuts off the
+     victorious panther and the fleeing beetle at the top of the frame. */
+  .room.small:has(.controller) header {
+    height: 48px;
+  }
   .room.small:has(.controller) .story-art {
-    aspect-ratio: 2.35 / 1;
-    max-width: 100%;
+    max-width: max(40%, calc((100svh - 465px) * 16 / 9));
+    margin-bottom: 6px;
+  }
+  .small .phone .rack {
+    margin-block: 10px 12px;
+  }
+  .room.small .personal {
+    margin-top: 8px;
+    padding: 6px;
   }
   .room.small:has(.picker) .story-art {
     display: none;
-  }
-  .room.small .personal {
-    padding: 6px;
   }
 }
 @media (max-height: 520px) {
