@@ -1,6 +1,7 @@
 import { MutableHashMap, Option, Predicate } from "effect";
 import {
   CanvasTexture,
+  Color,
   CylinderGeometry,
   Group,
   Mesh,
@@ -56,7 +57,8 @@ const drawLabel = (
   doc: Document,
   letter: string,
   points: string,
-  ink: string
+  ink: string,
+  banner: string
 ) => {
   const pad = doc.createElement("canvas");
   pad.width = 384;
@@ -70,18 +72,31 @@ const drawLabel = (
   context.textBaseline = "middle";
   context.textAlign = "center";
   context.fillStyle = ink;
-  context.font = "238px Rally, sans-serif";
-  const fullWidth = points.length > 2;
-  context.fillText(letter, 188, fullWidth ? 165 : 190, 290);
-  context.font = "1000 78px Nunito, sans-serif";
+  context.font = "238px Rally, Nunito, sans-serif";
+  const decoy = points.length > 2;
 
-  if (fullWidth) {
-    context.fillStyle = "#ff91b9";
-    context.fillRect(24, 254, 336, 104);
-    context.fillStyle = "#211943";
-    context.fillText(points, 192, 307, 316);
+  const { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } =
+    context.measureText(letter);
+
+  // Why: Rally's Q extends into the points row at the normal cap height.
+  const scale = points ? Math.min(1, 172 / (ascent + descent)) : 1;
+  context.save();
+  context.translate(192, points ? 146 : 192);
+  context.scale(scale, scale);
+  context.fillText(letter, 0, (ascent - descent) / 2, 264);
+  context.restore();
+
+  if (decoy) {
+    context.fillStyle = banner;
+    context.beginPath();
+    context.roundRect(66, 248, 252, 86, 43);
+    context.fill();
+    context.font = "1000 72px Nunito, sans-serif";
+    context.fillStyle = ink;
+    context.fillText(points, 192, 292, 214);
   } else {
-    context.fillText(points, 304, 305, 116);
+    context.font = "1000 96px Nunito, sans-serif";
+    context.fillText(points, points.length === 2 ? 256 : 280, 294, 116);
   }
 
   const map = new CanvasTexture(pad);
@@ -114,6 +129,23 @@ export const createGeometry = (doc: Document) => {
             })
         )
       : color;
+
+  // Invariant: Each rack position owns its tint, even when two letters share a texture or coat.
+  const tint = (index: number, color: number, spent: number) => {
+    const paint = cached(
+      materials,
+      `tile:${index}`,
+      () => new MeshStandardMaterial({ color, roughness: 0.61 })
+    );
+
+    const from = new Color(color);
+    const to = new Color(spent);
+
+    return {
+      paint,
+      fade: (k: number) => paint.color.lerpColors(from, to, k),
+    };
+  };
 
   const mesh = (
     parent: Object3D,
@@ -253,10 +285,13 @@ export const createGeometry = (doc: Document) => {
     points: string,
     z: number,
     w: number,
-    ink: string
+    ink: string,
+    banner: string
   ) => {
-    const label = cached(materials, `label:${letter}:${points}:${ink}`, () =>
-      drawLabel(doc, letter, points, ink)
+    const label = cached(
+      materials,
+      `label:${letter}:${points}:${ink}:${banner}`,
+      () => drawLabel(doc, letter, points, ink, banner)
     );
 
     const plane = mesh(
@@ -287,7 +322,7 @@ export const createGeometry = (doc: Document) => {
     MutableHashMap.clear(geometries);
   };
 
-  return { badge, ball, cone, dispose, gem, ring, round };
+  return { badge, ball, cone, dispose, gem, ring, round, tint };
 };
 
 export type Geometry = ReturnType<typeof createGeometry>;

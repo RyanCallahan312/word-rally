@@ -1,7 +1,8 @@
 /* Mochi Mews | Six bouncy cat keys blink, swish their tails and tuck their paws as the team fills two bowls with sweets. */
 @import url("/art/objects.css");
 :root {
-  --paper: #542342;
+  --ink: #542342;
+  --paper: var(--ink);
   --sub: #913559;
   --memo: #621d48;
   --rail: #fff9e9;
@@ -44,31 +45,29 @@ header .link {
   gap: 6px;
   padding: 1vh 1.7vw;
 }
-.board .rack::before,
-.board .rack::after {
-  content: "";
-  width: 8%;
-  height: 33%;
-  border-radius: 56% 44% 44% 52%;
-  background: #ea699a;
-  position: absolute;
-  z-index: -1;
-  left: 3%;
-  top: -8%;
-  rotate: 40deg;
-  border: 4px solid #7b3652;
+.room-actions {
+  gap: 10px;
 }
-.board .rack {
-  position: relative;
-  isolation: isolate;
+:root:not([data-gl]) .rack .tile {
+  background: #ffe1a7;
+  border-radius: 32%;
+  box-shadow:
+    inset 0 -5px #54234220,
+    0 4px var(--edge);
 }
-.board .rack::after {
-  left: auto;
-  right: 3%;
-  rotate: -40deg;
+:root:not([data-gl]) .rack .tile:nth-child(3n + 2) {
+  background: #b7f2de;
 }
-.board .tile:nth-child(2n) {
-  translate: 0 -9px;
+:root:not([data-gl]) .rack .tile:nth-child(3n) {
+  background: #e1ccff;
+}
+:root:not([data-gl]) .rack .tile.decoy {
+  background: #ff9cb5;
+}
+:root:not([data-gl]) .rack .tile:disabled {
+  background: #eadbe2;
+  color: #755567;
+  box-shadow: none;
 }
 .slot,
 .done .slot {
@@ -76,13 +75,19 @@ header .link {
   background: var(--rail);
   box-shadow: 0 4px #b64874;
 }
-.slot.found:nth-child(odd) {
+.slot.found,
+.done .slot.found {
+  padding-inline-end: 1.5rem;
+  background: var(--win);
+}
+.slot.found:nth-child(odd),
+.done .slot.found:nth-child(odd) {
   background: #fff295;
 }
 .slot.found::after {
   content: "♥";
   position: absolute;
-  right: 10%;
+  right: 0.45rem;
   color: #bf3767;
 }
 .done .rack {

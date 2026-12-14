@@ -43,8 +43,23 @@
   transform: perspective(250px) rotateX(35deg);
   z-index: -1;
 }
-.board .tile:nth-child(2n) {
-  translate: 0 -9px;
+:root:not([data-gl]) .rack .tile {
+  background: linear-gradient(#a64e2a, #642a21);
+  border-color: #ffc668;
+  color: #fff3bb;
+  box-shadow:
+    inset 0 -5px #411822,
+    0 4px #221325;
+}
+:root:not([data-gl]) .rack .tile.decoy {
+  background: #80253a;
+  border-color: #ff9281;
+}
+:root:not([data-gl]) .rack .tile:disabled {
+  background: #443138;
+  border-color: #866454;
+  color: #cbb4a0;
+  box-shadow: none;
 }
 .board .stats h2,
 .clue,
@@ -92,7 +107,9 @@
   left: auto;
   right: 7%;
 }
-.done .rack {
+.board.done .rack {
+  width: fit-content;
+  max-width: 100%;
   margin: 2.4vh auto;
 }
 .track {
@@ -109,13 +126,23 @@
 .phone .tools button {
   background: #ffd293;
 }
-.phone .rack:has(.tile:nth-child(6):last-child),
-.phone .rack:has(.tile:nth-child(9)) {
-  margin-top: 24px;
-  row-gap: 15px;
-}
 .phone .rack {
-  background: radial-gradient(ellipse, #c75024, transparent 75%);
+  --rack-top: 24px;
+  --rack-row-gap: 15px;
+  background: linear-gradient(#e99847, #8f452d 35%, #55212a) bottom / 100% 9px
+    no-repeat;
+  border-radius: 6px;
+}
+.compose input {
+  background: #fff1ca;
+  border-color: var(--edge);
+  color: var(--ink);
+}
+button:disabled:not(.tile) {
+  background: #51383a;
+  border-color: #997358;
+  color: #dac2a3;
+  box-shadow: none;
 }
 .countdown strong {
   color: #ffe669;

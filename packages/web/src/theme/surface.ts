@@ -4,7 +4,7 @@ import type { Scope } from "effect";
 import { Subscription } from "effect/ui";
 
 import type { browserScreen } from "./browser.ts";
-import { hasSculpture, numberedThemes } from "./styles.ts";
+import { hasDepth, hasStory, hasSculpture, numberedThemes } from "./styles.ts";
 
 const isNumbered = Schema.is(Schema.Literals(numberedThemes));
 
@@ -35,7 +35,12 @@ export const present = Effect.fn("Theme.present")(function* present(
   if (hasSculpture(theme)) {
     const create = yield* screen.load;
     yield* own(create ? () => create(Number(theme)) : screen.animate);
-  } else if (Number(theme) >= 21) {
+  } else if (
+    hasDepth(theme) ||
+    hasStory(theme) ||
+    theme === "32" ||
+    theme === "33"
+  ) {
     yield* own(screen.animate);
   }
 

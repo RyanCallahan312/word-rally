@@ -17,21 +17,22 @@ type TileBuilder = (
   i: number,
   letter: string,
   value: string
-) => (time: number, energy: number, chosen: boolean) => void;
+) => (time: number, energy: number, selection: number) => void;
 
 const kitten: TileBuilder = (
-  { badge, ball, cone, round },
-  p,
+  { badge, ball, cone, round, tint },
+  root,
   palette,
   i,
   letter,
   value
 ) => {
-  const c = shade(palette, i);
+  const p = group(root);
+  const { paint: c, fade } = tint(i, shade(palette, i), 0xb1_96_ad);
   const pink = 0xff_66_7f;
   const dark = 0x46_22_4c;
 
-  round(p, c, 0, 0, 0, 0.96, 0.97, 0.67, 0.24, 0.4);
+  round(p, c, 0, 0, 0, 0.96, 0.97, 0.67, 0.24);
 
   const sides = [-1, 1].map((s) => {
     const ear = group(p, s * 0.31, 0.425, 0.015);
@@ -47,34 +48,41 @@ const kitten: TileBuilder = (
   });
 
   ball(p, dark, 0, 0.239, 0.341, 0.037, 0.025, 0.019);
-  const tail = group(p, 0.34, -0.26, -0.18);
+  const tail = group(p, 0.29, -0.26, -0.24);
 
   for (let j = 0; j < 9; j += 1) {
     ball(
       tail,
       j > 5 ? 0xff_f2_ef : c,
-      0.21 * sin(j * 0.27),
+      0.123 * sin(j * 0.32),
       j * 0.06,
       0,
       0.079
     );
   }
 
-  badge(p, letter, value, 0.35, 0.77, "#422146").position.y = -0.076;
+  const label = badge(root, letter, value, 0.35, 0.77, "#542342", "#ff91b9");
+  const period = 3.1 + 1.15 * sin(i * 2.4);
 
-  return (t, energy, chosen) => {
+  return (t, energy, k) => {
+    const phase = (t + i * 1.37 + 0.6) % period;
+    const blink = sin(Math.PI * Math.min(1, phase / 0.18)) ** 2;
+    fade(k);
+    p.scale.set(1 + 0.08 * k, 1 - 0.13 * k, 1);
+    label.position.y = -0.072 + 0.016 * k;
+
     for (const { ear, eye, paw, s } of sides) {
-      ear.rotation.z = s * (0.14 * sin(t * 2 + i) + 0.65 * energy);
-      eye.scale.y = sin(t * 2 + i * 0.28) > 0.995 || chosen ? 0.009 : 0.054;
+      ear.rotation.z = -s * (0.14 * sin(t * 2 + i) + 0.65 * energy);
+      eye.scale.y = 0.009 + 0.045 * (1 - blink) * (1 - k);
       paw.position.y = -0.19 + 0.36 * energy;
     }
 
-    tail.rotation.z = -0.45 + 0.26 * sin(t * 3 + i);
+    tail.rotation.z = -0.12 + 0.15 * sin(t * 3 + i);
   };
 };
 
 const chest: TileBuilder = (
-  { badge, gem, round },
+  { badge, gem, round, tint },
   p,
   palette,
   i,
@@ -99,18 +107,19 @@ const chest: TileBuilder = (
   }
 
   for (const x of [-0.37, 0.37]) {
-    round(p, gold, x, -0.16, 0, 0.088, 0.596, 0.825, 0.02, 0.7);
+    round(p, gold, x, -0.16, 0, 0.088, 0.596, 0.825, 0.02, 0.38);
   }
 
   const lid = group(p, 0, 0.136, -0.352);
-  round(lid, wood, 0, 0.164, 0.352, 1, 0.345, 0.785, 0.122);
+  round(lid, wood, 0, 0.164, 0.352, 1, 0.345, 0.785, 0.122, 0.12);
 
   for (const x of [-0.37, 0.37]) {
-    round(lid, gold, x, 0.17, 0.352, 0.1, 0.366, 0.8, 0.04, 0.7);
+    round(lid, gold, x, 0.17, 0.352, 0.1, 0.366, 0.8, 0.04, 0.32);
   }
 
-  round(p, dark, 0, 0, 0.412, 0.636, 0.704, 0.105, 0.094);
-  badge(p, letter, value, 0.47, 0.77, "#fff6a1");
+  const plate = tint(i, dark, 0x65_5a_64);
+  round(p, plate.paint, 0, 0, 0.412, 0.636, 0.704, 0.105, 0.094);
+  badge(p, letter, value, 0.47, 0.77, "#fff6a1", "#08605c");
   const loot = group(p);
 
   for (let j = 0; j < 5; j += 1) {
@@ -124,14 +133,12 @@ const chest: TileBuilder = (
     );
   }
 
-  return (t, energy, chosen) => {
-    lid.rotation.x = -(
-      0.24 +
-      0.13 * sin(t * 2 + i) +
-      energy * 0.96 +
-      (chosen ? 0.84 : 0)
-    );
-    loot.position.y = 0.25 * (chosen ? 1 : energy);
+  return (t, energy, k) => {
+    plate.fade(k);
+    const idle = 0.12 + 0.024 * sin(t * 1.2 + i);
+    const open = 0.68 * energy + 0.32 * k;
+    lid.rotation.x = -(idle + (1.15 - idle) * open);
+    loot.position.y = 0.24 * open;
   };
 };
 

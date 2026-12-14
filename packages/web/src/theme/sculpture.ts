@@ -7,6 +7,7 @@ import { modelFor } from "./sculpture/models.ts";
 import { createStage } from "./sculpture/stage.ts";
 
 const plainTiles = {
+  active: false,
   render: Function.constVoid,
   destroy: Function.constVoid,
 };
@@ -15,7 +16,8 @@ const configureCamera = (
   camera: PerspectiveCamera,
   renderer: WebGLRenderer,
   width: number,
-  height: number
+  height: number,
+  pixelRatio: number
 ) => {
   const small = width < 600;
   const distance = small ? 730 : 1430;
@@ -23,7 +25,7 @@ const configureCamera = (
   camera.fov = (360 / Math.PI) * Math.atan(height / (2 * distance));
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(small ? 1.4 : 1);
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false);
 };
 
@@ -40,7 +42,7 @@ export const createSculpture = (id: number, doc: Document) => {
   const canvas = doc.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   canvas.style.cssText =
-    "position:fixed;inset:0;pointer-events:none;z-index:8;width:100%;height:100%";
+    "position:fixed;inset:0;pointer-events:none;z-index:1;width:100%;height:100%";
   const options = { alpha: true, antialias: true };
 
   const context = Result.getOrNull(
@@ -117,10 +119,12 @@ export const createSculpture = (id: number, doc: Document) => {
       return;
     }
 
-    if (width !== w || height !== h) {
+    const ratio = Math.min(win.devicePixelRatio || 1, 2);
+
+    if (width !== w || height !== h || renderer.getPixelRatio() !== ratio) {
       width = w;
       height = h;
-      configureCamera(camera, renderer, w, h);
+      configureCamera(camera, renderer, w, h, ratio);
     }
 
     renderer.render(scene, camera);
@@ -138,5 +142,11 @@ export const createSculpture = (id: number, doc: Document) => {
     }
   };
 
-  return { render, destroy };
+  return {
+    render,
+    destroy,
+    get active() {
+      return active;
+    },
+  };
 };

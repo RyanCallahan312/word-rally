@@ -10,11 +10,19 @@ import { createProps } from "./props.ts";
 
 const { sin, cos } = Math;
 
-const view = (frame: ThemeFrame, width: number, height: number) => ({
+const view = (
+  frame: ThemeFrame,
+  width: number,
+  height: number,
+  dt: number,
+  statsBottom: number
+) => ({
   ...frame,
   width,
   height,
   small: width < 600,
+  ceiling: height / 2 - statsBottom - 6,
+  blend: frame.still ? 1 : 1 - Math.exp(-dt / 65),
   seconds: frame.still ? 0 : frame.t * 0.001,
   x: frame.still ? 0 : frame.x,
   y: frame.still ? 0 : frame.y,
@@ -50,24 +58,18 @@ const makeTile = (
     points
   );
 
-  let selected = false;
-  let began = Number.NEGATIVE_INFINITY;
+  let k = 0;
+  let hover = 0;
 
   const move = (
     element: HTMLElement,
-    { t, seconds, still, focus, x, y, hit, width, height }: View
+    { t, seconds, still, focus, x, y, hit, width, height, blend, ceiling }: View
   ) => {
     const rect = element.getBoundingClientRect();
     const chosen = element.matches(":disabled,[data-selected]");
 
-    if (selected !== chosen) {
-      selected = chosen;
-      began = t;
-    }
-
-    const delta = still ? 1 : Math.min((t - began) / 235, 1);
-    const amount = 1 - (1 - delta) ** 3;
-    const k = chosen ? amount : 1 - amount;
+    k += (Number(chosen) - k) * blend;
+    hover += (Number(focus === index && !chosen) - hover) * blend;
 
     const pulse = still
       ? 0
@@ -78,25 +80,32 @@ const makeTile = (
       : Math.min(1, Math.max(0, (t - entered - 38 * index) / 445));
 
     const lift = (1 - progress) ** 3;
-    const hover = focus === index && !chosen ? 1 : 0;
+    const energy = Math.max(k, pulse, hover * 0.55);
     const w = Math.min(rect.width, rect.height);
     const ox = rect.x + rect.width / 2 - width / 2;
     const oy = height / 2 - rect.y - rect.height / 2;
-    obj.position.set(
-      ox,
-      oy +
-        (still
-          ? 0
-          : w *
-            (0.028 * sin(seconds * 2 + index) +
-              pulse * 0.08 +
-              hover * 0.065 -
-              0.1 * k +
-              lift * 0.32)),
-      0
-    );
+    const chest = model.id === 40;
+    const pitch = chest ? 0.29 + 0.13 * y : 0.16 + 0.115 * y;
+
+    const jump = still
+      ? 0
+      : w *
+        (0.028 * sin(seconds * 2 + index) +
+          pulse * 0.08 +
+          hover * 0.065 -
+          0.08 * k +
+          lift * 0.28);
+
+    const scale =
+      w *
+      model.scale *
+      (1 - 0.13 * k + 0.065 * hover + 0.05 * pulse - 0.25 * lift);
+
+    // Why: Reserve space for raised lids and ears below the live timer and score.
+    const crown = scale * (chest ? 0.68 + 0.39 * energy : 0.73);
+    obj.position.set(ox, Math.min(oy + jump, ceiling - crown), 0);
     obj.rotation.set(
-      0.16 + 0.115 * y - 0.17 * k + 0.105 * pulse,
+      pitch - 0.17 * k + 0.105 * pulse,
       0.05 -
         0.00049 * ox +
         0.31 * x +
@@ -105,22 +114,8 @@ const makeTile = (
       (0.045 * sin(index + seconds * 1.5) + 0.14 * pulse) * (index % 2 ? -1 : 1)
     );
 
-    if (model.id === 40) {
-      obj.rotation.x = 0.29 + 0.13 * y;
-    }
-
-    obj.scale.setScalar(
-      w *
-        model.scale *
-        (1 - 0.185 * k + 0.085 * hover + 0.065 * pulse - 0.25 * lift)
-    );
-
-    if (model.id === 37) {
-      obj.scale.y *= 1 - 0.15 * k;
-      obj.scale.x *= 1 + 0.095 * k;
-    }
-
-    animate(seconds, Math.max(k, pulse, hover * 0.55), chosen);
+    obj.scale.setScalar(scale);
+    animate(seconds, energy, k);
   };
 
   return { obj, letter, points, move };
@@ -168,11 +163,11 @@ const confetti = (scene: Scene, model: Model, { round }: Geometry) => {
     return round(scene, color, 0, 0, 0, 1, 0.46, 0.35, 0.1);
   });
 
-  return ({ hit, width, height, small, t, still }: View) => {
+  return ({ hit, width, height, small, t, still, ceiling, tiles }: View) => {
     const fly = hit / 690;
 
     for (const [i, bit] of bits.entries()) {
-      bit.visible = fly >= 0 && fly < 1 && !still;
+      bit.visible = tiles.length > 0 && fly >= 0 && fly < 1 && !still;
 
       if (!bit.visible) {
         continue;
@@ -180,12 +175,13 @@ const confetti = (scene: Scene, model: Model, { round }: Geometry) => {
 
       const sign = i % 2 ? 1 : -1;
       const phase = i * 0.88;
-      const offset = (small ? 0.34 : 0.42) * width;
+      const offset = (small ? 0.34 : 0.4) * width;
+      const origin = Math.min(height * (small ? -0.29 : 0.07), ceiling - 32);
+      const arc = Math.min(height * 0.36, ceiling - origin - 12);
       bit.position.set(
-        sign * (offset + sin(phase) * fly * width * 0.134),
-        height * (small ? -0.29 : 0.07) +
-          height * (fly * (0.69 + 0.25 * cos(phase)) - 0.64 * fly * fly),
-        sin(i) * 80 * fly
+        sign * (offset + sin(phase) * fly * width * 0.08),
+        origin + arc * (0.74 + 0.26 * cos(phase)) * 4 * fly * (1 - fly),
+        0
       );
       bit.rotation.set(i + fly * 9, phase + fly * 7, t * 0.003 + i);
       bit.scale.setScalar((small ? 6 : 13) * (1 - fly ** 3));
@@ -198,30 +194,30 @@ const layout = (doc: Document, { small, width, height, tiles }: View) => {
     const bottom =
       doc.querySelector(".personal")?.getBoundingClientRect().bottom ?? height;
 
+    const space = height - bottom - 16;
+
     const size =
       tiles.length > 0 && bottom > 0
-        ? Math.min(width * 0.2, height * 0.09, (height - bottom) * 0.32)
+        ? Math.min(width * 0.2, height * 0.09, space / 3.6)
         : 0;
 
-    return { size, left: 0, top: -Math.max(height * 0.36, bottom / 2) };
+    return { size, left: 0, top: -bottom / 2 };
   }
 
   if (doc.querySelector(".home,.countdown")) {
-    return { size: width * 0.108, left: width * 0.317, top: 0 };
+    return {
+      size: Math.min(width * 0.09, height * 0.22),
+      left: width * 0.305,
+      top: 0,
+    };
   }
 
   const content = doc.querySelector(".board,.lobby,.controller,.ready");
 
-  const gutter =
-    (width - (content?.getBoundingClientRect().width ?? width)) / 2;
-
-  const inLobby = content?.matches(".lobby");
-  const size = Math.min(width * (inLobby ? 0.034 : 0.05), gutter * 0.36);
-
-  const left = Math.max(
-    width * (inLobby ? 0.448 : 0.429),
-    (width - gutter) / 2
-  );
+  const bounds = content?.getBoundingClientRect();
+  const gutter = bounds ? Math.min(bounds.left, width - bounds.right) : 0;
+  const size = Math.min(width * 0.05, height * 0.17, (gutter - 12) * 0.28);
+  const left = (width - gutter) / 2;
 
   const top =
     tiles.length > 0 && !content?.matches(".done") ? height * 0.09 : 0;
@@ -236,6 +232,7 @@ const scenery = (
   geometry: Geometry
 ) => {
   let sides: ReturnType<typeof createProps> | undefined;
+  let elevation = 0;
 
   return (state: View) => {
     const { x, y, seconds, small, blow, count, total } = state;
@@ -250,6 +247,8 @@ const scenery = (
       return false;
     }
 
+    elevation =
+      small || !sides ? top : elevation + (top - elevation) * state.blend;
     sides ??= createProps(scene, model, geometry);
 
     for (const { body, sign, animate } of sides) {
@@ -262,7 +261,7 @@ const scenery = (
       const phase = sign === 1 ? 1 : 0;
       body.position.set(
         left * sign,
-        top + sin(seconds * 1.55 + phase) * size * 0.064,
+        elevation + sin(seconds * 1.55 + phase) * size * 0.064,
         0
       );
       body.scale.setScalar(
@@ -273,7 +272,7 @@ const scenery = (
         -sign * 0.32 + x * 0.44,
         0.13 * sin(seconds + phase) + sign * 0.08
       );
-      animate(seconds, blow, filled);
+      animate(seconds, blow, filled, state.blend);
     }
 
     return true;
@@ -286,6 +285,7 @@ export const createStage = (
   model: Model,
   geometry: Geometry
 ) => {
+  const cove = model.id === 40;
   scene.add(
     new HemisphereLight(
       0xff_fa_ff,
@@ -293,13 +293,13 @@ export const createStage = (
       1.7
     )
   );
-  place(scene, new DirectionalLight(0xff_f4_da, 2.35), -3, 6, 6);
-  place(scene, new DirectionalLight(0x81_ea_ff, 2.4), 3, 2, -2);
+  place(scene, new DirectionalLight(0xff_f4_da, cove ? 1.65 : 2.35), -3, 6, 6);
+  place(scene, new DirectionalLight(0x81_ea_ff, cove ? 1.55 : 2.4), 3, 2, -2);
   place(scene, new DirectionalLight(0xff_94_e8, 0.65), 1, -1, 2);
 
   const highlight = place(
     scene,
-    new PointLight(0xff_ff_ee, 48_000),
+    new PointLight(0xff_ff_ee, cove ? 18_000 : 48_000),
     0,
     180,
     260
@@ -308,9 +308,16 @@ export const createStage = (
   const rack = createRack(scene, model, geometry);
   const decorate = scenery(doc, scene, model, geometry);
   const celebrate = confetti(scene, model, geometry);
+  let previous = 0;
 
   return (frame: ThemeFrame, width: number, height: number) => {
-    const state = view(frame, width, height);
+    const dt = Math.min(50, frame.t - previous);
+    previous = frame.t;
+
+    const statsBottom =
+      doc.querySelector(".stats")?.getBoundingClientRect().bottom ?? 0;
+
+    const state = view(frame, width, height, dt, statsBottom);
     highlight.position.set(420 * state.x, 145 - 160 * state.y, 240);
     rack(state);
 

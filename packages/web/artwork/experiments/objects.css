@@ -114,7 +114,7 @@ input {
 .countdown strong {
   color: var(--lamp);
   text-shadow: 0 10px 0 var(--ink);
-  animation: call-in 0.83s cubic-bezier(0.2, 0.93, 0.36, 1.34) 3;
+  animation: call-in 1s cubic-bezier(0.2, 0.93, 0.36, 1.34) 3;
 }
 .countdown h2 {
   color: var(--memo);
@@ -129,6 +129,12 @@ input {
   box-shadow: none;
   max-width: 970px;
   padding: 1.3vh 0.9vw 0;
+}
+.stats,
+.results,
+.controller .personal {
+  position: relative;
+  z-index: 2;
 }
 .stats,
 .results {
@@ -222,24 +228,33 @@ input {
   background: transparent;
   box-shadow: none;
 }
-.phone .rack:has(.tile:nth-child(6):last-child),
-.phone .rack:has(.tile:nth-child(9)) {
+.phone .rack:has(.tile:nth-child(6)) {
+  --tile-size: 102px;
+  --rack-gap: 9px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--rack-row-gap, var(--rack-gap)) var(--rack-gap);
+  max-width: calc(3 * var(--tile-size) + 2 * var(--rack-gap));
   justify-items: center;
-  margin: 14px auto 18px;
+  margin: var(--rack-top, 14px) auto 18px;
 }
-.phone .rack:has(.tile:nth-child(6):last-child) .tile,
-.phone .rack:has(.tile:nth-child(9)) .tile {
+.phone .rack:has(.tile:nth-child(6)) .tile {
   width: 100%;
-  max-width: 102px;
+  max-width: var(--tile-size);
   height: auto;
   min-width: 0;
   aspect-ratio: 1;
 }
-.phone .rack:has(.tile:nth-child(9)) .tile {
-  max-width: clamp(48px, 9dvh, 88px);
+.phone .rack:has(.tile:nth-child(7)) {
+  --tile-size: clamp(48px, 9dvh, 88px);
+}
+@media (height > 520px), (width < 415px) {
+  .phone .rack .tile:nth-child(7):last-child {
+    grid-column: 2;
+  }
+  .phone .rack:has(.tile:nth-child(8):last-child) .tile:nth-child(n + 7) {
+    left: calc((100% + var(--rack-gap)) / 2);
+  }
 }
 .phone .tile {
   font-size: 1.6rem;
@@ -317,11 +332,11 @@ input {
   }
 }
 @media (max-height: 700px) {
-  .phone .rack:has(.tile:nth-child(6):last-child) .tile {
-    max-width: clamp(48px, 10dvh, 102px);
+  .phone .rack:has(.tile:nth-child(6)) {
+    --tile-size: clamp(48px, 10dvh, 102px);
   }
-  .phone .rack:has(.tile:nth-child(9)) .tile {
-    max-width: clamp(48px, 7.8dvh, 88px);
+  .phone .rack:has(.tile:nth-child(7)) {
+    --tile-size: clamp(48px, 7.8dvh, 88px);
   }
 }
 @media (max-height: 520px) and (min-width: 415px) {
@@ -331,10 +346,14 @@ input {
   .phone {
     padding-block: 6px;
   }
-  .phone .rack:has(.tile:nth-child(6):last-child) {
-    grid-template-columns: repeat(6, 1fr);
+  .phone .rack:has(.tile:nth-child(6)) {
+    max-width: none;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .phone .rack:has(.tile:nth-child(9)) {
-    grid-template-columns: repeat(5, 1fr);
+  .phone .rack:has(.tile:nth-child(7)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .phone .rack:has(.tile:nth-child(9):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

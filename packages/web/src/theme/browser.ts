@@ -24,39 +24,61 @@ const enumerate = (doc: Document, selector: string) => {
 };
 
 const coordinates = (win: Window) => {
+  let targetX = 0;
+  let targetY = 0;
+  let previous = 0;
   let x = 0;
   let y = 0;
   let hovered: HTMLElement | null = null;
 
-  const move = (event: PointerEvent) => {
-    x = (2 * event.clientX) / win.innerWidth - 1;
-    y = (2 * event.clientY) / win.innerHeight - 1;
-    hovered =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>(".tile")
-        : null;
-  };
+  const listen = (request: () => void) => {
+    const move = (event: PointerEvent) => {
+      targetX = (2 * event.clientX) / win.innerWidth - 1;
+      targetY = (2 * event.clientY) / win.innerHeight - 1;
+      hovered =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>(".tile")
+          : null;
+      request();
+    };
 
-  const clear = () => {
-    x = 0;
-    y = 0;
-    hovered = null;
-  };
+    const clear = () => {
+      targetX = 0;
+      targetY = 0;
+      hovered = null;
+      request();
+    };
 
-  win.addEventListener("pointermove", move);
-  win.addEventListener("pointerdown", move);
-  win.addEventListener("blur", clear);
+    win.addEventListener("pointermove", move);
+    win.addEventListener("pointerdown", move);
+    win.addEventListener("blur", clear);
 
-  return {
-    read: (tiles: readonly HTMLElement[], still: boolean) => ({
-      x: still ? 0 : x,
-      y: still ? 0 : y,
-      focus: still || !hovered ? -1 : tiles.indexOf(hovered),
-    }),
-    close: () => {
+    return () => {
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointerdown", move);
       win.removeEventListener("blur", clear);
+    };
+  };
+
+  return {
+    listen,
+    read: (tiles: readonly HTMLElement[], still: boolean, t: number) => {
+      const dt = Math.min(t - previous, 32);
+      previous = t;
+      const blend = 1 - Math.exp(-dt / 75);
+      x = still ? 0 : x + (targetX - x) * blend;
+      y = still ? 0 : y + (targetY - y) * blend;
+
+      const moving =
+        !still &&
+        Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) > 0.0005;
+
+      return {
+        x: moving || still ? x : targetX,
+        y: moving || still ? y : targetY,
+        moving,
+        focus: still || !hovered ? -1 : tiles.indexOf(hovered),
+      };
     },
   };
 };
@@ -64,15 +86,17 @@ const coordinates = (win: Window) => {
 const animate = (win: Window, renderer?: Renderer) => {
   const doc = win.document;
   const root = doc.documentElement;
-  const pointer = coordinates(win);
   const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
   let lastCount = 0;
   let lastPicked = 0;
   let hit = -10_000;
   let press = -10_000;
-  let token = 0;
+  let token: number | undefined;
+
+  const pointer = coordinates(win);
 
   const draw = (t: number) => {
+    token = undefined;
     const room = doc.querySelector<HTMLElement>(".room");
     const count = Number(room?.dataset["found"] ?? 0);
     const total = Number(room?.dataset["total"] ?? 0);
@@ -85,6 +109,12 @@ const animate = (win: Window, renderer?: Renderer) => {
       picked;
 
     if (count > lastCount) {
+      if (Object.hasOwn(root.dataset, "hit")) {
+        // Why: Commit the inactive style before restarting the same CSS keyframes.
+        delete root.dataset["hit"];
+        root.getBoundingClientRect();
+      }
+
       hit = t;
     }
 
@@ -95,7 +125,7 @@ const animate = (win: Window, renderer?: Renderer) => {
     lastPicked = picked;
     lastCount = count;
     const still = motion.matches;
-    const { x, y, focus } = pointer.read(tiles, still);
+    const { x, y, focus, moving } = pointer.read(tiles, still, t);
     set(root, "--mx", x.toFixed(3));
     set(root, "--my", y.toFixed(3));
     set(root, "--found", count);
@@ -103,8 +133,13 @@ const animate = (win: Window, renderer?: Renderer) => {
     set(root, "--progress", total ? count / total : 0);
     set(root, "--letters", tiles.length);
     set(root, "--guess", guess);
-    root.toggleAttribute("data-hit", !still && t - hit < 440);
-    root.toggleAttribute("data-press", !still && t - press < 240);
+    const hitting = root.toggleAttribute("data-hit", !still && t - hit < 460);
+
+    const pressing = root.toggleAttribute(
+      "data-press",
+      !still && t - press < 240
+    );
+
     renderer?.render({
       t,
       tiles,
@@ -118,14 +153,39 @@ const animate = (win: Window, renderer?: Renderer) => {
       press: t - press,
       still,
     });
-    token = win.requestAnimationFrame(draw);
+
+    if (renderer?.active || moving || hitting || pressing) {
+      token = win.requestAnimationFrame(draw);
+    }
   };
 
-  token = win.requestAnimationFrame(draw);
+  const request = () => {
+    token ??= win.requestAnimationFrame(draw);
+  };
+
+  const close = pointer.listen(request);
+
+  // Why: CSS-only themes sleep between input, board changes and short animation bursts.
+  const changes = new MutationObserver(request);
+  changes.observe(doc.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["data-found", "data-total", "disabled"],
+  });
+  doc.addEventListener("input", request);
+  motion.addEventListener("change", request);
+  request();
 
   return () => {
-    win.cancelAnimationFrame(token);
-    pointer.close();
+    changes.disconnect();
+    doc.removeEventListener("input", request);
+    motion.removeEventListener("change", request);
+
+    if (token !== undefined) {
+      win.cancelAnimationFrame(token);
+    }
+
+    close();
     renderer?.destroy();
     delete root.dataset["hit"];
     delete root.dataset["press"];
