@@ -1,0 +1,837 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import paths from "node:path";
+import { parseArgs } from "node:util";
+
+import {
+  Code,
+  Connection,
+  Snapshot,
+  Theme,
+  messageJson,
+} from "@starter/core/protocol";
+import type { ThemeData } from "@starter/core/protocol";
+import { Deferred, Effect, MutableList, Schema } from "effect";
+import type { Browser, Page, WebSocketRoute } from "playwright-core";
+import { PNG } from "pngjs";
+
+import { hasDepth, hasStory, hasSculpture } from "../src/theme/styles.ts";
+import { browser, click, diagnostics, playwright, waitFor } from "./browser.ts";
+
+const State = Schema.Literals([
+  "lobby",
+  "countdown",
+  "play",
+  "hit",
+  "results4",
+  "results8",
+]);
+
+const Viewport = Schema.Struct({
+  width: Schema.Int.check(Schema.isGreaterThan(0)),
+  height: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+
+const { values } = parseArgs({
+  options: {
+    themes: { type: "string", default: "all" },
+    states: { type: "string", default: "lobby,countdown,play,results4" },
+    viewports: { type: "string", default: "1280x720,360x640" },
+    workers: { type: "string", default: "6" },
+    strict: { type: "boolean" },
+    screenshots: { type: "boolean" },
+    out: { type: "string", default: ".cache/theme-qa" },
+    json: { type: "string" },
+  },
+});
+
+const workers = Schema.decodeSync(Schema.Int.check(Schema.isGreaterThan(0)))(
+  Number(values.workers)
+);
+
+const states = new Set(
+  values.states.split(",").map((s) => Schema.decodeUnknownSync(State)(s))
+);
+
+const viewports = values.viewports.split(",").map((size) => {
+  assert.match(size, /^\d+x\d+$/u);
+  const [width, height] = size.split("x").map(Number);
+
+  return Schema.decodeUnknownSync(Viewport)({ width, height });
+});
+
+const diff = (ref: string) =>
+  execFileSync("git", ["diff", "--name-only", ref, "--", "src", "artwork"], {
+    cwd: paths.join(import.meta.dir, ".."),
+    encoding: "utf-8",
+  }).split(/\r?\n/u);
+
+const changed = () => {
+  const selected = new Set<ThemeData>();
+
+  for (const path of [...diff("HEAD"), ...diff("origin/main")]) {
+    if (!/\.(?:css|ts)$/u.test(path)) {
+      continue;
+    }
+
+    const id = /(?:\/experiments\/|\/shader)(?<id>\d+)\.(?:css|ts)$/u.exec(path)
+      ?.groups?.["id"];
+
+    if (!Schema.is(Theme)(id)) {
+      return Theme.literals;
+    }
+
+    selected.add(id);
+  }
+
+  return [...selected];
+};
+
+const themes = () => {
+  switch (values.themes) {
+    case "all": {
+      return Theme.literals;
+    }
+
+    case "changed": {
+      return changed();
+    }
+
+    default: {
+      return [
+        ...new Set(
+          values.themes
+            .split(",")
+            .map((id) => Schema.decodeUnknownSync(Theme)(id))
+        ),
+      ];
+    }
+  }
+};
+
+const dist = paths.join(import.meta.dir, "../dist");
+
+const assets = new Map(
+  [...new Bun.Glob("*").scanSync({ cwd: dist })].map((name) => [
+    name,
+    Bun.file(paths.join(dist, name)),
+  ])
+);
+
+assert.ok(
+  assets.has("index.html"),
+  "Run bun run --cwd packages/web build first"
+);
+
+const serve = () =>
+  Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const asset = assets.get(
+        new URL(request.url).pathname.slice(1) || "index.html"
+      );
+
+      return asset ? new Response(asset) : new Response(null, { status: 404 });
+    },
+  });
+
+const server = Effect.acquireRelease(Effect.sync(serve), (s) =>
+  playwright(() => s.stop(true)).pipe(Effect.orDie)
+);
+
+const connect = Effect.fn("ThemeQA.connect")(function* connect(
+  page: Page,
+  origin: string
+) {
+  const grant = Connection.make({
+    code: Code.make("ABCD"),
+    player: null,
+    credential: "demo",
+    ticket: "sample",
+    url: "/api/rooms/ABCD/socket",
+    protocols: ["game"],
+  });
+
+  const admitted = yield* Deferred.make<WebSocketRoute>();
+  yield* playwright(() =>
+    page.route("**/api/rooms", (route) => route.fulfill({ json: grant }))
+  );
+  yield* playwright(() =>
+    page.routeWebSocket("**/ABCD/socket", (socket) =>
+      socket.onMessage(() =>
+        Deferred.doneUnsafe(admitted, Effect.succeed(socket))
+      )
+    )
+  );
+  yield* playwright(() => page.clock.setFixedTime(0));
+  yield* playwright(() => page.goto(origin));
+  yield* click(page, "Host a game");
+
+  const socket = yield* Deferred.await(admitted).pipe(
+    Effect.timeout("10 seconds")
+  );
+
+  yield* waitFor(page.getByText("Connecting…", { exact: true }));
+
+  return socket;
+});
+
+// One admission per theme/viewport; rising revisions drive the real room update path.
+const frames = [
+  { state: "lobby", size: 0, count: 0 },
+  ...[3, 2, 1].map((count) => ({
+    state: "countdown" as const,
+    size: 0,
+    count,
+  })),
+  ...[6, 9].flatMap((size) =>
+    (["play", "hit", "results4", "results8"] as const).map((state) => ({
+      state,
+      size,
+      count: 0,
+    }))
+  ),
+] as const;
+
+type Frame = (typeof frames)[number];
+
+const project = (
+  theme: ThemeData,
+  { state, size, count }: Frame,
+  revision: number
+) => {
+  const done = state.startsWith("results");
+  const scored = state === "hit" || done;
+  const level = size === 9 ? 4 : 1;
+
+  const words =
+    size === 9
+      ? "CUT CUP PIE PET TIE PIT TIP CURE RICE TRIP PRICE PICTURE"
+      : "CAT CAR ART RAT CART STAR";
+
+  const waiting = count ? "Countdown" : "Lobby";
+  const active = size ? "Playing" : waiting;
+
+  return Snapshot.make({
+    version: 1,
+    revision,
+    theme,
+    now: 0,
+    campaign: "demo",
+    round: `demo.${level}`,
+    level: state === "lobby" ? 0 : level,
+    phase: done ? "Results" : active,
+    start: count * 1000,
+    end: 90_000,
+    decoys: size === 9 ? 2 : 0,
+    target: size ? 5 : 0,
+    score: scored ? 5 : 0,
+    total: scored ? 5 : 0,
+    players: ["Ada", "Ben", "Cam", "Dan", "Eve", "Finn", "Gus", "Hana"]
+      .slice(0, state === "results8" ? 8 : 4)
+      .map((name, i) => ({
+        name,
+        online: true,
+        points: scored && i === 0 ? 5 : 0,
+        finds: scored && i === 0 ? 1 : 0,
+      })),
+    tiles: [...(size === 9 ? "PICTUREXZ" : "CARTES")]
+      .slice(0, size)
+      .map((face, id) => ({ face, id, value: 1, decoy: done && id >= 7 })),
+    slots: size
+      ? words.split(" ").map((word, i) => ({
+          word: done || (scored && i === 0) ? word : null,
+          length: word.length,
+          finder: scored && i === 0 ? "Ada" : null,
+          points: scored && i === 0 ? 5 : 0,
+        }))
+      : [],
+  });
+};
+
+// Poll on animation frames: WebGL's drawing buffer can be discarded after compositing.
+const liveCanvas = () => {
+  const canvas = document.querySelector<HTMLCanvasElement>(
+    "[data-gl] canvas:not([hidden]),[data-shader] canvas"
+  );
+
+  if (
+    !canvas ||
+    !canvas.getContext("webgl2") ||
+    !canvas.clientWidth ||
+    !canvas.clientHeight
+  ) {
+    return false;
+  }
+
+  const sample = document.createElement("canvas");
+  sample.width = 96;
+  sample.height = 64;
+  const ctx = sample.getContext("2d");
+
+  if (!ctx) {
+    return false;
+  }
+
+  ctx.drawImage(canvas, 0, 0, 96, 64);
+
+  return (
+    new Set(new Uint32Array(ctx.getImageData(0, 0, 96, 64).data.buffer)).size >
+    1
+  );
+};
+
+const inspect = ({ state, size, count }: Frame) => {
+  const doc = document;
+
+  const all = (selector: string) => [
+    ...doc.querySelectorAll<HTMLElement>(selector),
+  ];
+
+  const box = (node: Element) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const { scrollX = 0, scrollY = 0 } = doc.defaultView ?? {};
+
+    return { x: x + scrollX, y: y + scrollY, width, height };
+  };
+
+  const one = (selector: string) => {
+    const node = doc.querySelector(selector);
+
+    if (!node) {
+      throw new Error(`Missing ${selector}`);
+    }
+
+    return node;
+  };
+
+  const text = (node: Element) => {
+    const style = getComputedStyle(node);
+
+    return { ...box(node), color: style.color };
+  };
+
+  const controls = all(
+    ".room :is(button:enabled,a[href],input:enabled)"
+  ).filter((node) => node.getClientRects().length);
+
+  const blocked = controls
+    .filter((node) => {
+      const { x, y, width, height } = box(node);
+      const cx = x + width / 2;
+      const cy = y + height / 2;
+
+      const initial = scrollY;
+
+      if (cy >= innerHeight || cy < 0) {
+        node.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+
+      const covered = !node.contains(doc.elementFromPoint(cx, cy - scrollY));
+
+      if (scrollY !== initial) {
+        scrollTo({ top: initial, behavior: "instant" });
+      }
+
+      return covered;
+    })
+    .map((node) => node.textContent);
+
+  const root = document.documentElement;
+
+  const avatars = all(".lobby .member .avatar").map((node) => {
+    const row = box(node.closest(".member") ?? node);
+    const rect = box(node);
+
+    return {
+      ...text(node),
+      letter: node.textContent,
+      paddingTop: rect.y - row.y,
+      paddingBottom: row.y + row.height - rect.y - rect.height,
+    };
+  });
+
+  const qr = () => {
+    const card = box(one(".invitation"));
+    const image = box(one(".invitation img"));
+
+    return image.x + image.width / 2 - card.x - card.width / 2;
+  };
+
+  const countdown = () => {
+    const digit = one(".countdown strong");
+    const style = getComputedStyle(digit);
+    const rect = box(digit);
+
+    const overlaps = all(".countdown,.countdown strong,.countdown h2").flatMap(
+      (node) =>
+        ["::before", "::after"].filter((pseudo) => {
+          const p = getComputedStyle(node, pseudo);
+
+          if (
+            p.content === "none" ||
+            p.display === "none" ||
+            p.position !== "absolute"
+          ) {
+            return false;
+          }
+
+          const parent = box(node);
+          const x = parent.x + Number(p.left.replace("px", ""));
+          const y = parent.y + Number(p.top.replace("px", ""));
+
+          return (
+            x < rect.x + rect.width &&
+            x + Number(p.width.replace("px", "")) > rect.x &&
+            y < rect.y + rect.height &&
+            y + Number(p.height.replace("px", "")) > rect.y
+          );
+        })
+    );
+
+    return {
+      count,
+      font: style.fontFamily,
+      stroke: Number(style.webkitTextStrokeWidth.replace("px", "")),
+      paintOrder: style.paintOrder,
+      overlaps,
+    };
+  };
+
+  const results = () => {
+    const node = one(".results .primary");
+    const rect = box(node);
+    const panel = box(one(".results"));
+    const shadow = getComputedStyle(node).boxShadow;
+
+    const depth = Math.max(
+      0,
+      ...shadow
+        .replaceAll(/rgba?\([^)]+\)/gu, "")
+        .split(",")
+        .map((layer) => {
+          const [, y = 0, blur = 0, spread = 0] = (
+            layer.match(/-?[\d.]+px/gu) ?? []
+          ).map(Number.parseFloat);
+
+          return y + blur + spread;
+        })
+    );
+
+    return {
+      ...rect,
+      shadow,
+      clearance: panel.y + panel.height - rect.y - rect.height - depth,
+    };
+  };
+
+  const art = document.querySelector(".story-art");
+
+  const captions = all(
+    ".story-art,.story-art *, .room,.board,.countdown"
+  ).flatMap((node) =>
+    ["::before", "::after"].flatMap((p) => {
+      const value = getComputedStyle(node, p).content;
+
+      return /^".*[a-z]{2}/iu.test(value) ? [value] : [];
+    })
+  );
+
+  return {
+    horizontalPx: Math.max(0, root.scrollWidth - root.clientWidth),
+    verticalPx: Math.max(0, root.scrollHeight - root.clientHeight),
+    blocked,
+    avatars,
+    qrDx: state === "lobby" ? qr() : null,
+    headers: all(".room-actions button").map(text),
+    countdown: count ? countdown() : null,
+    results: state.startsWith("results") ? results() : null,
+    geometry: size
+      ? Object.fromEntries(
+          ["stats", "rack", "tile", "slots", ...(art ? ["story-art"] : [])].map(
+            (key) => [key, box(one(`.${key}`))]
+          )
+        )
+      : null,
+
+    hit: Object.hasOwn(root.dataset, "hit"),
+    captions: [
+      ...captions,
+      ...all(".caption,.narration,.story-caption").map(
+        (node) => node.textContent
+      ),
+    ],
+  };
+};
+
+type Metrics = ReturnType<typeof inspect>;
+
+type Rect = Metrics["headers"][number];
+
+const linear = (v: number) =>
+  v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+
+const luminance = ([r = 0, g = 0, b = 0]: number[]) =>
+  linear(r) * 0.2126 + linear(g) * 0.7152 + linear(b) * 0.0722;
+
+const optical = (image: PNG, rect: Rect, avatar: boolean) => {
+  const { x, y, width, height, color } = rect;
+  const fg = (color.match(/\d+/gu) ?? []).map(Number);
+
+  const pixel = (i: number, j: number) => {
+    const offset = 4 * (Math.floor(y + j) * image.width + Math.floor(x + i));
+
+    return [...image.data.subarray(offset, offset + 3)];
+  };
+
+  const bg = pixel(avatar ? width * 0.2 : 5, height / 2);
+  const a = luminance(fg) + 0.05;
+  const b = luminance(bg) + 0.05;
+  const contrast = Math.max(a / b, b / a);
+  let left = width;
+  let right = 0;
+  let top = height;
+  let bottom = 0;
+
+  for (let j = 0; j < height; j += 1) {
+    for (let i = 0; i < width; i += 1) {
+      if (
+        Math.hypot(i - width / 2, j - height / 2) >
+        Math.min(width, height) * 0.39
+      ) {
+        continue;
+      }
+
+      const rgb = pixel(i, j);
+
+      if (rgb.length !== 3) {
+        continue;
+      }
+
+      if (rgb.every((v, k) => Math.abs(v - (fg[k] ?? 0)) < 65)) {
+        left = Math.min(left, i);
+        right = Math.max(right, i);
+        top = Math.min(top, j);
+        bottom = Math.max(bottom, j);
+      }
+    }
+  }
+
+  return {
+    contrast,
+    dx: (left + right + 1 - width) / 2,
+    dy: (top + bottom + 1 - height) / 2,
+    ink: right >= left,
+  };
+};
+
+const pulses = (id: ThemeData) =>
+  hasDepth(id) ||
+  hasSculpture(id) ||
+  hasStory(id) ||
+  id === "32" ||
+  id === "33";
+
+const glThemes = new Set(["37", "40", "49", "60"]);
+
+const measure = Effect.fn("ThemeQA.measure")(function* measure(
+  page: Page,
+  theme: ThemeData,
+  frame: Frame,
+  name: string
+) {
+  const { state, count, size } = frame;
+
+  const selector = () => {
+    if (count) {
+      return `.countdown strong:text-is("${count}")`;
+    }
+
+    if (!size) {
+      return ".invitation img";
+    }
+
+    if (state.startsWith("results")) {
+      return `.done .member:nth-child(${state.slice(-1)}):last-child`;
+    }
+
+    return `.board:not(.done) .tile:nth-child(${size}):last-child`;
+  };
+
+  yield* waitFor(page.locator(selector()));
+
+  if (state === "hit") {
+    yield* waitFor(page.locator(".slot.found").first());
+  }
+
+  if (theme !== "classic") {
+    yield* playwright(() =>
+      page.waitForFunction(
+        (id) =>
+          [...document.styleSheets].some((sheet) =>
+            sheet.href?.endsWith(`/theme-${id}.css`)
+          ),
+        theme
+      )
+    );
+  }
+
+  const pulse = state === "hit" && pulses(theme);
+
+  const probe = (predicate: () => boolean) =>
+    playwright(async () => {
+      try {
+        const result = await page.waitForFunction(predicate, undefined, {
+          timeout: 1800,
+        });
+
+        await result.dispose();
+
+        return true;
+      } catch (error) {
+        if (error instanceof Error && error.name === "TimeoutError") {
+          return false;
+        }
+
+        throw error;
+      }
+    });
+
+  const observed = pulse
+    ? yield* probe(() => Object.hasOwn(document.documentElement.dataset, "hit"))
+    : false;
+
+  const live = glThemes.has(theme) ? yield* probe(liveCanvas) : null;
+
+  yield* playwright(() =>
+    page.evaluate(async (duringHit) => {
+      await document.fonts.ready;
+      await document.documentElement.animate([], 1).finished;
+
+      for (const anim of document.getAnimations()) {
+        if (
+          !duringHit &&
+          Number.isFinite(anim.effect?.getComputedTiming().endTime)
+        ) {
+          anim.finish();
+        }
+      }
+    }, state === "hit")
+  );
+  const m = yield* playwright(() => page.evaluate(inspect, frame));
+
+  const screenshot =
+    values.screenshots && states.has(state)
+      ? `${values.out}/${name}-${state}-${count || size || "room"}.png`
+      : undefined;
+
+  const buffer = yield* playwright(() => {
+    if (screenshot) {
+      return page.screenshot({ path: screenshot, fullPage: true });
+    }
+
+    return page.screenshot(
+      state === "lobby"
+        ? { fullPage: true }
+        : {
+            clip: {
+              x: 0,
+              y: 0,
+              width: page.viewportSize()?.width ?? 1280,
+              height: Math.ceil(
+                Math.max(
+                  ...[...m.headers, ...m.avatars].map((r) => r.y + r.height),
+                  1
+                )
+              ),
+            },
+          }
+    );
+  });
+
+  const image = PNG.sync.read(buffer);
+  const avatars = m.avatars.map((r) => ({ ...r, ...optical(image, r, true) }));
+
+  const headers = m.headers.map((r) => ({
+    ...r,
+    contrast: optical(image, r, false).contrast,
+  }));
+
+  const validate = () => {
+    const failures: string[] = [];
+
+    if (m.horizontalPx || m.verticalPx) {
+      failures.push("overflow");
+    }
+
+    if (m.blocked.length) {
+      failures.push("blocked");
+    }
+
+    if (pulse && !observed && !m.hit) {
+      failures.push("pulse");
+    }
+
+    if (headers.length < 2 || (state === "lobby" && avatars.length !== 4)) {
+      failures.push("missing controls or avatars");
+    }
+
+    if (live === false) {
+      failures.push("WebGL");
+    }
+
+    if (
+      avatars.some((r) => !r.ink || Math.abs(r.dx) > 2 || Math.abs(r.dy) > 2)
+    ) {
+      failures.push("ink");
+    }
+
+    if ([...headers, ...avatars].some((r) => r.contrast < 4.5)) {
+      failures.push("contrast");
+    }
+
+    if (
+      m.countdown?.stroke &&
+      m.countdown.paintOrder === "normal" &&
+      /^["']?Nunito\b/iu.test(m.countdown.font)
+    ) {
+      failures.push("stroke");
+    }
+
+    if (theme >= "61" && theme <= "65" && m.captions.length) {
+      failures.push("captions");
+    }
+
+    return failures;
+  };
+
+  const failures = validate();
+
+  return {
+    ...frame,
+    ...m,
+    hit: observed || m.hit,
+    live,
+    headers,
+    avatars,
+    failures,
+    screenshot,
+  };
+});
+
+const batch = Effect.fn("ThemeQA.batch")(function* batch(
+  edge: Browser,
+  origin: string,
+  theme: ThemeData,
+  viewport: typeof Viewport.Type
+) {
+  const page = yield* Effect.acquireRelease(
+    playwright(() => edge.newPage({ viewport })),
+    (p) => playwright(() => p.close()).pipe(Effect.orDie)
+  );
+
+  page.setDefaultTimeout(5000);
+  const issues = MutableList.make<string>();
+  yield* diagnostics(page, issues);
+  const socket = yield* connect(page, origin);
+  const name = `${theme}-${viewport.width}x${viewport.height}`;
+  const rows = [];
+  let baseline: Metrics["geometry"] = null;
+  let revision = 0;
+
+  for (const frame of frames) {
+    if (
+      !states.has(frame.state) &&
+      !(
+        frame.state === "play" &&
+        (states.has("hit") || states.has("results4") || states.has("results8"))
+      )
+    ) {
+      continue;
+    }
+
+    revision += 1;
+
+    const data = yield* Schema.encodeEffect(messageJson)(
+      project(theme, frame, revision)
+    );
+
+    socket.send(data);
+    const result = yield* measure(page, theme, frame, name);
+
+    if (frame.state === "play") {
+      baseline = result.geometry;
+    }
+
+    const previous = baseline;
+
+    const deltas = result.results
+      ? Object.fromEntries(
+          Object.entries(result.geometry ?? {}).map(([key, r]) => {
+            const before = previous?.[key];
+
+            return [
+              key,
+              before
+                ? {
+                    x: r.x - before.x,
+                    y: r.y - before.y,
+                    width: r.width - before.width,
+                    height: r.height - before.height,
+                  }
+                : null,
+            ];
+          })
+        )
+      : null;
+
+    if (states.has(frame.state)) {
+      rows.push({ ...result, deltas, issues: MutableList.toArray(issues) });
+      MutableList.clear(issues);
+    }
+  }
+
+  return { name, rows };
+}, Effect.scoped);
+
+const main = Effect.gen(function* main() {
+  const host = yield* server;
+  const edge = yield* browser;
+
+  return yield* Effect.forEach(
+    themes().flatMap((theme) =>
+      viewports.map((viewport) => ({ theme, viewport }))
+    ),
+    ({ theme, viewport }) => batch(edge, host.url.origin, theme, viewport),
+    { concurrency: workers }
+  );
+});
+
+const report = await Effect.runPromise(
+  Effect.scoped(main).pipe(Effect.mapError((e) => ("cause" in e ? e.cause : e)))
+);
+
+const summary = report.map(({ name, rows }) => ({
+  name,
+  frames: rows.length,
+  maxOverflow: `${Math.max(...rows.map((r) => r.horizontalPx))}x${Math.max(...rows.map((r) => r.verticalPx))}`,
+  issues: rows.flatMap((r) => r.issues).length,
+  failures: [...new Set(rows.flatMap((r) => r.failures))].join(","),
+}));
+
+process.stderr.write(
+  `Theme / viewport   Frames  Issues  Max XY px   Failures\n${summary.map((s) => `${s.name.padEnd(19)}${String(s.frames).padEnd(8)}${String(s.issues).padEnd(8)}${s.maxOverflow.padEnd(12)}${s.failures || "OK"}`).join("\n")}\n`
+);
+
+const json = JSON.stringify(report);
+
+if (values.json) {
+  await Bun.write(values.json, json);
+} else {
+  process.stdout.write(`${json}\n`);
+}
+
+if (values.strict && summary.some((s) => s.issues || s.failures)) {
+  process.exitCode = 1;
+}
