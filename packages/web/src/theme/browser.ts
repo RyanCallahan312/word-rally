@@ -85,7 +85,149 @@ const coordinates = (win: Window) => {
 };
 
 const layout = ".stats, .rack, .tile, .clue, .slots, .slot";
-const finish = { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+const finish = { duration: 460, easing };
+
+const countdownFrame = (win: Window, room: HTMLElement, node: HTMLElement) => {
+  const art = room.querySelector(":scope > .story-art");
+  const style = art && win.getComputedStyle(art);
+
+  return {
+    room,
+    theme: room.dataset["theme"],
+    node,
+    rect: node.getBoundingClientRect(),
+    scene:
+      style && Number(style.opacity) < 1
+        ? { opacity: style.opacity, filter: style.filter, inset: style.inset }
+        : undefined,
+  };
+};
+
+const playStart = (
+  win: Window,
+  board: Element,
+  { room, theme, node, rect, scene }: ReturnType<typeof countdownFrame>
+) => {
+  const animations: Animation[] = [];
+  const overlay = win.document.createElement("div");
+  let exit: Animation | undefined;
+
+  if (theme !== "49") {
+    overlay.className = "round-handoff";
+    overlay.inert = true;
+    overlay.setAttribute("aria-hidden", "true");
+    room.append(overlay);
+
+    // Why: a room with perspective is itself the containing block for fixed layers.
+    const bounds = overlay.getBoundingClientRect();
+    const clone = win.document.importNode(node, true);
+    Object.assign(clone.style, {
+      left: `${rect.left - bounds.left}px`,
+      top: `${rect.top - bounds.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+    });
+    overlay.append(clone);
+
+    exit = clone.animate(
+      { opacity: [1, 0], scale: [1, 1.16] },
+      { duration: 240, easing }
+    );
+
+    animations.push(exit);
+
+    const art = room.querySelector<HTMLElement>(":scope > .story-art");
+
+    if (art && scene) {
+      // Why: the blurred backdrop becomes a much smaller panel on the board grid.
+      const backdrop = win.document.importNode(art, true);
+      Object.assign(backdrop.style, {
+        filter: scene.filter,
+        inset: scene.inset,
+        opacity: "0",
+        position: "absolute",
+        width: "auto",
+        maxWidth: "none",
+        aspectRatio: "auto",
+        margin: "0",
+        zIndex: "-1",
+      });
+      overlay.prepend(backdrop);
+
+      animations.push(
+        backdrop.animate(
+          { opacity: [scene.opacity, "0"] },
+          { duration: 240, easing }
+        ),
+        art.animate([{ opacity: 0, filter: scene.filter, offset: 0 }], {
+          duration: 340,
+          easing,
+        })
+      );
+    }
+  }
+
+  // Why: an opaque panel would cut in behind the digit.
+  animations.push(
+    board.animate([{ opacity: 0, offset: 0 }], { duration: 200, easing })
+  );
+
+  const enter = (
+    selector: string,
+    y: number,
+    duration: number,
+    delay: number
+  ) => {
+    for (const group of board.querySelectorAll(selector)) {
+      // Why: some themes place the stats directly on the board grid with display: contents.
+      const targets = group.getClientRects().length ? [group] : group.children;
+
+      for (const target of targets) {
+        animations.push(
+          target.animate(
+            [
+              { opacity: 0, offset: 0 },
+              { translate: `0 ${y}px`, composite: "add", offset: 0 },
+            ],
+            {
+              duration,
+              delay,
+              easing,
+              fill: "backwards",
+            }
+          )
+        );
+      }
+    }
+  };
+
+  enter(".stats", -8, 260, 0);
+  enter(".rack, .clue", 10, 300, 40);
+  enter(".slots", 14, 340, 70);
+
+  const cancel = () => {
+    overlay.remove();
+
+    for (const animation of animations) {
+      animation.cancel();
+    }
+  };
+
+  // Why: the recorder seeks paused animations past their end without firing finish.
+  const running = () => {
+    if (exit && exit.effect?.getComputedTiming().progress === null) {
+      overlay.remove();
+      exit = undefined;
+    }
+
+    return animations.some(
+      (a) => a.effect?.getComputedTiming().progress !== null
+    );
+  };
+
+  return { board, theme, cancel, running };
+};
 
 const tileScale = (first: DOMRect, last: DOMRect) => {
   const x = first.width / last.width;
@@ -167,11 +309,14 @@ const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
   return animations;
 };
 
-// Why: the stylesheet scope covers even themes without a scene renderer.
+// Why: Classic never attaches a sheet. Observe handoffs for the screen's lifetime,
+// but only sample finish geometry while a numbered sheet owns the FLIP layout.
 const watchBoard = (win: Window) => {
   const doc = win.document;
   const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
   let frame: number | undefined;
+  let countdown: ReturnType<typeof countdownFrame> | undefined;
+  let start: ReturnType<typeof playStart> | undefined;
   let boxes: ReturnType<typeof capture> | undefined;
   let animations: Animation[] = [];
 
@@ -180,6 +325,10 @@ const watchBoard = (win: Window) => {
       win.cancelAnimationFrame(frame);
       frame = undefined;
     }
+
+    start?.cancel();
+    start = undefined;
+    countdown = undefined;
 
     for (const animation of animations) {
       animation.cancel();
@@ -192,29 +341,92 @@ const watchBoard = (win: Window) => {
   const sample = () => {
     frame = undefined;
 
-    if (boxes && !motion.matches) {
+    if (start && !start.running()) {
+      start = undefined;
+    }
+
+    if (boxes) {
       for (const box of boxes) {
         box.rect = box.node.getBoundingClientRect();
       }
+    }
 
+    if (boxes || start) {
+      frame = win.requestAnimationFrame(sample);
+    }
+  };
+
+  const enter = (room: HTMLElement, board: Element) => {
+    const previous = countdown;
+    cancel();
+
+    // Why: 49 already glides the host's countdown dial into the board timer.
+    const host = board.matches(".board");
+
+    if (
+      previous?.room === room &&
+      previous.theme === room.dataset["theme"] &&
+      !(host && previous.theme === "49")
+    ) {
+      start = playStart(win, board, previous);
+    }
+
+    if (host && Object.hasOwn(doc.documentElement.dataset, "flip")) {
+      boxes = capture(board);
+    }
+
+    if (boxes || start) {
       frame = win.requestAnimationFrame(sample);
     }
   };
 
   const update = () => {
-    const board = doc.querySelector(".board");
+    const room = doc.querySelector<HTMLElement>(".room");
 
-    if (motion.matches || !board) {
+    if (motion.matches || !room) {
       cancel();
-    } else if (board.classList.contains("done")) {
+
+      return;
+    }
+
+    const board = room.querySelector(
+      ":scope > .board, :scope > .controller:has(> .phone)"
+    );
+
+    if (!board) {
+      cancel();
+
+      const node = room.querySelector<HTMLElement>(":scope > .countdown");
+
+      if (node) {
+        countdown = countdownFrame(win, room, node);
+      }
+
+      return;
+    }
+
+    if (
+      start &&
+      (start.board !== board || start.theme !== room.dataset["theme"])
+    ) {
+      cancel();
+    }
+
+    if (board.classList.contains("done")) {
+      start?.cancel();
+      start = undefined;
+      countdown = undefined;
+
       if (boxes) {
         animations = playFinish(board, boxes);
         boxes = undefined;
       }
-    } else if (frame === undefined) {
-      cancel();
-      boxes = capture(board);
-      frame = win.requestAnimationFrame(sample);
+
+      return;
+    }
+
+    if (!start && boxes?.[0]?.node !== board) {
+      enter(room, board);
     }
   };
 
@@ -222,17 +434,32 @@ const watchBoard = (win: Window) => {
   changes.observe(doc.body, {
     subtree: true,
     childList: true,
-    attributeFilter: ["class"],
+    attributeFilter: ["class", "data-theme"],
   });
   motion.addEventListener("change", update);
-  doc.documentElement.toggleAttribute("data-flip", true);
+  win.addEventListener("resize", update);
   update();
+  win.addEventListener(
+    "pagehide",
+    () => {
+      changes.disconnect();
+      motion.removeEventListener("change", update);
+      win.removeEventListener("resize", update);
+      cancel();
+    },
+    { once: true }
+  );
 
-  return () => {
-    changes.disconnect();
-    motion.removeEventListener("change", update);
-    delete doc.documentElement.dataset["flip"];
-    cancel();
+  return (sheet: HTMLLinkElement) => {
+    doc.documentElement.toggleAttribute("data-flip", true);
+    sheet.addEventListener("load", update);
+    update();
+
+    return () => {
+      sheet.removeEventListener("load", update);
+      delete doc.documentElement.dataset["flip"];
+      cancel();
+    };
   };
 };
 
@@ -377,6 +604,7 @@ const load = Effect.tryPromise({
 });
 
 export const browserScreen = (win: Window) => {
+  const watch = watchBoard(win);
   let current: Numbered | undefined;
 
   return {
@@ -387,7 +615,7 @@ export const browserScreen = (win: Window) => {
       sheet.href = `/theme-${theme}.css`;
       win.document.head.append(sheet);
 
-      const stop = watchBoard(win);
+      const stop = watch(sheet);
 
       return () => {
         stop();

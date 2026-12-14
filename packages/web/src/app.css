@@ -340,6 +340,27 @@ header span {
   color: var(--yellow);
   -webkit-text-stroke: 5px var(--ink);
 }
+.round-handoff {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: clip;
+  pointer-events: none;
+}
+.round-handoff > .countdown {
+  position: absolute;
+  opacity: 0;
+}
+.round-handoff > .story-art > i:nth-child(-n + 4) {
+  width: max(100%, calc(106dvh * 16 / 9));
+}
+/* Keep the final pose of themed digits and decorations instead of replaying their entrance. */
+.round-handoff :is(.countdown, h2, strong),
+.round-handoff :is(.countdown, h2, strong)::before,
+.round-handoff :is(.countdown, h2, strong)::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+}
 .board {
   padding: clamp(14px, 2.4vh, 30px) 3%;
   margin-top: 2vh;
