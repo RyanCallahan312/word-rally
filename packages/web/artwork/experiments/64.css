@@ -141,15 +141,61 @@
   color: #101529;
 }
 
-/* The fighters, beams and terrain are one unbroken drawing. Only light
-   and airborne debris move above it. Cut on impact: a diagonal wipe
-   would splice two different poses through the middle of the beam. */
+/* Crossfade through light. At 150ms only the flash is visible, so two
+   different poses never share a silhouette. */
+.room .story-art {
+  --lock: 50% 52.38%;
+  --push: 69.79% 50.53%;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    #ffffef 12%,
+    #ffdea0 48%,
+    #c6623c 86%,
+    #582531
+  );
+}
+.room[data-scene="2"] .story-art {
+  --flash: var(--lock);
+}
+.room[data-scene="3"] .story-art {
+  --flash: var(--push);
+}
+.room:is([data-scene="2"], [data-scene="3"]) .story-art {
+  background:
+    radial-gradient(ellipse 65% 4% at var(--flash), white, transparent),
+    radial-gradient(
+      ellipse at var(--flash),
+      white 14%,
+      #fff6cf 29%,
+      #ff7050 59%,
+      #ad1531 82%,
+      #430e23
+    );
+}
 .room[data-scene] .story-art > i:nth-child(-n + 4) {
   --mx: 0;
   --my: 0;
-  transition: none;
+  /* 672 × 378 drawings anchored to the outside corners, separated by
+     32 × 18 px of extended edges. Sample only the drawing, even mid-pan. */
+  background-size: calc(100% * 1376 / 672) calc(100% * 774 / 378);
+  clip-path: none;
+  transition: opacity 0.3s linear(0, 0.05 20%, 0.36 33%, 0.95 46%, 1 50%, 1);
 }
-.story-art > i:nth-child(-n + 4)::before {
+.room:is([data-scene="0"], [data-scene="1"]) .story-art > i:first-child,
+.room[data-scene="2"] .story-art > i:nth-child(2),
+.room[data-scene="3"] .story-art > i:nth-child(3),
+.room[data-scene="4"] .story-art > i:nth-child(4) {
+  transition:
+    opacity 0.3s linear(0, 0 50%, 0.05 54%, 0.64 67%, 0.95 80%, 1),
+    scale 0.65s ease-out;
+}
+.story-art > i:nth-child(-n + 4),
+.story-art > i:nth-child(-n + 4)::before,
+.story-art > i:nth-child(-n + 4)::after {
+  background-repeat: no-repeat;
+}
+.story-art > i:nth-child(-n + 4)::before,
+.story-art > i:nth-child(-n + 4)::after {
   mix-blend-mode: screen;
 }
 .story-art > i:nth-child(-n + 4)::after {
@@ -161,7 +207,8 @@
       87px 116px,
     radial-gradient(ellipse 2px 4px at 69% 42%, #ff6928, transparent) 0 0 /
       174px 116px;
-  animation-duration: 3s;
+  animation-duration: 6s;
+  transition: opacity 0.3s;
 }
 
 /* A breath from the heels, then a tighter shot on the first score.
@@ -175,7 +222,6 @@
 .room[data-scene="1"] .story-art > i:first-child {
   --lead-cycle: charge64 0.68s ease-in-out infinite;
   --accent-cycle: lift64 1.55s ease-out infinite;
-  transition: scale 0.65s ease-out;
 }
 @keyframes breathe64 {
   from {
@@ -215,24 +261,25 @@
 /* Contact points in the 672 × 378 cels: (336, 198) and (469, 191).
    Camera, lightning, pressure wave and hit all share the same pivot. */
 .story-art > i:nth-child(2) {
-  --core: 50% 52.38%;
+  --core: var(--lock);
+  --flare: 12%;
   --pulse: 0.52s;
   --wave: 1.1s;
-  --travel: -25%;
+  --travel: -26.8%;
   --camera-cycle:
     struggle64 2.4s ease-in-out infinite var(--play),
     tremor64 0.09s ease-in-out infinite alternate;
   animation-composition: replace, add;
 }
 .story-art > i:nth-child(3) {
-  --core: 69.79% 50.53%;
+  --core: var(--push);
+  --flare: 4.8%;
   --pulse: 0.34s;
   --wave: 0.74s;
-  --travel: -45%;
+  --travel: -45.5%;
   --camera-cycle: impact64 0.24s linear infinite;
 }
 .story-art > i:is(:nth-child(2), :nth-child(3)) {
-  --lead-origin: var(--core);
   --accent-origin: var(--core);
   --lead-cycle: arc64 var(--pulse) ease-in-out infinite;
   --accent-cycle: wave64 var(--wave) ease-out infinite;
@@ -241,16 +288,16 @@
 @keyframes struggle64 {
   0%,
   100% {
-    transform: translateX(-1.4%) scale(1.045);
+    transform: translateX(-0.55%) scale(1.045);
   }
   35% {
-    transform: translateX(0.8%) scale(1.055);
+    transform: translateX(0.32%) scale(1.055);
   }
   48% {
     transform: scale(1.05);
   }
   72% {
-    transform: translateX(1.4%) scale(1.045);
+    transform: translateX(0.55%) scale(1.045);
   }
 }
 @keyframes tremor64 {
@@ -283,18 +330,15 @@
   0%,
   100% {
     opacity: 0.18;
-    transform: scale(0.95);
   }
   36% {
     opacity: 1;
-    transform: scale(1.04);
   }
   52% {
     opacity: 0.35;
   }
   68% {
     opacity: 0.83;
-    transform: scale(1.01, 0.96);
   }
 }
 @keyframes wave64 {
@@ -309,28 +353,38 @@
   }
 }
 
-/* Launch from the left palm, then bloom in place at contact. */
-[data-hit] .story-art > i:is(:nth-child(2), :nth-child(3))::after {
+/* A score sends a crimson front along the painted beam. Only the
+   active shot fires, so the departing shot cannot flare again. */
+[data-hit] .room[data-scene="2"] .story-art > i:nth-child(2)::after,
+[data-hit] .room[data-scene="3"] .story-art > i:nth-child(3)::after {
   background:
     radial-gradient(
-      ellipse 23% 2% at var(--core),
-      white 10%,
-      #ffea8d 45%,
+      ellipse var(--flare) 1% at var(--core),
+      white 12%,
+      #ffbd67,
       transparent
     ),
     radial-gradient(
-      ellipse 17% 20% at var(--core),
-      #fffef0 9%,
-      #ffdf68d9 24%,
-      #ff1c0ea1 47%,
+      ellipse 1% 32% at var(--core),
+      white,
+      #ffec9b 36%,
+      transparent
+    ),
+    radial-gradient(
+      ellipse var(--flare) 19% at var(--core),
+      #fffef0 7%,
+      #ffb467c9 22%,
+      #ff1224ac 46%,
       transparent
     ),
     radial-gradient(
       circle at var(--core),
-      transparent 12%,
-      #fff4cba8 12.6%,
-      transparent 13.5%
+      transparent 10%,
+      #fff4cb 10.5%,
+      #ff35218c 11%,
+      transparent 12%
     );
+  mix-blend-mode: normal;
   animation: surge64 0.45s ease-out both;
 }
 @keyframes surge64 {
@@ -341,25 +395,24 @@
     opacity: 0.95;
     transform: translateX(calc(var(--travel) * 0.5)) scale(0.8, 0.32);
   }
-  44% {
-    opacity: 1;
+  49% {
+    opacity: 0.96;
     transform: scale(1);
   }
   to {
-    transform: scale(1.42, 1.86);
+    transform: scale(1.48, 1.72);
   }
 }
-
 .story-art > i:nth-child(4) {
-  --pan: translateX(1.5%) scale(1.09);
+  --pan: translate(1%, -0.45%) scale(1.075);
   --pan-time: 12s;
-  --lead-cycle: pillar64 2.4s ease-in-out infinite alternate;
+  --lead-cycle: dawn64 4.5s ease-in-out infinite alternate;
   --accent-cycle: embers64 8s linear infinite;
 }
 .room[data-scene="4"] .story-art i:nth-child(6) {
-  animation-duration: 12s;
+  opacity: 0.25;
 }
-@keyframes pillar64 {
+@keyframes dawn64 {
   from {
     opacity: 0.24;
   }
