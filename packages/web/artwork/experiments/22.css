@@ -327,7 +327,6 @@ button:disabled {
   transform: translateY(-50%) rotate(90deg);
   transition: transform 0.55s ease;
 }
-/* Keep the keys on the fixed rim as the door swings out. */
 @property --dial {
   syntax: "<length>";
   inherits: true;
@@ -335,7 +334,7 @@ button:disabled {
 }
 .board.done .rack {
   --dial: min(62vw, 32vh);
-  --orbit: -0.44;
+  --face-depth: 0.28;
   transition: --dial 0.48s ease-in-out;
   transform-style: flat;
   perspective: 4200px;
@@ -567,20 +566,13 @@ button:disabled {
 :root[data-hit] :is(.board:not(.done), .phone) .rack::after {
   animation: pin-click 0.46s ease-out;
 }
-/* The front and back turn on one offset hinge. Depth projects to the
-   right as the dial swings out, exposing the steel band and bolt heads. */
 .board.done .rack::before,
 .board.done .rack::after {
-  --hinge: calc(0.46 * 1.08 * var(--dial));
-  transform: translateX(calc(-1 * var(--hinge))) rotateY(var(--swing))
-    translateX(var(--hinge)) translateZ(calc(var(--depth) * var(--dial)))
-    rotateZ(var(--stop, 0deg));
-  transition: none;
-  animation: swing-open 0.96s 0.22s cubic-bezier(0.42, 0, 0.18, 1) backwards;
+  transform: var(--door) rotateZ(var(--stop, 0deg));
   z-index: -1;
 }
 .board.done .rack::before {
-  --depth: 0.28;
+  --depth: var(--face-depth);
   box-shadow:
     0 0 0 3px #0d101b,
     0 0 0 6px #bbbec6;
@@ -620,12 +612,6 @@ button:disabled {
     5px 0 #80848f,
     12px 0 #191a26,
     24px 8px 24px #040410bc;
-}
-.board.done .rack .tile {
-  z-index: 1;
-  box-shadow:
-    inset 0 2px #fff9,
-    0 2px 5px #170904;
 }
 @property --swing {
   syntax: "<angle>";
@@ -673,11 +659,30 @@ button:disabled {
   height: var(--key);
   border-radius: 4px;
   font-size: calc(var(--dial) * 0.096);
-  transform: rotateZ(var(--theta))
+  --placement: rotateZ(var(--theta))
     translateY(calc(var(--dial) * var(--orbit, -0.324)))
-    rotateZ(calc(-1 * var(--theta))) rotateY(-10deg) rotateX(10deg);
+    rotateZ(calc(-1 * var(--theta)));
+  transform: var(--placement) rotateY(-10deg) rotateX(10deg);
   animation: chamber 0.44s var(--acceleration) backwards;
   animation-delay: calc(var(--index, 0) * 45ms);
+}
+/* The steel plates and keys turn on the same hinge, at their own depths. */
+.board.done .rack::before,
+.board.done .rack::after,
+.board.done .rack:has(.tile) .tile {
+  --hinge: calc(0.46 * 1.08 * var(--dial));
+  --door: translateX(calc(-1 * var(--hinge))) rotateY(var(--swing))
+    translateX(var(--hinge)) translateZ(calc(var(--depth) * var(--dial)));
+  transition: none;
+  animation: swing-open 0.96s 0.22s cubic-bezier(0.42, 0, 0.18, 1) backwards;
+}
+.board.done .rack:has(.tile) .tile {
+  --depth: var(--face-depth);
+  transform: var(--door) translateZ(var(--depth3d)) var(--placement);
+  z-index: 1;
+  box-shadow:
+    inset 0 2px #fff9,
+    0 2px 5px #170904;
 }
 .phone .rack button.tile {
   min-width: 44px;
