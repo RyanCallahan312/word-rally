@@ -359,7 +359,8 @@ const kraken = (geometry: Geometry, base: Group, sign: number) => {
       const bend = (0.32 + 0.5 * pride) * swell + impact * 0.18;
 
       if (limb.morphTargetInfluences) {
-        limb.morphTargetInfluences[0] = bend;
+        limb.morphTargetInfluences[0] = Math.max(0, bend);
+        limb.morphTargetInfluences[1] = Math.max(0, -bend);
       }
 
       for (const { part, y, bend: offset } of details) {

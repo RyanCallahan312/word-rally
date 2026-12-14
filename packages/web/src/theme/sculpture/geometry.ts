@@ -284,7 +284,11 @@ export const createGeometry = (doc: Document) => {
       if (tip !== radius || flexible) {
         const positions = tubeBuffer.getAttribute("position");
         const vertex = new Vector3();
-        const bend = flexible ? positions.clone() : undefined;
+
+        // Why: Both extremes bound the curl and avoid a one-iteration morph loop on D3D.
+        const bends = flexible
+          ? { positive: positions.clone(), negative: positions.clone() }
+          : undefined;
 
         for (let i = 0; i <= segments; i += 1) {
           const u = i / segments;
@@ -297,14 +301,28 @@ export const createGeometry = (doc: Document) => {
               .fromBufferAttribute(positions, index)
               .lerp(center, u * (1 - tip / radius));
             positions.setXYZ(index, vertex.x, vertex.y, vertex.z);
-            bend?.setXYZ(index, vertex.x, vertex.y + offset, vertex.z);
+            bends?.positive.setXYZ(
+              index,
+              vertex.x,
+              vertex.y + offset,
+              vertex.z
+            );
+            bends?.negative.setXYZ(
+              index,
+              vertex.x,
+              vertex.y - offset,
+              vertex.z
+            );
           }
         }
 
         tubeBuffer.computeVertexNormals();
 
-        if (bend) {
-          tubeBuffer.morphAttributes.position = [bend];
+        if (bends) {
+          tubeBuffer.morphAttributes.position = [
+            bends.positive,
+            bends.negative,
+          ];
         }
       }
 
