@@ -72,6 +72,7 @@ input {
 }
 .board .stats {
   width: 94%;
+  min-height: calc(7.5vh + 8px);
   margin: auto;
 }
 .timer {
@@ -105,13 +106,19 @@ input {
   --right3d: #e88a89;
   --left3d: #ff9fb7;
   --back3d: #b95993;
-  background: linear-gradient(#ffe9ca, #ffcfb8);
+  background: linear-gradient(
+    rgb(255 233 202 / var(--glaze)),
+    rgb(255 207 184 / var(--glaze))
+  );
   border-radius: 1px;
   transform: rotateX(calc(-22deg + var(--my, 0) * 8deg))
     rotateY(calc(-22deg + var(--mx, 0) * 8deg));
 }
 .tile:nth-child(even) {
-  background: linear-gradient(#fffbdf, #ffedcc);
+  background: linear-gradient(
+    rgb(255 251 223 / var(--glaze)),
+    rgb(255 237 204 / var(--glaze))
+  );
   --right3d: #f7ab8e;
 }
 .tile.decoy {
@@ -120,7 +127,7 @@ input {
   --right3d: #df686f;
   --left3d: #f88488;
   --back3d: #bb5371;
-  background: #ffa69f;
+  background: rgb(255 166 159 / var(--glaze));
   box-shadow: none;
 }
 .slot,
@@ -158,17 +165,23 @@ input {
   --depth3d: 22px;
 }
 @media (min-width: 781px) {
-  .board:not(.done) {
+  .board {
     display: grid;
     grid-template-columns: 53% 46%;
     gap: 2vh 1%;
     grid-template-rows: auto min(58vh, 38vw) auto;
     align-items: center;
   }
-  .board:not(.done) .stats {
+  .board.done {
+    grid-template-rows: auto min(43vh, 31vw) auto;
+  }
+  .board.done .rack {
+    scale: 0.74;
+  }
+  .board .stats {
     grid-column: 1/-1;
   }
-  .board:not(.done) .slots {
+  .board .slots {
     grid-column: 2;
     grid-row: 2/4;
     width: 100%;
@@ -176,15 +189,22 @@ input {
     gap: 2vh 0.9vw;
     margin-top: 3vh;
   }
-  .board:not(.done) .slot {
+  .board .slot {
     border-radius: 50% 50% 12px 12px / 50px 50px 12px 12px;
     padding: 4vh 4px 2vh;
   }
-  .board:not(.done) .slot b {
+  .board.done .slot {
+    padding-block: 2.4vh 1vh;
+  }
+  .board.done .slots {
+    gap: 1vh 0.9vw;
+    margin-top: 1vh;
+  }
+  .board .slot b {
     font-size: min(1.76vw, 3.1vh);
     letter-spacing: 0.01em;
   }
-  .board:not(.done) .slot::before {
+  .board .slot::before {
     content: "";
     position: absolute;
     top: 13%;
@@ -193,85 +213,123 @@ input {
     background: #fad0d8;
     border-radius: 50%;
   }
-  .board:not(.done) .slot.found::before {
+  .board .slot.found::before {
     background: var(--orb);
   }
-  .board:not(.done):has(.slot:nth-child(13)) .slots {
+  .board:has(.slot:nth-child(13)) .slots {
     gap: 1.5vh 1vw;
   }
-  .board:not(.done):has(.slot:nth-child(13)) .slot {
+  .board:has(.slot:nth-child(13)) .slot {
     padding: 0.85vh 4px;
     border-radius: 16px;
   }
-  .board:not(.done):has(.slot:nth-child(13)) .slot::before {
+  .board:has(.slot:nth-child(13)) .slot::before {
     display: none;
   }
-  .board:not(.done) .rack {
+  /* The step numbers must exist on first paint, before the theme's first
+     animation frame sets --index and --letters. */
+  .board .rack {
+    --last: 5;
     --unit: min(6.45vw, 10.5vh, 77px);
     --span: min(7.4vw, 12.5vh, 90px);
-    --slope: min(4.6vw, 7.4vh);
+    --slope: min(4.6vw, 6.5vh, 46px);
+    --pitch: -22deg;
+    --depth3d: calc(0.87 * var(--unit));
+    --prism: rotateX(var(--pitch)) rotateY(var(--pitch));
+    --wave: 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards;
     position: relative;
-    width: calc(var(--span) * var(--letters, 6));
-    margin: auto;
-    justify-content: space-around;
-    align-items: center;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--span);
+    justify-items: center;
     gap: 0;
-    perspective: 1250px;
-    perspective-origin: calc(50% + var(--mx, 0) * 20%)
-      calc(25% + var(--my, 0) * 30%);
+    width: max-content;
+    margin: auto;
+    perspective: none;
+    translate: 0 calc(0.43 * var(--unit));
+    filter: drop-shadow(0 7px 5px #713d8026);
   }
-  .board:not(.done) .rack:has(.tile:nth-child(7)) {
+  .board .rack:has(.tile:nth-child(7)) {
+    --last: 6;
     --unit: min(5.35vw, 9.6vh, 63px);
     --span: min(6.3vw, 10.4vh, 78px);
-    --slope: min(4vw, 6.6vh);
+    --slope: min(4vw, 6vh, 42px);
   }
-  .board:not(.done) .rack:has(.tile:nth-child(8)) {
+  .board .rack:has(.tile:nth-child(8)) {
+    --last: 7;
     --unit: min(4.15vw, 7.4vh, 49px);
     --span: min(4.95vw, 8.3vh, 60px);
-    --slope: min(3.1vw, 5.4vh);
+    --slope: min(3.1vw, 4.9vh, 35px);
   }
-  .board:not(.done) .rack .tile {
+  .board .rack:has(.tile:nth-child(9)) {
+    --last: 8;
+  }
+  .board .rack .tile {
+    --step: 0;
+    --depth3d: inherit;
     width: var(--unit);
     aspect-ratio: 1;
     font-size: calc(0.71 * var(--unit));
-    translate: 0
-      calc(((var(--letters, 6) - 1) / 2 - var(--index, 0)) * var(--slope));
-    --depth3d: calc(0.87 * var(--unit));
-    animation: rise 0.49s calc(var(--index, 0) * 0.055s) var(--bounce) backwards;
+    translate: 0 calc((var(--last) / 2 - var(--step)) * var(--slope));
+    transform: var(--prism);
+    transition: none;
+    animation: rise var(--wave) calc(var(--step) * 45ms);
   }
-  .board:not(.done) .rack .tile::before {
+  /* Opacity on the tile flattens preserve-3d until the animation ends.
+     Fade the paint and the individual faces together instead. */
+  .board .prism > i {
+    opacity: var(--glaze);
+  }
+  .board .tile:nth-child(2) {
+    --step: 1;
+  }
+  .board .tile:nth-child(3) {
+    --step: 2;
+  }
+  .board .tile:nth-child(4) {
+    --step: 3;
+  }
+  .board .tile:nth-child(5) {
+    --step: 4;
+  }
+  .board .tile:nth-child(6) {
+    --step: 5;
+  }
+  .board .tile:nth-child(7) {
+    --step: 6;
+  }
+  .board .tile:nth-child(8) {
+    --step: 7;
+  }
+  .board .tile:nth-child(9) {
+    --step: 8;
+  }
+  .board .rack::after {
+    /* Project the center of the prism lid through the same two rotations.
+       The fractional part of the animated step describes one whole hop. */
+    --landing: round(nearest, var(--last) * var(--progress, 0), 1);
+    --phase: calc(mod(var(--landing), 1) * 180deg);
+    --run: calc(round(down, var(--landing), 1) + (1 - cos(var(--phase))) / 2);
+    --lift: calc(0.68 * var(--unit) * sin(var(--phase)));
+    --offset: calc(-0.5 * var(--depth3d) * sin(var(--pitch)));
+    --height: calc((0.5 * var(--unit) + var(--offset)) * cos(var(--pitch)));
     content: "";
     position: absolute;
-    inset: 100% 0 auto;
-    height: 45%;
-    background: linear-gradient(#f97d9c96, #f97d9c00);
-    pointer-events: none;
-  }
-  .board:not(.done) .rack::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
     width: calc(0.56 * var(--unit));
     aspect-ratio: 1;
     border-radius: 50%;
     background: var(--orb);
-    box-shadow: 0 5px 10px #bb827268;
-    left: 0;
-    top: 0;
-    transform: translate3d(
-      calc(
-        (0.5 + (var(--letters, 6) - 1) * var(--progress, 0)) * var(--span) - 50%
-      ),
-      calc(
-        (var(--letters, 6) - 1) * (0.5 - var(--progress, 0)) * var(--slope) -
-          var(--unit) * 0.82
-      ),
-      0
+    box-shadow: 0 4px 5px #88447438;
+    left: calc((0.5 + var(--run)) * 100% / (var(--last) + 1) + var(--offset));
+    top: calc(
+      50% + (var(--last) / 2 - var(--landing)) * var(--slope) - var(--height) -
+        var(--lift)
     );
-    transition: transform 0.58s var(--bounce);
-  }
-  :root[data-hit] .board:not(.done) .rack::after {
-    animation: hop 0.42s ease-in-out;
+    translate: -50% -100%;
+    transition: --landing 0.44s linear;
+    --prism: translateZ(0);
+    opacity: var(--glaze);
+    animation: rise var(--wave);
   }
 }
 .phone .rack {
@@ -307,6 +365,11 @@ input {
   padding: 12px;
 }
 @media (max-width: 780px) {
+  .board.done .tile {
+    transition:
+      width var(--settle),
+      font-size var(--settle);
+  }
   .board .slots {
     gap: 12px;
   }
@@ -318,19 +381,25 @@ input {
     padding: 12px;
   }
 }
+@property --landing {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --glaze {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
 @keyframes rise {
   from {
-    opacity: 0;
-    transform: translate3d(0, 85px, -150px) rotateX(-45deg) rotateY(12deg);
+    --glaze: 0;
+    color: transparent;
+    transform: translateY(22px) var(--prism);
   }
 }
 @keyframes ascend {
   from {
     transform: translateZ(-70px) rotateY(-80deg);
-  }
-}
-@keyframes hop {
-  45% {
-    translate: 0 -24px;
   }
 }

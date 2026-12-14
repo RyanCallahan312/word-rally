@@ -1,4 +1,4 @@
-/* Safecracker | Turn a gigantic combination dial with each find and flip the deposit-box locks from amber to green. */
+/* Safecracker | Tick the vault dial with each find and flip the deposit-box locks from amber to green. */
 @import url("/art/kinetic.css");
 :root {
   --ink: #111421;
@@ -60,6 +60,7 @@ body::after {
 }
 .home .logo {
   margin-bottom: 4px;
+  animation: none;
 }
 .home > .logo::after,
 .countdown::before {
@@ -72,7 +73,6 @@ body::after {
   left: 50%;
   top: 50%;
   translate: -50% -50%;
-  animation: crack 2.5s var(--acceleration) both;
 }
 .home .logo::after {
   display: none;
@@ -185,6 +185,7 @@ header .link {
 }
 .countdown::before {
   width: min(78vh, 91vw);
+  animation: detent 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .countdown h2 {
   position: absolute;
@@ -196,6 +197,7 @@ header .link {
   text-shadow: none;
 }
 .countdown strong {
+  animation: none;
   color: var(--aqua);
   font: 1000 min(32vw, 28vh)/0.98 Nunito;
   background: #131522;
@@ -325,8 +327,39 @@ button:disabled {
   transform: translateY(-50%) rotate(90deg);
   transition: transform 0.55s ease;
 }
+/* Keep every key on its orbit while the whole vault contracts for results. */
+@property --dial {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 .board.done .rack {
-  margin-block: 3.5vh;
+  --dial: min(62vw, 32vh);
+  transition: --dial 0.48s ease-in-out;
+}
+.board.done .slots {
+  transition:
+    gap 0.48s ease-in-out,
+    margin 0.48s ease-in-out;
+}
+.board.done .slot {
+  transition: padding 0.48s ease-in-out;
+}
+.board.done .slot b {
+  transition: font-size 0.48s ease-in-out;
+}
+.board .stats {
+  min-height: calc(7.5vh + 12px);
+}
+.board .results {
+  grid-column: 1 / -1;
+  animation: unlock 0.32s 0.22s ease-out backwards;
+}
+@keyframes unlock {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 .board .slots {
   width: 100%;
@@ -335,7 +368,7 @@ button:disabled {
   padding-left: 15%;
 }
 @media (min-width: 850px) {
-  .board:not(.done) {
+  .board {
     display: grid;
     grid-template-columns: 44% minmax(0, 1fr);
     gap: 1.3vh 1.5vw;
@@ -344,30 +377,33 @@ button:disabled {
   .board .stats {
     grid-column: 1/-1;
   }
-  .board:not(.done) .rack {
+  .board .rack {
     --dial: min(58vh, 36vw, 440px);
     margin: 2vh auto 0;
-    transform: rotateY(calc(-9deg + var(--mx, 0) * 12deg))
-      rotateX(calc(6deg - var(--my, 0) * 8deg));
+    transform: rotateY(-9deg) rotateX(6deg);
   }
-  .board:not(.done) .clue {
+  .board.done .rack {
+    --dial: min(43vh, 31vw, 350px);
+  }
+  .board .clue {
     grid-column: 1;
     justify-self: center;
   }
-  .board:not(.done) .slots {
+  .board .slots {
     grid-column: 2;
     grid-row: 2/4;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .board:not(.done) .slot {
+  .board .slot {
     padding-block: 1.13vh;
   }
-  .board:not(.done):has(.slot:nth-child(13)) .slot {
+  .board.done .slot,
+  .board:has(.slot:nth-child(13)) .slot {
     padding-block: 0.25vh;
   }
 }
 @media (max-width: 849px) {
-  .board:not(.done) .rack {
+  .board .rack {
     --dial: min(74vw, 39vh);
     margin: 3vh auto 4vh;
   }
@@ -380,11 +416,10 @@ button:disabled {
   --dial: min(86vw, clamp(272px, 36dvh, 332px));
   max-width: none;
   margin: 32px auto 28px;
-  transform: rotateX(calc(6deg + var(--my, 0) * 4deg))
-    rotateY(calc(6deg * var(--mx, 0)));
+  transform: rotateX(6deg);
 }
 /* The pointer belongs to the housing, in front of the rotating tick ring. */
-:is(.board:not(.done), .phone) .rack {
+:is(.board, .phone) .rack {
   --key: 18%;
   position: relative;
   width: var(--dial);
@@ -396,21 +431,21 @@ button:disabled {
     )
     center top / 9% 5% no-repeat;
 }
-:is(.board:not(.done), .phone) .rack:has(.tile:nth-child(8)) {
+:is(.board, .phone) .rack:has(.tile:nth-child(8)) {
   --key: 15%;
 }
-:is(.board:not(.done), .phone) .rack::before {
+:is(.board, .phone) .rack::before {
   content: "";
   position: absolute;
   inset: -4%;
   background: var(--lock);
   transform: translateZ(-28px)
-    rotateZ(calc(-38deg * var(--found, 0) + var(--picked, 0) * 20deg));
-  transition: transform 0.68s var(--acceleration);
+    rotateZ(calc(var(--found, 0) * 7deg + var(--picked, 0) * 3deg));
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 100%;
   box-shadow: 0 11px 18px #02020985;
 }
-:is(.board:not(.done), .phone) .rack::after {
+:is(.board, .phone) .rack::after {
   content: "";
   position: absolute;
   inset: 36.5%;
@@ -424,14 +459,12 @@ button:disabled {
   box-shadow:
     inset 0 0 0 2px #fffa,
     0 5px 9px #080810b3;
-  transform: translateZ(6px)
-    rotateZ(calc(var(--found, 0) * 75deg - var(--picked, 0) * 70deg));
-  transition: transform 0.48s ease-out;
+  transform: translateZ(6px);
 }
 :root[data-hit] .rack::after {
   filter: drop-shadow(0 0 12px var(--aqua));
 }
-:is(.board:not(.done), .phone) .rack:has(.tile) .tile {
+:is(.board, .phone.card) .rack:has(.tile) .tile {
   --theta: calc(var(--index, 0) * 360deg / var(--letters, 6));
   --depth3d: min(12px, calc(var(--dial) * 0.03));
   position: absolute;
@@ -467,9 +500,6 @@ button:disabled {
   color: var(--ink);
   --right3d: #258b74;
   --bottom3d: #165e55;
-}
-.done .tile {
-  transition: none;
 }
 .phone .feedback {
   font-size: 0.8rem;
@@ -520,14 +550,20 @@ button:disabled {
     scale: 1.015;
   }
 }
-@keyframes crack {
-  from {
-    rotate: -180deg;
+@keyframes detent {
+  0% {
+    rotate: 0deg;
   }
-  42% {
-    rotate: 72deg;
+  8%,
+  33.33% {
+    rotate: 3deg;
   }
-  70% {
-    rotate: -28deg;
+  41.33%,
+  66.67% {
+    rotate: 6deg;
+  }
+  74.67%,
+  100% {
+    rotate: 9deg;
   }
 }

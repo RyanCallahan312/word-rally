@@ -240,7 +240,35 @@ button.tile:enabled {
 }
 .results {
   padding: 1vh 16px;
-  animation: arrive 0.45s var(--bounce) both;
+  grid-column: 1 / -1;
+  animation: reveal-results 0.32s 0.22s ease-out backwards;
+}
+.board.done {
+  --settle: 0.48s ease-in-out;
+  transition: grid-template-rows var(--settle);
+}
+.board.done .rack {
+  transition:
+    scale var(--settle),
+    margin var(--settle),
+    gap var(--settle);
+}
+.board.done .slots {
+  transition:
+    gap var(--settle),
+    margin var(--settle);
+}
+.board.done .slot {
+  transition: padding var(--settle);
+}
+.board.done .slot b {
+  transition: font-size var(--settle);
+}
+@keyframes reveal-results {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 .small header {
   height: 80px;

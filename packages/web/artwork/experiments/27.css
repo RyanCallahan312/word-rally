@@ -75,11 +75,19 @@ header b {
   isolation: isolate;
   text-shadow: 0 6px 13px #190427;
 }
+.countdown strong,
+.countdown::before {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  translate: -50% -50%;
+}
 .countdown h2 {
   background: #24102e;
   border: 2px solid #de9b42;
   padding: 0.35em 0.8em;
-  position: relative;
+  position: absolute;
+  bottom: calc(42% + min(35.5vw, 28.5vh) + 1vh);
   z-index: 1;
   border-radius: 10px;
 }
@@ -87,6 +95,10 @@ header b {
   color: var(--caption);
   font-family: Georgia, serif;
   font-size: min(38vw, 26vh);
+  font-variant-numeric: lining-nums;
+  /* Balance Georgia's lining figures inside the centered line box. */
+  padding: 0.008em 0 0 0.008em;
+  animation: cast 1s ease-out 3;
   text-shadow:
     0 6px 0 #865420,
     0 0 36px #fbbb35;
@@ -104,10 +116,6 @@ header b {
   );
   width: min(71vw, 57vh);
   aspect-ratio: 1;
-  position: absolute;
-  top: 58%;
-  left: 50%;
-  translate: -50% -50%;
   animation: spell 25s linear infinite;
   pointer-events: none;
 }
@@ -118,6 +126,7 @@ header b {
 .board .stats {
   background: linear-gradient(90deg, #341336, #503266, #341336);
   padding: 1.4vh 3%;
+  min-height: calc(7.6vh + 14px);
   border: 2px solid #d88f48;
   border-radius: 8px;
   box-shadow:
@@ -143,6 +152,11 @@ header b {
 .board .rack {
   gap: 2.5vw;
   margin: 5.5vh auto 3.8vh;
+}
+@property --depth3d {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
 }
 .tile,
 .phone .tile {
@@ -328,6 +342,11 @@ header b {
 .done .tile {
   width: min(8vh, 6vw);
   font-size: min(4vh, 3vw);
+  transition:
+    width var(--settle),
+    font-size var(--settle),
+    transform var(--settle),
+    --depth3d var(--settle);
 }
 .done .rack {
   margin: 2vh auto 3vh;
@@ -391,6 +410,16 @@ header b {
   45% {
     transform: scale(2.8) rotate(90deg);
     color: #ffbd3b;
+  }
+}
+@keyframes cast {
+  from {
+    scale: 0.9;
+    opacity: 0.55;
+  }
+  35% {
+    scale: 1;
+    opacity: 1;
   }
 }
 @keyframes spell {
