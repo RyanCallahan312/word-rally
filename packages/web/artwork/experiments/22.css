@@ -441,7 +441,8 @@ button:disabled {
   height: var(--key);
   border-radius: 4px;
   font-size: calc(var(--dial) * 0.096);
-  transform: rotateZ(var(--theta)) translateY(calc(var(--dial) * -0.324))
+  transform: rotateZ(var(--theta))
+    translateY(calc(var(--dial) * var(--orbit, -0.324)))
     rotateZ(calc(-1 * var(--theta))) rotateY(-10deg) rotateX(10deg);
   animation: chamber 0.44s var(--acceleration) backwards;
   animation-delay: calc(var(--index, 0) * 45ms);
@@ -473,7 +474,7 @@ button:disabled {
 .phone .feedback {
   font-size: 0.8rem;
 }
-@media (max-height: 640px) {
+@media (max-height: 800px) {
   .room.small {
     padding-top: 0;
   }
@@ -482,13 +483,27 @@ button:disabled {
     padding-top: 10px;
   }
   .small .phone {
-    padding-block: 10px;
+    padding-block: 8px;
+  }
+  .phone .stats {
+    padding-block: 6px;
   }
   .phone.card .rack:has(.tile) {
+    --dial: min(86vw, clamp(240px, 37.5dvh, 272px));
     margin-block: 18px;
+  }
+  .phone.card .rack:has(.tile:nth-child(9)) {
+    --orbit: -0.375;
   }
   .phone .feedback {
     margin-top: 8px;
+  }
+  .controller .personal {
+    margin-top: 10px;
+    padding-block: 8px;
+  }
+  .controller .personal p {
+    margin-top: 0;
   }
 }
 @keyframes chamber {

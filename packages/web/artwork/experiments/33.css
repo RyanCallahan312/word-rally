@@ -771,6 +771,8 @@ header .link {
 }
 @media (max-height: 680px) {
   .small .controller,
+  .small .controller::after,
+  .phone .feedback,
   .personal {
     margin-top: 10px;
   }

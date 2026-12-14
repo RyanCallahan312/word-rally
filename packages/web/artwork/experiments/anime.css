@@ -596,6 +596,12 @@ header span {
   }
 }
 @media (max-height: 730px) {
+  .small .card.phone {
+    padding-block: 8px;
+  }
+  .small .feedback {
+    margin-top: 8px;
+  }
   .room.small:has(.controller) .story-art {
     aspect-ratio: 2.35 / 1;
     max-width: 100%;

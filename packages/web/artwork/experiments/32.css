@@ -743,6 +743,11 @@ header .link {
     font-size: max(10px, 2.35vw);
   }
 }
+@media (max-height: 680px) {
+  .controller::after {
+    height: min(12vh, 34vw);
+  }
+}
 @media (max-height: 520px) {
   .controller::after {
     display: none;

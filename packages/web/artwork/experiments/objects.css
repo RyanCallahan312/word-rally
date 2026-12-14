@@ -332,6 +332,9 @@ input {
   }
 }
 @media (max-height: 700px) {
+  .small header {
+    height: 60px;
+  }
   .phone .rack:has(.tile:nth-child(6)) {
     --tile-size: clamp(48px, 10dvh, 102px);
   }
