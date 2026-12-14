@@ -50,6 +50,14 @@ Work from the narrowest check outward:
 
 Reusable Effect test utilities live under `packages/core/test/support/` (`logs.ts`, `sync.ts`, `memory-fs.ts`, `env.ts`, `schema-coverage.ts`).
 
+### Fast visual iteration
+
+- In a fresh worktree, run `bun run worktree:warm` before builds or tests. With an unchanged `bun.lock`, it links the main checkout’s installed dependencies instead of doing a cold install. Remove shared links before installing dependency changes.
+- Use the shared Edge QA CLI, `bun run qa:themes --themes <ids|changed|all> --strict`, instead of writing a custom Playwright harness.
+- Refresh simulation videos for review theater with `bun run record:themes --themes <ids|changed|all> --out <dir>`.
+- **Never run regexes over `packages/web/dist/theme-*.css`.** The inlined base64 WebP data URIs are 400–530 KB and can hang searches for minutes. Inspect source CSS under `packages/web/artwork/experiments/` instead.
+- Keep Turbo’s cache warm between rounds. Reserve `TURBO_FORCE=true` for final pre-deploy verification.
+
 ## Every diagnostic is a failure
 
 Lint, formatting, type checking, builds, and tests must exit `0` and print no errors, warnings, hints, notices, or informational diagnostics. That includes Effect language-service diagnostics at every severity: `ignoreEffectSuggestionsInTscExitCode: false` makes suggestions fail `tsc`, too. A test that deliberately triggers a logged warning captures it and asserts it (`createLogCapture` / `expectWarnings` in `packages/core/test/support/logs.ts`). Never silence a diagnostic with a disable comment, an ignore entry, or a relaxed config: fix its cause.
