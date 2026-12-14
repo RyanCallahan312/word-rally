@@ -22,6 +22,7 @@
       #461576,
       #09071a
     );
+  --right3d: #6325a2;
   --cut: 4px;
   --title: "Last Train Curse";
   --intro: "End of the line";
@@ -37,9 +38,6 @@
     grid-template-areas: "head head" "stats stats" "words art" "words rack" "words clue" "results results";
   }
 }
-.room .slot {
-  border-radius: 24px 4px 24px 4px;
-}
 .room .slot.found {
   box-shadow: inset 0 -4px 0 #659c26;
 }
@@ -47,10 +45,11 @@
   border: 2px solid #ce93ff;
   box-shadow: 0 0 20px #9830ff87;
 }
-.room[data-scene="1"] .story-art i:nth-child(6) {
-  inset: 12% 9% 12% auto;
+.room[data-scene="2"] .story-art i:nth-child(6) {
+  inset: 19% auto 19% 50%;
   aspect-ratio: 1;
-  opacity: 0.85;
+  translate: -50% 0;
+  opacity: 0.34;
   background: repeating-conic-gradient(#dc7fff 0 1deg, transparent 1deg 12deg);
   border-radius: 50%;
   border: 3px double white;
@@ -67,28 +66,34 @@
     rotate: -360deg;
   }
 }
+.story-art::before,
 .story-art::after {
   font-style: normal;
   letter-spacing: 0.09em;
 }
-.room .stats,
+.room .board .stats,
 .room .phone {
   border-bottom: 3px solid var(--spark);
 }
 .room .rack .tile {
-  transform: rotateY(13deg) rotateX(15deg);
+  transform: rotateX(12deg) rotateY(-8deg);
   color: white;
-  background: linear-gradient(130deg, #a03feb, #420d8b);
+  background-color: #6923af;
   outline: 1px solid #c581ff;
 }
-.room .rack .tile:nth-child(odd) {
-  transform: rotateY(-12deg) rotateX(15deg);
-}
-.room .rack .tile:is(:hover, :focus-visible):enabled {
-  transform: translateY(-7px) rotateY(-20deg);
-  background: var(--spark);
-  color: var(--blot);
+.room .rack .tile.decoy {
+  background-color: #87336f;
+  color: #fff1fa;
 }
 .room .rack .tile:disabled {
-  transform: rotateX(25deg) scale(0.93);
+  background-color: #35204f;
+  color: #e3ceff;
+}
+.room .rack button.tile:enabled:is(:hover, :focus-visible) {
+  transform: translateY(-3px) rotateX(10deg) rotateY(-6deg);
+  background-color: var(--spark);
+  color: var(--blot);
+}
+.room .rack button.tile:enabled:active {
+  transform: translateY(2px) rotateX(12deg) rotateY(-8deg);
 }

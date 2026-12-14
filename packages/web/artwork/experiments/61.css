@@ -29,11 +29,10 @@
   );
 }
 .room header b,
-.room .timer,
-.slot b {
+.room .timer {
   font-style: italic;
 }
-.room .stats {
+.room .board .stats {
   border-left: 7px solid var(--spark);
 }
 .story-art {
@@ -45,20 +44,27 @@
   box-shadow: 0 0 48px #55eaffab;
 }
 .slot {
-  border-left: 4px solid #21c9d4;
   transform: skew(-5deg);
 }
+.slot:not(.found) {
+  box-shadow: inset 4px 0 #21c9d4;
+}
 .room .rack .tile {
-  font-style: italic;
   transform: rotateX(14deg) rotateY(-9deg) skew(-6deg);
 }
-.rack .tile:nth-child(even) {
-  background: #80f8fe;
+.room .rack .tile:where(:nth-child(even)):enabled:not(.decoy) {
+  background-color: #80f8fe;
 }
-.room .rack .tile:is(:hover, :focus-visible):enabled {
-  transform: translateY(-5px) rotateX(-7deg) rotateY(14deg);
-  background: var(--spark);
+.room .rack .tile.decoy {
+  background-color: #21536a;
+  color: var(--paper);
 }
 .room .rack .tile:disabled {
-  transform: translateZ(-15px);
+  background-color: #344456;
+  color: #dae6ee;
+}
+.room .rack button.tile:enabled:is(:hover, :focus-visible) {
+  transform: translateY(-5px) rotateX(14deg) rotateY(-9deg) skew(-6deg);
+  background-color: var(--spark);
+  color: var(--blot);
 }

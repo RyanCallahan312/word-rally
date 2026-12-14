@@ -5,16 +5,17 @@
   --paper: #fff9f0;
   --night: #171415;
   --edge: #625753;
-  --spark: #f3342f;
+  --spark: #c7191c;
+  --scarlet: #ff5148;
   --blot: #ffffff;
-  --shade: #630808;
+  --shade: color-mix(in srgb, var(--spark) 55%, var(--night));
   --setting:
     radial-gradient(#ffffff1d 1px, transparent 1.3px) 0 0/6px 6px,
     linear-gradient(
       116deg,
       #0d0d0d 26%,
       #252222 26.1% 39%,
-      #b80c1e 39.1% 51%,
+      var(--spark) 39.1% 51%,
       #242021 51.1%
     );
   --cut: 0;
@@ -31,9 +32,9 @@
     grid-template-columns: minmax(0, 1fr) var(--art-width);
     grid-template-areas: "head head" "stats stats" "words art" "words rack" "words clue" "results results";
   }
-}
-:root {
-  --spark: #c7191c;
+  .board .rack:has(.tile:nth-child(9)) {
+    --tilt: 1.5deg;
+  }
 }
 .room header b,
 .room .slot b,
@@ -42,44 +43,70 @@
   letter-spacing: 0.04em;
   font-weight: 1000;
 }
-.room .stats,
+.room .board .stats,
 .room .slot {
   border: 3px solid var(--paper);
 }
-.room .stats .timer {
-  color: #ff6862;
+.room .timer {
+  flex-shrink: 0;
+  padding-inline-end: 0.12em;
+  color: var(--scarlet);
   font-style: italic;
 }
 .room .fill {
-  background: #ff413e;
+  background: var(--scarlet);
 }
+.room .lobby .card,
+.room .results,
 .room .story-art {
-  border: 3px solid #fff;
+  border: 3px solid var(--paper);
   box-shadow: 6px 6px 0 #050505;
+}
+.room .results {
+  background: var(--night);
+  padding: 6px;
 }
 .room .rack .tile {
   background: var(--paper);
   color: #131313;
   box-shadow: 3px 4px #070708;
-  transform: rotate(-3deg);
+  transform: rotate(calc(-1 * var(--tilt, 3deg)));
   font-style: italic;
 }
 .room .rack .tile:nth-child(odd) {
-  transform: rotate(3deg);
+  transform: rotate(var(--tilt, 3deg));
 }
-.room .rack .tile:is(:hover, :focus-visible):enabled {
-  transform: rotate(-10deg) scale(1.1);
-}
-.room .rack .tile:disabled,
-.room .rack .tile:is(:hover, :focus-visible):enabled {
+.room .rack .tile:disabled {
   background: var(--spark);
-  color: white;
+  color: var(--blot);
+  box-shadow: 1px 1px #070708;
+}
+.room .rack .tile.decoy {
+  background: var(--night);
+  color: var(--paper);
+  box-shadow:
+    inset 0 0 0 2px var(--scarlet),
+    3px 4px #070708;
+}
+.room .rack button.tile:enabled:is(:hover, :focus-visible) {
+  background: var(--scarlet);
+  color: #070708;
+  translate: 0 -4px;
 }
 .room .slot.found {
+  background: color-mix(in srgb, var(--spark) 84%, var(--night));
+  animation:
+    stamp61 0.32s both,
+    settle64 1.2s ease-out both;
   border-color: #070708;
   box-shadow: inset 0 0 0 1px #fff;
 }
+@keyframes settle64 {
+  from {
+    background-color: var(--spark);
+  }
+}
 .room .countdown strong {
   color: white;
-  -webkit-text-stroke-color: var(--spark);
+  -webkit-text-stroke-color: #070708;
 }

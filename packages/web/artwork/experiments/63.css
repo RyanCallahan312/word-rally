@@ -1,6 +1,8 @@
 /* Sunfox | A fox cub follows drifting blossoms through a shrine and rises into a nine-tailed guardian. */
 @import url("/art/anime.css");
 :root {
+  --display: bold 1.6rem/1 Georgia, serif;
+  --alert: #9b2522;
   --atlas: url("/art/v63-scene.webp");
   --paper: #522622;
   --night: #fff6da;
@@ -20,18 +22,20 @@
   --bonus: "Sunward";
 }
 
-:root {
-  --display: bold 1.6rem/1 Georgia, serif;
-}
 .room header b,
 .story-art::before,
 .story-art::after,
-.stats h2,
-.timer,
 .rack .tile,
 .slot b {
   font-family: Georgia, serif;
   font-style: normal;
+}
+.room .timer,
+.room .stats h2,
+.room .countdown strong {
+  font-family: Nunito, sans-serif;
+  font-weight: 1000;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .room header b::before {
   border-radius: 50%;
@@ -41,19 +45,57 @@
 .room .story-art {
   outline: 1px solid #d69155;
   outline-offset: 4px;
-  border-radius: 10% 4% / 16% 6%;
+  border-radius: 18px;
+}
+.story-art::before,
+.story-art::after {
+  border-radius: 10px;
+  clip-path: none;
+  padding: 0.46em 0.8em;
+}
+.story-art::before {
+  inset: 7px 7px auto auto;
+}
+.story-art::after {
+  inset: auto auto 7px 7px;
+}
+.room[data-scene="1"] .story-art i:first-child {
+  box-shadow: inset 0 0 58px 10px #ffbd45a6;
 }
 .story-art > i:nth-child(6) {
+  inset: -192px -32px 0;
   background:
-    radial-gradient(ellipse 7px 3px, #ffb6bc 80%, transparent) 20% 40%/118px
-      99px,
-    radial-gradient(ellipse 5px 3px, #fff8e1 80%, transparent) center/90px 140px;
-  animation-direction: reverse;
+    radial-gradient(ellipse 7px 3px at 24% 21%, #ffc2cae6 35%, transparent) 0
+      0 / 148px 96px,
+    radial-gradient(ellipse 4px 6px at 69% 42%, #ffe7decc 38%, transparent) 0
+      0 / 192px 192px,
+    radial-gradient(ellipse 5px 3px at 84% 76%, #fff8e1 25%, transparent) 0 0 /
+      112px 96px;
+  animation:
+    petals63 12s linear infinite,
+    sway63 5s ease-in-out infinite alternate;
   mix-blend-mode: normal;
-  rotate: -23deg;
-  opacity: 0.78;
+  opacity: 0.8;
+}
+@keyframes petals63 {
+  to {
+    transform: translate3d(0, 192px, 0);
+  }
+}
+@keyframes sway63 {
+  from {
+    translate: -22px;
+  }
+  to {
+    translate: 22px;
+  }
 }
 .room .rack .tile {
+  aspect-ratio: 1;
+  height: auto;
+  min-height: 0;
+  align-self: center;
+  padding-bottom: 0.24em;
   border-radius: 50%;
   border: 4px double #db9651;
   background: #fff9e8;
@@ -62,16 +104,24 @@
   font-weight: bold;
 }
 .room .rack .tile small {
-  right: 11%;
-  bottom: 6%;
-  font-size: 0.25em;
+  inset: auto 0 6%;
+  text-align: center;
 }
-.room .rack .tile:is(:hover, :focus-visible):enabled {
+.board .rack .tile small {
+  font-size: max(10px, 0.29em);
+}
+.room .rack button.tile:enabled:is(:hover, :focus-visible) {
   transform: rotate(-9deg) translateY(-4px);
   background: var(--spark);
   color: var(--night);
 }
 .room .rack .tile:disabled {
+  background: var(--spark);
+  color: var(--blot);
+  box-shadow: 0 1px var(--shade);
+}
+.room .rack .tile.decoy {
+  background: var(--paper);
   color: var(--night);
 }
 .room .stats {

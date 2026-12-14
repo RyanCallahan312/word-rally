@@ -80,6 +80,9 @@ header span {
   border-radius: var(--cut);
   border-color: var(--night);
 }
+.room button:enabled:not(.tile):is(:hover, :active) {
+  box-shadow: none;
+}
 .room .primary:disabled {
   background: var(--night);
   color: var(--paper);
@@ -117,6 +120,15 @@ header span {
   color: var(--spark);
   letter-spacing: -0.03em;
 }
+.room .timer.urgent,
+.room .warning {
+  color: var(--alert, #ff7684);
+}
+.room .warning {
+  background: var(--night);
+  padding: 0.35em 0.7em;
+  border-radius: var(--cut);
+}
 .meter {
   font-size: 0.9rem;
 }
@@ -145,7 +157,7 @@ header span {
   margin: 0;
   perspective: 850px;
 }
-.rack .tile {
+.room .rack .tile {
   background: var(--paper);
   color: var(--blot);
   border: 0;
@@ -153,22 +165,22 @@ header span {
   border-radius: var(--cut);
   transition:
     transform 0.2s ease-out,
-    translate 0.18s ease-out;
+    translate 0.18s ease-out,
+    background-color 0.18s,
+    color 0.18s;
 }
 .rack .tile small {
   font:
     1000 0.27em/1 Nunito,
     sans-serif;
 }
+/* Opacity below one flattens preserve-3d and puts the prism over the letter. */
 .rack .tile:disabled {
-  background: var(--spark);
-  color: var(--blot);
-  opacity: 0.59;
-  translate: 0 5px;
+  opacity: 1;
+  translate: 0 3px;
 }
-.rack .tile.decoy {
-  background: var(--shade);
-  color: var(--paper);
+.prism > i:nth-child(5) {
+  backface-visibility: hidden;
 }
 .rack .tile.decoy small {
   font-size: 0.2em;
@@ -209,11 +221,13 @@ header span {
 }
 @keyframes stamp61 {
   from {
-    transform: translateX(-9px) scale(1.08);
+    translate: -4px;
+    scale: 0.96;
     opacity: 0.4;
   }
   80% {
-    transform: translateX(3px);
+    translate: 2px;
+    scale: 1;
   }
 }
 .room .results {
@@ -240,9 +254,18 @@ header span {
   inset: 0;
 }
 .story-art > i:nth-child(-n + 4) {
+  inset: 50% auto auto 50%;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  translate: -50% -50%;
   background-image: var(--atlas);
   background-size: 202% 202%;
   opacity: 0;
+  clip-path: polygon(0 0, 0 0, -40% 100%, 0 100%);
+  /* Hold the outgoing cel until the diagonal wipe covers it. */
+  transition:
+    opacity 0s 0.36s,
+    clip-path 0s 0.36s;
 }
 .story-art > i:nth-child(1) {
   background-position: 0.3% 0.3%;
@@ -260,40 +283,50 @@ header span {
 .room[data-scene="2"] .story-art i:nth-child(2),
 .room[data-scene="3"] .story-art i:nth-child(3),
 .room[data-scene="4"] .story-art i:nth-child(4) {
+  z-index: 1;
   opacity: 1;
-  animation: cut61 0.38s ease-out;
+  clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%);
+  transition: clip-path 0.36s ease-out;
 }
-@keyframes cut61 {
-  from {
-    clip-path: polygon(0 0, 38% 0, 0 100%, 0 100%);
-  }
-  to {
-    clip-path: polygon(0 0, 150% 0, 100% 100%, 0 100%);
-  }
+.room:not([data-scene="0"]) .story-art i:first-child {
+  scale: 1.045;
+}
+.room[data-scene="1"] .story-art i:first-child {
+  transition: scale 0.7s ease-out;
+}
+/* A second score can interrupt a wipe. Finish exposing the outgoing cut
+   beneath it before the earlier cel disappears. */
+.room[data-scene="3"] .story-art i:nth-child(2),
+.room[data-scene="4"] .story-art i:nth-child(3) {
+  clip-path: none;
+  transition: opacity 0s 0.36s;
+}
+.story-art > i:nth-child(5),
+.story-art > i:nth-child(6) {
+  z-index: 2;
 }
 .story-art > i:nth-child(5) {
   background: linear-gradient(transparent 70%, #0009);
 }
 .story-art > i:nth-child(6) {
-  inset: -28%;
+  /* Both patterns tile exactly over the 174 × 232px drift. */
+  inset: 0 0 -232px -174px;
   background:
-    radial-gradient(circle at 30% 30%, #fffc 1px, transparent 2px) 20% 40% /
-      87px 58px,
-    radial-gradient(circle at 16% 20%, var(--spark) 1px, transparent 2.5px)
-      center/122px 85px;
+    radial-gradient(circle at 30% 30%, #fffc 1px, transparent 2px) 0 0 / 87px
+      58px,
+    radial-gradient(circle at 16% 20%, var(--spark) 1px, transparent 2.5px) 0
+      0 / 174px 116px;
   opacity: 0.54;
   animation: sparks61 15s linear infinite;
   mix-blend-mode: screen;
 }
 @keyframes sparks61 {
   to {
-    background-position:
-      calc(20% + 174px) calc(40% - 232px),
-      calc(50% + 122px) calc(50% - 340px);
+    transform: translate3d(174px, -232px, 0);
   }
 }
-.room[data-scene="1"] .story-art i:nth-child(5),
 [data-hit] .story-art i:nth-child(5) {
+  inset: -12%;
   background: repeating-conic-gradient(
     from -8deg at 48% 56%,
     #fff9 0 0.32deg,
@@ -302,9 +335,7 @@ header span {
     transparent 5.4deg 11deg
   );
   mask-image: radial-gradient(ellipse, transparent 38%, #000 89%);
-}
-[data-hit] .story-art i:nth-child(5) {
-  animation: impact61 0.42s ease-out;
+  animation: impact61 0.44s ease-out forwards;
 }
 @keyframes impact61 {
   0% {
@@ -316,14 +347,14 @@ header span {
     scale: 0.93;
   }
   100% {
-    opacity: 0.1;
+    opacity: 0;
     scale: 1.25;
   }
 }
 .story-art::before,
 .story-art::after {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   padding: 0.48em 0.9em;
   font:
     1000 italic clamp(12px, 1.5vw, 21px)/1 Nunito,
@@ -368,6 +399,16 @@ header span {
   filter: blur(4px);
   inset: -3%;
   border: 0;
+  outline: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.room:not(:has(.board, .controller, .ready)) .story-art > i:nth-child(-n + 4) {
+  width: max(100%, calc(106dvh * 16 / 9));
+}
+.room:not(:has(.board, .controller, .ready)) .story-art::before,
+.room:not(:has(.board, .controller, .ready)) .story-art::after {
+  content: none;
 }
 .room .countdown strong {
   color: var(--spark);
@@ -386,6 +427,9 @@ header span {
     grid-template-columns: var(--art-width) minmax(0, 1fr);
     grid-template-rows: auto auto var(--art-height) min(12vh, 8.2vw) auto auto;
     gap: 1.35vh 1.55vw;
+    transition:
+      grid-template-columns 0.32s ease-out,
+      grid-template-rows 0.32s ease-out;
   }
   .room:not(.small):has(.board.done) {
     --art-width: min(46vw, 72vh, 720px);
@@ -437,6 +481,10 @@ header span {
   }
   .board .results {
     grid-area: results;
+  }
+  .board .slot b,
+  .board .slot small {
+    transition: font-size 0.32s ease-out;
   }
   .board.done .slot b {
     font-size: min(2.8vh, 1.9vw);
@@ -497,6 +545,9 @@ header span {
   font-size: 1.5rem;
   --depth3d: 7px;
 }
+.phone .rack .tile small {
+  font-size: max(10px, 0.34em);
+}
 .room .personal {
   margin: 12px 0 0;
   padding: 10px;
@@ -549,8 +600,8 @@ header span {
 }
 @media (max-height: 730px) {
   .room.small:has(.controller) .story-art {
-    max-width: calc((100dvh - 510px) * 1.77);
-    min-width: 112px;
+    aspect-ratio: 2.35 / 1;
+    max-width: 100%;
   }
   .room.small:has(.picker) .story-art {
     display: none;
