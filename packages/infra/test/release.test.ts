@@ -126,6 +126,18 @@ const rehearsal = (
 
 const noDocker = () => Effect.succeed({});
 
+const alchemy = (verb: string, stage: string) => [
+  "varlock",
+  "run",
+  "--",
+  "bun",
+  "run",
+  "alchemy",
+  verb,
+  "--stage",
+  stage,
+];
+
 layer(services)((test) => {
   test.effect(
     "deploy requires a verified build and a plan for the same stage",
@@ -144,8 +156,8 @@ layer(services)((test) => {
           yield* runRelease(release, checks, noDocker);
           expect(calls).toEqual([
             ...offline,
-            ["alchemy", "plan", "--stage", release.target.stage],
-            ["alchemy", "deploy", "--stage", release.target.stage],
+            alchemy("plan", release.target.stage),
+            alchemy("deploy", release.target.stage),
           ]);
         }
       })
@@ -155,10 +167,7 @@ layer(services)((test) => {
     Effect.gen(function* stop() {
       const release = yield* resolveRelease(["deploy", "production"]);
 
-      const beforePublish = [
-        ...offline,
-        ["alchemy", "plan", "--stage", "production"],
-      ];
+      const beforePublish = [...offline, alchemy("plan", "production")];
 
       const failure = new CommandError({ command: "bun", message: "fixture" });
 
@@ -258,9 +267,9 @@ layer(services)((test) => {
       }
 
       expect(calls).toEqual([
-        ["alchemy", "plan", "--stage", "production"],
+        alchemy("plan", "production"),
         ["smoke", "staging"],
-        ["alchemy", "destroy", "--stage", "preview-rooms"],
+        alchemy("destroy", "preview-rooms"),
       ]);
     })
   );

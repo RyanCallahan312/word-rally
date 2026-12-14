@@ -94,7 +94,18 @@ export const runRelease = Effect.fn("Release.run")(function* runRelease(
 ) {
   const { stage } = target;
   const { run } = checks;
-  const command = (verb: string) => ["alchemy", verb, "--stage", stage];
+
+  const command = (verb: string) => [
+    "varlock",
+    "run",
+    "--",
+    "bun",
+    "run",
+    "alchemy",
+    verb,
+    "--stage",
+    stage,
+  ];
 
   if (isDeploy(action)) {
     const { unchanged } = yield* verify(checks);

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "bun run src/local/dev.ts",
     "dev:room": "bun run src/local/room.ts",
+    "env:check": "varlock load",
     "release": "bun run src/deployment/release.ts",
     "smoke": "bun run src/deployment/smoke.ts",
     "test:integration": "bun run dev --test",
@@ -19,9 +20,11 @@
     "@effect/vitest": "catalog:testing",
     "@starter/core": "workspace:*",
     "@types/bun": "catalog:typescript",
+    "@varlock/proton-pass-plugin": "catalog:tooling",
     "alchemy": "catalog:infrastructure",
     "effect": "catalog:effect",
     "typescript": "catalog:typescript",
+    "varlock": "catalog:tooling",
     "vitest": "catalog:testing"
   }
 }

@@ -106,7 +106,16 @@ If Rivet returns HTTP 401 while polling a build, run the plan again to refresh t
 
 The [Access configuration](packages/infra/src/cloudflare/access.ts) creates a [self-hosted Access application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) for each staging and preview hostname. The application covers every path, including `/health`. Only the owner's email is allowed, using Cloudflare's existing [one-time PIN provider](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/). There is no public health exception or service token. Production stays public. Local Podman development defaults to loopback. Direct Rivet calls continue to require their own credentials.
 
-In the Git-ignored `packages/infra/.env`, set `WORD_RALLY_ACCESS_EMAIL` to the single approved address and `WORD_RALLY_ACCESS_IDP_ID` to the existing one-time PIN provider's UUID. The non-production stack fails if either value is missing or invalid. Neither value is sent to the Worker. Keep these settings consistent across deployments.
+Cloud Alchemy commands (`plan`, `deploy`, and `destroy`) resolve environment variables through [Varlock](https://varlock.dev) and `@varlock/proton-pass-plugin` using [`packages/infra/.env.schema`](packages/infra/.env.schema). `bunfig.toml` sets `env = false` so Bun does not auto-load plaintext `.env` files, while offline checks and local development (`bun run check`, `bun run verify`, `bun run dev`, `bun run dev:lan`, `bun run dev:room`, `bun run test:integration`) never invoke Proton Pass.
+
+Install Proton's `pass-cli` and sign in once to establish a local session (no Proton credentials or PATs are stored in repository files):
+
+```powershell
+Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1
+pass-cli login
+```
+
+Create a Proton Pass item in the `Word Rally` vault named `Cloudflare Access` with `email` (the single approved address for `WORD_RALLY_ACCESS_EMAIL`) and `idp_id` (the existing one-time PIN provider's UUID for `WORD_RALLY_ACCESS_IDP_ID`), matching `pass://Word Rally/Cloudflare Access/email` and `pass://Word Rally/Cloudflare Access/idp_id` — or update those `pass://` URIs in [`packages/infra/.env.schema`](packages/infra/.env.schema). Verify secret resolution with `bun run infra:env` (or `bun run --cwd packages/infra env:check`) before removing any old plaintext `packages/infra/.env`. The non-production stack fails if either value is missing or invalid. Neither value is sent to the Worker. Keep these settings consistent across deployments.
 
 ### Branch previews
 
@@ -170,6 +179,7 @@ Run `bun run --cwd packages/infra test` for offline stack checks. See the [Alche
 | `bun run test:matrix` | Exercise desktop and mobile layouts, accessibility and reconnects in three browser engines. |
 | `bun run test:mutation` | Check mutation detection for core, web and infra separately. |
 | `bun run verify` | Run the pre-deployment checks locally without publishing. |
+| `bun run infra:env` | Validate `packages/infra/.env.schema` and verify Proton Pass secret resolution with Varlock. |
 | `bun run dev:room ABCD` | Call a local GameRoom by code. |
 | `bun run test:integration` | Exercise the real Rivet actor in disposable Podman containers. |
 | `bun run build` | Validate the server catalog and build the core library, puzzle compiler, and static site. |

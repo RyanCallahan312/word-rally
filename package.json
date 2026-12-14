@@ -21,6 +21,7 @@
     "dev:room": "bun run --cwd packages/infra dev:room",
     "test:integration": "bun run build && bun run --cwd packages/infra test:integration",
     "infra": "bun run --cwd packages/infra release",
+    "infra:env": "bun run --cwd packages/infra env:check",
     "infra:smoke": "bun run --cwd packages/infra smoke",
     "plan:staging": "bun run build && bun run --cwd packages/infra release plan staging",
     "deploy:staging": "bun run --cwd packages/infra release deploy staging",
@@ -90,7 +91,9 @@
     },
     "tooling": {
       "@tanstack/intent": "0.0.41",
-      "turbo": "2.11.14"
+      "@varlock/proton-pass-plugin": "2.0.3",
+      "turbo": "2.11.14",
+      "varlock": "1.26.0"
     },
     "testing": {
       "@effect/vitest": "4.2.1",

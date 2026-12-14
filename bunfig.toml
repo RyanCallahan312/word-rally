@@ -1,3 +1,4 @@
+env = false
 telemetry = false
 
 [install]
