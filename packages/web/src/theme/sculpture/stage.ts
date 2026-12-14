@@ -5,10 +5,9 @@ import type { ThemeFrame } from "../frame.ts";
 import type { Geometry } from "./geometry.ts";
 import { group, place } from "./geometry.ts";
 import type { Model } from "./models.ts";
-import { shade } from "./models.ts";
 import { createProps } from "./props.ts";
 
-const { sin, cos } = Math;
+const { sin } = Math;
 
 const view = (
   frame: ThemeFrame,
@@ -64,10 +63,10 @@ const makeTile = (
 
   const move = (
     element: HTMLElement,
+    chosen: boolean,
     { t, seconds, still, focus, x, y, hit, width, height, blend, ceiling }: View
   ) => {
     const rect = element.getBoundingClientRect();
-    const chosen = element.matches(":disabled,[data-selected]");
 
     k += (Number(chosen) - k) * blend;
     hover += (Number(focus === index && !chosen) - hover) * blend;
@@ -154,6 +153,8 @@ const createRack = (scene: Scene, model: Model, geometry: Geometry) => {
       figures = [];
     }
 
+    let picked = 0;
+
     for (const [index, tile] of tiles.entries()) {
       let figure = figures[index];
 
@@ -177,61 +178,47 @@ const createRack = (scene: Scene, model: Model, geometry: Geometry) => {
         figures[index] = figure;
       }
 
-      figure.move(tile, frame);
+      const chosen = tile.matches(":disabled,[data-selected]");
+      picked += Number(chosen);
+      figure.move(tile, chosen, frame);
     }
+
+    return picked;
   };
 };
 
-const confetti = (scene: Scene, model: Model, { round }: Geometry) => {
-  const bits = Array.from({ length: 18 }, (_, i) => {
-    const color = shade(model.palette, i);
+const layout = (
+  doc: Document,
+  { small, width, height, tiles }: View,
+  kittens: boolean
+) => {
+  const personal = doc.querySelector(".small .personal");
 
-    return round(scene, color, 0, 0, 0, 1, 0.46, 0.35, 0.1);
-  });
-
-  return ({ hit, width, height, small, t, still, ceiling, tiles }: View) => {
-    const fly = hit / 690;
-
-    for (const [i, bit] of bits.entries()) {
-      bit.visible = tiles.length > 0 && fly >= 0 && fly < 1 && !still;
-
-      if (!bit.visible) {
-        continue;
-      }
-
-      const sign = i % 2 ? 1 : -1;
-      const phase = i * 0.88;
-      const offset = (small ? 0.34 : 0.4) * width;
-      const origin = Math.min(height * (small ? -0.29 : 0.07), ceiling - 32);
-      const arc = Math.min(height * 0.36, ceiling - origin - 12);
-      bit.position.set(
-        sign * (offset + sin(phase) * fly * width * 0.08),
-        origin + arc * (0.74 + 0.26 * cos(phase)) * 4 * fly * (1 - fly),
-        0
-      );
-      bit.rotation.set(i + fly * 9, phase + fly * 7, t * 0.003 + i);
-      bit.scale.setScalar((small ? 6 : 13) * (1 - fly ** 3));
-    }
-  };
-};
-
-const layout = (doc: Document, { small, width, height, tiles }: View) => {
-  if (small || doc.querySelector(".small .phone")) {
-    const bottom =
-      doc.querySelector(".personal")?.getBoundingClientRect().bottom ?? height;
-
+  if (small || personal) {
+    const bottom = personal?.getBoundingClientRect().bottom ?? height;
     const space = height - bottom - 16;
+    const done = !!personal && tiles.length === 0;
+
+    if (kittens && bottom > 0) {
+      const size = Math.min(width * 0.18, height * 0.11, space / 3.45);
+
+      return {
+        done,
+        size,
+        left: Math.min(width * 0.24, size * 1.68),
+        top: -bottom / 2 - size * 0.31,
+      };
+    }
 
     const size =
-      tiles.length > 0 && bottom > 0
-        ? Math.min(width * 0.22, height * 0.105, space / 3.35)
-        : 0;
+      bottom > 0 ? Math.min(width * 0.22, height * 0.105, space / 3.35) : 0;
 
-    return { size, left: 0, top: -bottom / 2 };
+    return { done, size, left: 0, top: -bottom / 2 };
   }
 
   if (doc.querySelector(".home,.countdown")) {
     return {
+      done: false,
       size: Math.min(width * 0.09, height * 0.22),
       left: width * 0.305,
       top: 0,
@@ -244,11 +231,10 @@ const layout = (doc: Document, { small, width, height, tiles }: View) => {
   const gutter = bounds ? Math.min(bounds.left, width - bounds.right) : 0;
   const size = Math.min(width * 0.092, height * 0.19, (gutter - 10) * 0.369);
   const left = (width - gutter) / 2;
+  const done = content?.matches(".board.done") ?? false;
+  const top = tiles.length > 0 && (!kittens || !done) ? height * 0.09 : 0;
 
-  const top =
-    tiles.length > 0 && !content?.matches(".done") ? height * 0.09 : 0;
-
-  return { size, left, top };
+  return { done, size, left, top };
 };
 
 const scenery = (
@@ -260,9 +246,9 @@ const scenery = (
   let sides: ReturnType<typeof createProps> | undefined;
   let elevation = 0;
 
-  return (state: View) => {
+  return (state: View, picked: number) => {
     const { x, y, seconds, blow, count, total } = state;
-    const { size, left, top } = layout(doc, state);
+    const { done, size, left, top } = layout(doc, state, model.id === 37);
     const filled = total > 0 ? Math.min(1, count / total) : 0;
 
     if (size < 15) {
@@ -274,8 +260,12 @@ const scenery = (
     }
 
     elevation =
-      left === 0 || !sides ? top : elevation + (top - elevation) * state.glide;
+      top < 0 || !sides || state.still
+        ? top
+        : elevation + (top - elevation) * state.glide;
     sides ??= createProps(scene, model, geometry);
+
+    const motion = { ...state, filled, picked, done };
 
     for (const { body, sign, animate } of sides) {
       body.visible = left > 0 || sign === -1;
@@ -298,7 +288,7 @@ const scenery = (
         left === 0 ? x * 0.13 : -sign * 0.185 + x * 0.12,
         0.032 * sin(seconds + phase) + sign * 0.017
       );
-      animate(seconds, blow, filled, state.blend);
+      animate(motion);
     }
 
     return true;
@@ -335,7 +325,6 @@ export const createStage = (
 
   const rack = createRack(scene, model, geometry);
   const decorate = scenery(doc, scene, model, geometry);
-  const celebrate = cove ? undefined : confetti(scene, model, geometry);
   let previous = 0;
 
   return (frame: ThemeFrame, width: number, height: number) => {
@@ -347,14 +336,8 @@ export const createStage = (
 
     const state = view(frame, width, height, dt, statsBottom);
     highlight.position.set(420 * state.x, 145 - 160 * state.y, 240);
-    rack(state);
+    const picked = rack(state);
 
-    if (!decorate(state) && frame.tiles.length === 0) {
-      return false;
-    }
-
-    celebrate?.(state);
-
-    return true;
+    return decorate(state, picked) || frame.tiles.length > 0;
   };
 };

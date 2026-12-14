@@ -93,6 +93,25 @@ header .link {
 .done .rack {
   padding: 3px 1.7vw;
 }
+@media (width > 780px) and (height <= 800px) {
+  /* Leave room for the roster as it unfolds beneath a fourth answer row. */
+  .board:not(.done):has(.slot:nth-child(13)) .rack {
+    margin-block: 2.65vh;
+  }
+  .board:not(.done):has(.slot:nth-child(13)) .slots {
+    row-gap: 0.9vh;
+  }
+  .board:not(.done):has(.slot:nth-child(13)) .slot {
+    padding-block: 0.4vh;
+  }
+  .board:not(.done):has(.slot:nth-child(13)) .slot b {
+    font-size: min(2.55vw, 3.3vh);
+  }
+  .board .results .member {
+    padding-block: 0;
+    line-height: 1.15;
+  }
+}
 .countdown strong {
   color: #fff3cd;
   text-shadow: 0 12px #b83b67;
@@ -111,4 +130,16 @@ header .link {
 }
 .phone .feedback {
   color: #912651;
+}
+@media (height <= 740px) {
+  /* Leave a play area for both kittens below the player's score. */
+  .phone .rack:has(.tile:nth-child(6)) {
+    --rack-top: 8px;
+    margin-bottom: 12px;
+  }
+  .phone .tools,
+  .phone .feedback,
+  .phone + .personal {
+    margin-top: 8px;
+  }
 }

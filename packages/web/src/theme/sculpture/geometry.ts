@@ -12,11 +12,12 @@ import {
   PlaneGeometry,
   SphereGeometry,
   SRGBColorSpace,
+  Texture,
   TorusGeometry,
   TubeGeometry,
   Vector3,
 } from "three";
-import type { BufferGeometry, Object3D } from "three";
+import type { BufferGeometry, IUniform, Object3D } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 type Paint = MeshBasicMaterial | MeshStandardMaterial;
@@ -124,27 +125,30 @@ const drawLabel = (
 export const createGeometry = (doc: Document) => {
   const materials = MutableHashMap.empty<string, Paint>();
   const geometries = MutableHashMap.empty<string, BufferGeometry>();
+  let lighting: IUniform<unknown> | undefined;
+
+  const standard = (color: number, roughness: number, metalness = 0) => {
+    const paint = new MeshStandardMaterial({ color, roughness, metalness });
+
+    // Why: Three r183 binds one shared lookup after compilation, outside material.map.
+    paint.onBeforeCompile = ({ uniforms }) => {
+      lighting ??= uniforms["dfgLUT"];
+    };
+
+    return paint;
+  };
 
   const surface = (color: Finish, shine = 0): Paint =>
     Predicate.isNumber(color)
-      ? cached(
-          materials,
-          `${color}:${shine}`,
-          () =>
-            new MeshStandardMaterial({
-              color,
-              roughness: 0.68 - shine * 0.54,
-              metalness: shine * 0.26,
-            })
+      ? cached(materials, `${color}:${shine}`, () =>
+          standard(color, 0.68 - shine * 0.54, shine * 0.26)
         )
       : color;
 
   // Invariant: Each rack position owns its tint, even when two letters share a texture or coat.
   const tint = (index: number, color: number, spent: number) => {
-    const paint = cached(
-      materials,
-      `tile:${index}`,
-      () => new MeshStandardMaterial({ color, roughness: 0.61 })
+    const paint = cached(materials, `tile:${index}`, () =>
+      standard(color, 0.61)
     );
 
     const from = new Color(color);
@@ -389,6 +393,12 @@ export const createGeometry = (doc: Document) => {
   };
 
   const dispose = () => {
+    if (lighting?.value instanceof Texture) {
+      lighting.value.dispose();
+    }
+
+    lighting = undefined;
+
     for (const paint of MutableHashMap.values(materials)) {
       paint.map?.dispose();
       paint.dispose();

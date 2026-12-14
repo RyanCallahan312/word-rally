@@ -1,6 +1,7 @@
 import * as Three from "three";
 import type { Group, Scene } from "three";
 
+import type { ThemeFrame } from "../frame.ts";
 import type { Geometry } from "./geometry.ts";
 import { curl, curve, group } from "./geometry.ts";
 import type { Model } from "./models.ts";
@@ -20,6 +21,194 @@ const heartOutline = new Three.Shape()
   .moveTo(0, -0.16)
   .bezierCurveTo(-0.36, 0.07, -0.12, 0.24, 0, 0.09)
   .bezierCurveTo(0.12, 0.24, 0.36, 0.07, 0, -0.16);
+
+type Motion = Pick<
+  ThemeFrame,
+  "x" | "y" | "focus" | "hit" | "still" | "tiles"
+> & {
+  readonly seconds: number;
+  readonly blend: number;
+  readonly blow: number;
+  readonly filled: number;
+  readonly picked: number;
+  readonly done: boolean;
+  readonly small: boolean;
+};
+
+const star = new Three.Shape()
+  .moveTo(0, 0.17)
+  .lineTo(0.055, 0.055)
+  .lineTo(0.17, 0.035)
+  .lineTo(0.085, -0.05)
+  .lineTo(0.105, -0.16)
+  .lineTo(0, -0.105)
+  .lineTo(-0.105, -0.16)
+  .lineTo(-0.085, -0.05)
+  .lineTo(-0.17, 0.035)
+  .lineTo(-0.055, 0.055)
+  .closePath();
+
+const dress = (
+  { ball, relief, ring, tube }: Geometry,
+  head: Group,
+  base: Group,
+  sign: number,
+  ribbon: number
+) => {
+  const toy = group(base, -sign * 0.745, -0.81, 0.49);
+
+  if (sign < 0) {
+    const bow = group(head, -0.48, 0.45, 0.43);
+    bow.rotation.z = 0.34;
+
+    for (const s of [-1, 1]) {
+      ball(bow, 0xf3_47_72, s * 0.15, 0, 0, 0.14, 0.156, 0.085);
+      ball(bow, 0xff_ab_bc, s * 0.123, 0, 0.065, 0.09, 0.049, 0.031);
+    }
+
+    ball(bow, gold, 0, 0, 0.074, 0.09);
+    ball(toy, 0xb8_77_f6, 0, 0, 0, 0.201);
+
+    for (const angle of [-0.52, -0.13, 0.28, 1.96, 2.35]) {
+      ring(toy, 0xff_c8_ed, 0, 0, 0, 0.2, 0.012).rotation.set(
+        0,
+        1.24,
+        angle,
+        "ZXY"
+      );
+    }
+
+    tube(
+      base,
+      0xc0_7b_fa,
+      curve(
+        [0.76, -0.91, 0.58],
+        [0.59, -0.98, 0.65],
+        [0.35, -0.97, 0.77],
+        [0.26, -1.09, 0.75]
+      ),
+      0.021
+    );
+  } else {
+    const hat = group(head, 0.16, 0.58, 0.12);
+    hat.rotation.z = -0.27;
+    ball(hat, 0x10_61_79, 0, 0, 0, 0.38, 0.091, 0.365);
+    ball(hat, ribbon, 0.035, 0.083, 0, 0.454, 0.154, 0.4);
+    ball(hat, gold, 0.05, 0.245, 0, 0.065);
+    const pin = relief(hat, gold, star, 0.05, 0.018);
+    pin.scale.setScalar(0.69);
+    pin.position.set(0.115, 0.049, 0.376);
+    ball(toy, gold, 0.036, 0, 0, 0.206, 0.137, 0.095);
+
+    for (const s of [-1, 1]) {
+      ball(
+        toy,
+        0xff_8d_29,
+        -0.185,
+        0.053 * s,
+        0,
+        0.116,
+        0.06,
+        0.05
+      ).rotation.z = -s * 0.6;
+    }
+
+    ball(toy, ink, 0.141, 0.027, 0.083, 0.028);
+    ball(toy, cream, -0.017, -0.01, 0.096, 0.06, 0.036, 0.024);
+  }
+
+  return toy;
+};
+
+const celebration = ({ relief }: Geometry, base: Group) => {
+  const bits = [-1, 0, 1, -0.54, 0.54, -1.09, 1.09].map((lane, i) => {
+    const heart = i < 3;
+    const outline = heart ? heartOutline : star;
+    const part = relief(base, heart ? 0xff_45_79 : gold, outline, 0.07, 0.023);
+
+    return { part, lane, heart };
+  });
+
+  return (frame: Motion, joy: number) => {
+    const { seconds: t, still, hit, done } = frame;
+
+    for (const [i, { part, lane, heart }] of bits.entries()) {
+      const age = done && hit > 900 ? (t * 0.84 + i * 0.087) % 1 : hit / 900;
+      const fly = still ? 1 : Math.min(1, Math.max(0, age));
+      const burst = sin(PI * fly);
+      const rest = heart ? Math.min(1, Math.max(0, joy * 3 - i)) : 0;
+      const amount = Math.max(rest, burst);
+      part.visible = amount > 0.001;
+
+      if (part.visible) {
+        const lift = 1.23 - 0.26 * Math.abs(lane);
+        part.scale.setScalar(amount * (heart ? 0.82 : 0.54));
+        part.position.set(
+          lane * (0.94 + 0.09 * burst),
+          lift + 0.065 * sin(3 * t + i) + (fly - 0.26) * burst * 1.24,
+          0.33
+        );
+        part.rotation.set(
+          0,
+          2 * PI * fly + lane * burst * 0.91,
+          heart ? -lane * 0.34 : i + 4 * PI * fly
+        );
+      }
+    }
+  };
+};
+
+const attention = (sign: number) => {
+  let previous = 0;
+  let next = -1;
+  let tapped = -1;
+  let glance = -1;
+  let yaw = 0;
+  let pitch = 0;
+
+  return ({
+    picked,
+    x,
+    y,
+    seconds: t,
+    focus,
+    tiles,
+    small,
+    blend,
+    still,
+  }: Motion) => {
+    if (picked !== previous && tiles.length && !still) {
+      glance = t;
+
+      if (next === sign) {
+        tapped = t;
+      }
+
+      next *= -1;
+    }
+
+    previous = picked;
+    const tap = still ? 0 : Math.max(0, 1 - (t - tapped) / 0.58);
+    const watch = focus >= 0 || (!still && t - glance < 0.45);
+    const columns = small ? 3 : tiles.length;
+
+    const target =
+      focus < 0 ? 0 : (2 * (focus % columns)) / Math.max(1, columns - 1) - 1;
+
+    const peek = Math.max(0, cos(t * 1.16 + sign * 1.7)) ** 9;
+
+    const horizontal = watch
+      ? target * 0.48 - sign * 0.72
+      : x + sign * 0.38 * peek;
+
+    const rackHeight = small ? -1 : -0.29;
+    const vertical = watch ? rackHeight : y - 0.23 * peek;
+    yaw += (horizontal - yaw) * blend;
+    pitch += (vertical - pitch) * blend;
+
+    return { yaw, pitch, tap, perk: sin(PI * tap) ** 0.6 };
+  };
+};
 
 const kittenFace = (
   { ball, relief, tube }: Geometry,
@@ -73,12 +262,20 @@ const kittenFace = (
       );
     }
 
-    return { s, ear, eye };
+    const smile = group(head, s * 0.295, 0, 0.576);
+    tube(
+      smile,
+      ink,
+      curve([-0.105, -0.03, 0], [0, 0.069, 0.024], [0.105, -0.03, 0]),
+      0.029
+    );
+
+    return { s, ear, eye, smile };
   });
 };
 
 const mochi = (geometry: Geometry, base: Group, sign: number) => {
-  const { ball, ring, tube, relief } = geometry;
+  const { ball, ring, tube } = geometry;
   const coat = sign < 0 ? 0xff_8c_ae : 0x70_d5_b9;
   const ribbon = sign < 0 ? 0xbe_2f_61 : 0x12_89_94;
   ball(base, ribbon, 0, -1.02, 0, 0.99, 0.19, 0.77);
@@ -107,12 +304,14 @@ const mochi = (geometry: Geometry, base: Group, sign: number) => {
   ball(cat, coat, 0, 0.42, 0, 0.58, 0.61, 0.45);
   ball(cat, cream, 0, 0.375, 0.15, 0.46, 0.47, 0.37);
   ball(cat, ribbon, 0, 0.68, 0, 0.55, 0.121, 0.52);
-  ball(cat, gold, 0, 0.563, 0.569, 0.137);
-  ring(cat, gold, 0, 0.56, 0.57, 0.133, 0.018).rotation.x = PI / 2;
-  ball(cat, ink, 0, 0.52, 0.7, 0.024);
-  ball(cat, cream, -0.04, 0.61, 0.695, 0.032);
+  const bell = group(cat, 0, 0.71, 0.569);
+  ball(bell, gold, 0, -0.147, 0, 0.137);
+  ring(bell, gold, 0, -0.15, 0, 0.133, 0.018).rotation.x = PI / 2;
+  ball(bell, ink, 0, -0.19, 0.131, 0.024);
+  ball(bell, cream, -0.04, -0.1, 0.126, 0.032);
   const head = group(cat, 0, 1.25, 0.07);
   const face = kittenFace(geometry, head, coat, sign);
+  const toy = dress(geometry, head, base, sign, ribbon);
 
   const paws = [-1, 1].map((s) => {
     ball(cat, cream, 0.32 * s, 0.058, 0.32, 0.224, 0.164, 0.238);
@@ -136,42 +335,70 @@ const mochi = (geometry: Geometry, base: Group, sign: number) => {
     return { s, arm };
   });
 
-  const hearts = [0xff_45_79, gold, 0xff_75_ba].map((color) =>
-    relief(base, color, heartOutline, 0.07, 0.023)
-  );
-
+  const celebrate = celebration(geometry, base);
+  const look = attention(sign);
   let joy = 0;
 
-  return (t: number, impact: number, filled: number, blend: number) => {
+  return (frame: Motion) => {
+    const { seconds: t, filled, blend, done, still, hit } = frame;
     joy += (filled - joy) * blend;
-    const wave = t * 2.4 + sign;
+    const { yaw, pitch, tap, perk } = look(frame);
+    const wave = t * (2.35 + sign * 0.29) + sign;
     const blink = Math.max(0, cos(t * 1.83 + sign)) ** 96;
-    cat.scale.y = 0.89 + 0.116 * joy + 0.012 * sin(wave) + 0.055 * impact;
-    head.rotation.z = 0.07 * sign + 0.053 * sin(wave);
-    tail.rotation.z = sign * (0.08 + 0.135 * sin(wave) + 0.32 * impact);
+    const idle = Math.max(0, cos(t * 1.27 - sign * 1.9)) ** 12;
+    const beat = done && !still ? (t * 1.55) % 1 : 1;
+    const jump = still ? 1 : Math.min(1, hit / 660);
+    const hop = Math.max(sin(PI * jump), 0.64 * sin(PI * beat));
+    const cheer = Math.min(1, 2.5 * hop);
 
-    for (const { s, eye, ear } of face) {
+    const spring =
+      hop * (0.105 * sin(2 * PI * (jump < 1 ? jump : beat)) - 0.023);
+
+    cat.position.y = -0.83 + hop * 0.31;
+    cat.scale.set(
+      1 - spring * 0.58,
+      0.92 + 0.08 * joy + 0.016 * sin(wave) + spring,
+      1
+    );
+    head.rotation.set(
+      0.21 * pitch - 0.093 * hop,
+      yaw * 0.31,
+      sign * (0.062 + perk * 0.24) +
+        0.056 * sin(wave) +
+        (done ? 0.16 * sin(9.74 * t) : 0)
+    );
+    tail.rotation.z =
+      sign * (0.08 + 0.135 * sin(wave) + 0.27 * cheer * sin(24 * t));
+    bell.rotation.z = 0.09 * sin(wave) + 0.72 * (perk + cheer) * sin(26 * t);
+    toy.position.y = -0.8 + 0.1 * idle + 0.18 * perk + 0.24 * hop;
+    toy.rotation.z = 0.13 * sin(wave) + sign * (0.53 * perk + 0.43 * hop);
+
+    for (const { s, eye, ear, smile } of face) {
+      smile.visible = cheer > 0.48;
+      eye.visible = !smile.visible;
       eye.scale.y = 1 - 0.93 * blink;
+      eye.position.set(
+        s * 0.295 + 0.058 * yaw,
+        0.005 - 0.056 * pitch,
+        0.548 - s * 0.02 * yaw
+      );
+      const twitch = Math.max(0, cos(t * 2.46 + sign + s * 0.49)) ** 18;
+      ear.rotation.y = 0.26 * yaw;
       ear.rotation.z =
-        -s * (0.45 - 0.22 * joy + 0.1 * sin(t * 6 + s) * joy + 0.27 * impact);
+        -s * (0.41 - 0.14 * joy - 0.34 * perk - 0.22 * cheer + 0.23 * twitch) +
+        0.16 * yaw;
     }
 
     for (const { s, arm } of paws) {
-      arm.rotation.z =
-        s * (-0.89 + joy * (1.31 + 0.35 * sin(2 * wave + s)) + impact * 1.37);
+      const bat =
+        s === -sign ? perk * (1.25 + 0.31 * sin(12 * tap)) : idle * 1.1;
+
+      const lift = Math.max(bat, cheer * (1.62 + 0.21 * sin(t * 22)));
+      arm.rotation.z = s * (-0.77 + 0.26 * joy + 0.08 * sin(wave + s) + lift);
+      arm.position.z = 0.18 + 0.17 * lift;
     }
 
-    for (const [i, heart] of hearts.entries()) {
-      const amount = Math.min(1, Math.max(0, joy * 3 - i) + impact);
-      heart.visible = amount > 0;
-      heart.scale.setScalar(amount * (i === 1 ? 0.7 : 0.88));
-      heart.position.set(
-        (i - 1) * 0.9,
-        1.12 - 0.25 * Math.abs(i - 1) + 0.08 * sin(wave + i) + 0.14 * impact,
-        0.31
-      );
-      heart.rotation.set(0, 0.35 * sin(wave + i), (1 - i) * 0.3);
-    }
+    celebrate(frame, joy);
   };
 };
 
@@ -340,7 +567,7 @@ const kraken = (geometry: Geometry, base: Group, sign: number) => {
   const earring = ring(head, gold, sign * 0.558, -0.312, 0.16, 0.107, 0.028);
   let pride = 0;
 
-  return (t: number, impact: number, filled: number, blend: number) => {
+  return ({ seconds: t, blow: impact, filled, blend }: Motion) => {
     pride += (filled - pride) * blend;
     body.position.y = -0.165 + 0.296 * pride + 0.056 * impact;
     head.rotation.z = 0.049 * sin(t * 1.8 + sign);

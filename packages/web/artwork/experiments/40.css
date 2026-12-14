@@ -108,12 +108,18 @@
   border-radius: 19px 6px;
 }
 .slot.found {
+  animation-name: glint;
   background: linear-gradient(150deg, #ffffb0 15%, #ffbd3f);
   border-color: #ffde79;
   box-shadow:
     0 4px #9e4727,
     inset 0 2px #fff8ac;
   color: #421829;
+}
+@keyframes glint {
+  from {
+    filter: brightness(1.5);
+  }
 }
 .slot.found::before,
 .slot.found::after {
@@ -130,8 +136,68 @@
   left: auto;
   right: 7%;
 }
-.board.done .rack {
-  margin: 2.4vh auto;
+@media (width > 780px) {
+  .room:has(> .board) {
+    padding-bottom: 1vh;
+  }
+  /* Reserve two rows of pirates from the start, so FLIP sees identical boxes. */
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) minmax(100px, 14vh);
+  }
+  .board .stats .timer.urgent {
+    padding-block: 0;
+  }
+  .board .rack,
+  .board.done .rack {
+    margin: 3.6vh 0 3vh;
+  }
+  .board.done .tile {
+    width: min(10.6vw, 19.3vh, calc(100% / var(--letters, 6)));
+  }
+  .board.done .rack .tile {
+    font-size: min(5vw, 7vh);
+  }
+  .board .clue {
+    justify-self: center;
+  }
+  .board .slots {
+    margin: 2vh 0 0;
+    gap: 1.35vh 11px;
+  }
+  .board .slot {
+    padding: 0.88vh 6px;
+  }
+  .board .slot b {
+    width: 100%;
+  }
+  .board.done .slot b {
+    font-size: min(2.55vw, 3.8vh, 40px);
+  }
+  .board .results {
+    margin-top: 1.6vh;
+    padding-block: 4px;
+  }
+  .results .member {
+    line-height: 1.1;
+    padding: 0;
+    border: 0;
+  }
+  .results .member small {
+    margin: 0;
+  }
+  /* Four answer rows share the available height in both phases. */
+  .board:has(.slot:nth-child(13)) .rack {
+    margin-block: 2.4vh 1.9vh;
+  }
+  .board:has(.slot:nth-child(13)) .slots {
+    row-gap: 0.95vh;
+    margin-top: 1.5vh;
+  }
+  .board:has(.slot:nth-child(13)) .slot {
+    padding-block: 0.3vh;
+  }
 }
 .track {
   background: #231320;
