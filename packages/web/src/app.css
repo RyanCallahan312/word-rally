@@ -467,6 +467,24 @@ header span {
 .board.done .results {
   animation: results-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards;
 }
+/* A theme can place the board's children directly on the room grid.
+   Commit both grids before FLIP measures their final cells. */
+[data-flip] .room:has(> .board.done),
+[data-flip] .board.done,
+[data-flip] .board.done :is(.rack, .tile, .slots, .slot, .slot b) {
+  transition: none;
+}
+/* Unfold into the space vacated by the last row, without extending the page. */
+[data-flip] .board.done .results {
+  transform-origin: top;
+  animation-name: results-unfold;
+}
+@keyframes results-unfold {
+  from {
+    opacity: 0;
+    scale: 1 0.5;
+  }
+}
 /* Let Classic grow to the roster's intrinsic height, including wrapped rows. */
 :root:not([data-flip]) .board.done .results {
   interpolate-size: allow-keywords;

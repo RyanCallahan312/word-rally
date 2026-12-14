@@ -96,11 +96,19 @@ const invert = (first: DOMRect, last: DOMRect) => ({
   sy: scaleRatio(first.height, last.height),
 });
 
-const capture = (board: Element) =>
-  [board, ...board.querySelectorAll(layout)].map((node) => ({
+const capture = (board: Element) => {
+  const nodes = [board, ...board.querySelectorAll(layout)];
+  const art = board.parentElement?.querySelector(":scope > .story-art");
+
+  if (art) {
+    nodes.push(art);
+  }
+
+  return nodes.map((node) => ({
     node,
     rect: node.getBoundingClientRect(),
   }));
+};
 
 const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
   // Why: all final boxes must be read before animating any parent.
@@ -142,7 +150,7 @@ const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
       if (offset > 0) {
         animations.push(
           results.animate(
-            [{ transform: `translateY(${offset}px)` }, { transform: "none" }],
+            [{ translate: `0 ${offset}px` }, { translate: "none" }],
             { ...finish, composite: "add" }
           )
         );
