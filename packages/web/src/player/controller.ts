@@ -1,5 +1,5 @@
 import type { SnapshotData, TileData } from "@starter/core/protocol";
-import { Array as Arr, Match, Option, pipe } from "effect";
+import { Array as Arr, Match, Option, Order, Struct, pipe } from "effect";
 import { Html } from "effect/ui/html";
 import { Button, Input } from "effect/ui/kit";
 
@@ -20,6 +20,16 @@ import { isPicked, word } from "./draft.ts";
 export const Field = Html.ref("guess", "input");
 
 const alphabet = Arr.fromIterable("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+
+const minWordLength = (b: SnapshotData) =>
+  pipe(
+    b.slots,
+    Arr.map(Struct.get("length")),
+    Arr.match({
+      onEmpty: () => 3,
+      onNonEmpty: Arr.min(Order.Number),
+    })
+  );
 
 const picker = (h: UI, id: number) =>
   h.div.class("picker card").children(
@@ -109,7 +119,9 @@ const controls = (h: UI, s: State, b: SnapshotData) => {
     h.p
       .class("feedback")
       .attr("role", "status")
-      .children(s.feedback || `3+ letters · ${decoys(b.decoys)}`),
+      .children(
+        s.feedback || `${minWordLength(b)}+ letters · ${decoys(b.decoys)}`
+      ),
     draft.picker === null ? null : h.lazy(picker, draft.picker)
   );
 };

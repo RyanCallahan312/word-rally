@@ -46,7 +46,12 @@
       "outputs": []
     },
     "//#test:tools": {
-      "dependsOn": ["@starter/core#test", "word-rally-infra#test"],
+      "dependsOn": [
+        "@starter/core#test",
+        "puzzle-compiler#test",
+        "word-rally-web#test",
+        "word-rally-infra#test"
+      ],
       "outputs": []
     },
     "build": {

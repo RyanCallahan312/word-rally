@@ -15,6 +15,7 @@ import {
   messageJson,
 } from "@starter/core/protocol";
 import type { MessageData, CommandData } from "@starter/core/protocol";
+import { make } from "@starter/core/puzzle";
 import { Queue, Effect, Schema, DateTime } from "effect";
 import { chromium } from "playwright-core";
 import type { Browser, Frame, Page, WebSocketRoute } from "playwright-core";
@@ -181,9 +182,13 @@ const players = ["Mia", "Kai", "Zoe"].map((name) => ({
   online: true,
 }));
 
-const [first] = catalog;
-
-assert.ok(first);
+const first = make(
+  1,
+  "STREAM",
+  "",
+  [],
+  "ART ARM MAT RAM RAT SEA SET STAR TEAM STEAM STREAM"
+);
 
 const deck = [
   {

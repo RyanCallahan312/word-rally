@@ -9,7 +9,6 @@ import { expect } from "vitest";
 import * as Game from "../src/game/campaign.ts";
 import { Campaign, Events } from "../src/game/lifecycle.ts";
 import { Command } from "../src/protocol/wire.ts";
-import { catalog } from "../src/puzzle/catalog.ts";
 import { make } from "../src/puzzle/rack.ts";
 import { wordValue } from "./support/letter-values.ts";
 
@@ -20,7 +19,13 @@ const round = "day.2";
 
 const deck = [
   make(2, "ORANGES", "", [0], "AGE EAR GAS RAN SON ORANGES"),
-  ...catalog.slice(2, 3),
+  make(
+    3,
+    "TPALXEN",
+    "X",
+    [2],
+    "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
+  ),
 ];
 
 const dealt = DateTime.makeUnsafe(0);

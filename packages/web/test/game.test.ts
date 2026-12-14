@@ -225,3 +225,58 @@ it.effect(
         .toHaveValue("E");
     })
 );
+
+it.effect(
+  "displays the minimum word length from board slots and lets feedback override it",
+  () =>
+    Effect.gen(function* hint() {
+      const phone = yield* HtmlScene.make(Game, { ...props, restore: true });
+      const base = board();
+
+      const fourLetterBoard = Signal.Board({
+        code: base.code,
+        player: base.player,
+        time: 0,
+        board: Snapshot.make({
+          ...base.board,
+          decoys: 1,
+          slots: [
+            { word: null, length: 4, finder: null, points: 0 },
+            { word: null, length: 5, finder: null, points: 0 },
+            { word: null, length: 6, finder: null, points: 0 },
+          ],
+        }),
+      });
+
+      const threeLetterBoard = Signal.Board({
+        code: base.code,
+        player: base.player,
+        time: 1000,
+        board: Snapshot.make({
+          ...base.board,
+          revision: 2,
+          decoys: 0,
+          slots: [
+            { word: null, length: 3, finder: null, points: 0 },
+            { word: null, length: 4, finder: null, points: 0 },
+          ],
+        }),
+      });
+
+      const status = HtmlLocator.role("status");
+
+      phone
+        .loaded("room", fourLetterBoard)
+        .expect(status)
+        .toHaveText("4+ letters · 1 decoy")
+        .loaded("room", threeLetterBoard)
+        .expect(status)
+        .toHaveText("3+ letters · 0 decoys")
+        .loaded("room", board(3))
+        .expect(status)
+        .toHaveText("3+ letters · 0 decoys")
+        .loaded("room", board(3), { waiting: true })
+        .expect(status)
+        .toHaveText("Reconnecting…");
+    })
+);

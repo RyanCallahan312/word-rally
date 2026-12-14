@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Result, Schema, SchemaIssue, Struct } from "effect";
+import { Option, Result, Schema, SchemaIssue, Struct } from "effect";
 
 import {
+  Difficulty,
   Piece,
   Puzzle,
   RoundPuzzle,
+  difficulty,
   levels,
   make,
   project,
@@ -32,12 +34,163 @@ it("requires a physical tile's face and both visibility flags on restore", () =>
 
 it("fixes the five level settings independently of the catalog builder", () => {
   assert.deepEqual(levels, [
-    { size: 6, decoys: 0, hidden: 0, seconds: 90, percent: 35 },
-    { size: 7, decoys: 0, hidden: 1, seconds: 90, percent: 40 },
-    { size: 7, decoys: 1, hidden: 1, seconds: 75, percent: 45 },
-    { size: 8, decoys: 1, hidden: 2, seconds: 75, percent: 50 },
-    { size: 9, decoys: 2, hidden: 2, seconds: 60, percent: 55 },
+    {
+      minSize: 5,
+      maxSize: 6,
+      minDecoys: 0,
+      maxDecoys: 0,
+      hidden: 0,
+      seconds: 90,
+      percent: 35,
+    },
+    {
+      minSize: 6,
+      maxSize: 7,
+      minDecoys: 0,
+      maxDecoys: 0,
+      hidden: 1,
+      seconds: 90,
+      percent: 40,
+    },
+    {
+      minSize: 7,
+      maxSize: 8,
+      minDecoys: 1,
+      maxDecoys: 1,
+      hidden: 1,
+      seconds: 75,
+      percent: 45,
+    },
+    {
+      minSize: 8,
+      maxSize: 9,
+      minDecoys: 1,
+      maxDecoys: 1,
+      hidden: 2,
+      seconds: 75,
+      percent: 50,
+    },
+    {
+      minSize: 9,
+      maxSize: 9,
+      minDecoys: 0,
+      maxDecoys: 2,
+      hidden: 2,
+      seconds: 60,
+      percent: 55,
+    },
   ]);
+
+  const five = make(
+    1,
+    "SPORT",
+    "",
+    [],
+    "POST SORT PORT STOP SPOT TOPS PROS SPORT"
+  );
+
+  assert.ok(Schema.is(Puzzle)(five));
+
+  const nine = make(
+    5,
+    "BEAUTIFUL",
+    "",
+    [0, 4],
+    "LIFE FILE LEFT BLUE ABLE LATE FLAT FUEL BEAUTIFUL"
+  );
+
+  assert.ok(Schema.is(Puzzle)(nine));
+
+  const levelFourMax = make(
+    4,
+    "PAINTERSQ",
+    "Q",
+    [0, 3],
+    "PAIN RAIN PART TRAP TRIP PAIR PAINT TRAIN PAINTERS"
+  );
+
+  assert.ok(Schema.is(Puzzle)(levelFourMax));
+
+  const levelFiveOneDecoy = make(
+    5,
+    "PAINTERSQ",
+    "Q",
+    [0, 3],
+    "PAIN RAIN PART TRAP TRIP PAIR PAINT TRAIN PAINTERS"
+  );
+
+  assert.ok(Schema.is(Puzzle)(levelFiveOneDecoy));
+
+  for (const invalidRule of [
+    {
+      minSize: 7,
+      maxSize: 6,
+      minDecoys: 0,
+      maxDecoys: 0,
+      hidden: 0,
+      seconds: 90,
+      percent: 35,
+    },
+    {
+      minSize: 6,
+      maxSize: 7,
+      minDecoys: 2,
+      maxDecoys: 1,
+      hidden: 0,
+      seconds: 90,
+      percent: 35,
+    },
+    {
+      minSize: 5,
+      maxSize: 6,
+      minDecoys: 0,
+      maxDecoys: 2,
+      hidden: 4,
+      seconds: 90,
+      percent: 35,
+    },
+    {
+      minSize: 5,
+      maxSize: 6,
+      minDecoys: 0,
+      maxDecoys: 0,
+      hidden: 0,
+      seconds: 0,
+      percent: 35,
+    },
+    {
+      minSize: 5,
+      maxSize: 6,
+      minDecoys: 0,
+      maxDecoys: 0,
+      hidden: 0,
+      seconds: 90,
+      percent: 101,
+    },
+  ]) {
+    assert.ok(!Schema.is(Difficulty)(invalidRule));
+  }
+
+  for (const [level, rack, decoys, hidden, words] of [
+    [1, "STOP", "", [], "OPT POT SOT TOP POS SOP STOP"],
+    [1, "STREAMS", "", [], "ART ARM MAT RAM RAT STREAM STREAMS"],
+    [1, "SPORTX", "X", [], "POST SORT PORT STOP SPOT SPORT"],
+    [2, "SPORT", "", [0], "POST SORT PORT STOP SPOT SPORT"],
+    [3, "SPORTX", "X", [0], "POST SORT PORT STOP SPOT SPORT"],
+    [3, "TPALXENZ", "XZ", [2], "ANT NET PEN TEN LEAP PLANET"],
+    [4, "KITCHEN", "", [0, 3], "HIT ICE NET HEN KIN KITCHEN"],
+    [4, "KITCHENZX", "ZX", [0, 3], "HIT ICE NET HEN KIN KITCHEN"],
+    [5, "KITCHENZ", "Z", [0, 3], "HIT ICE NET HEN KIN KITCHEN"],
+    [5, "STREAMQXZ", "QXZ", [0, 2], "ART ARM MAT RAM RAT STREAM"],
+  ] as const) {
+    assert.throws(
+      () => make(level, rack, decoys, hidden, words),
+      isSchemaFailure
+    );
+  }
+
+  assert.ok(Option.isSome(difficulty(1)));
+  assert.ok(Option.isNone(difficulty(6)));
 
   for (const level of [0, 6]) {
     assert.ok(!Schema.is(Puzzle.fields.level)(level));

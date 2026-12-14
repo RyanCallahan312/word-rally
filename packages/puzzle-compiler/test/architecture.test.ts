@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+
+import { SyntaxKind } from "typescript/unstable/ast";
+import type { Statement } from "typescript/unstable/ast";
+import {
+  isExportDeclaration,
+  isImportDeclaration,
+  isStringLiteralLikeNode,
+} from "typescript/unstable/ast/is";
+import { API } from "typescript/unstable/async";
+import type { Project } from "typescript/unstable/async";
+import { test } from "vitest";
+
+const root = path.resolve(import.meta.dirname, "..");
+const src = path.join(root, "src");
+const config = path.join(root, "tsconfig.json");
+
+const pureModules = new Set([
+  "schema.ts",
+  "lexicon.ts",
+  "solver.ts",
+  "review.ts",
+  "emit.ts",
+]);
+
+const runtimeImport = (statement: Statement) => {
+  if (
+    (isImportDeclaration(statement) &&
+      statement.importClause?.phaseModifier !== SyntaxKind.TypeKeyword) ||
+    (isExportDeclaration(statement) && !statement.isTypeOnly)
+  ) {
+    const specifier = statement.moduleSpecifier;
+
+    if (specifier && isStringLiteralLikeNode(specifier)) {
+      return specifier.text;
+    }
+  }
+};
+
+const checkBoundary = (from: string, specifier: string, to?: string) => {
+  if (from === "schema.ts") {
+    assert.ok(
+      to === undefined,
+      `schema.ts must not import local runtime module ${to ?? ""}`
+    );
+  }
+
+  if (pureModules.has(from)) {
+    assert.ok(
+      !specifier.startsWith("@effect/platform"),
+      `Pure module ${from} must not import ${specifier}`
+    );
+
+    if (to !== undefined) {
+      assert.ok(
+        pureModules.has(to),
+        `Pure module ${from} must not depend on boundary module ${to}`
+      );
+    }
+  }
+
+  if (from === "workspace.ts") {
+    assert.ok(
+      !specifier.startsWith("@effect/platform-bun"),
+      `workspace.ts must stay platform-agnostic (found ${specifier})`
+    );
+    assert.notEqual(to, "cli.ts", "workspace.ts must not import cli.ts");
+  }
+};
+
+const checkGraph = async ({ program }: Project) => {
+  const graph = new Map<string, string[]>();
+  const names = await program.getSourceFileNames();
+  const prefix = `${src.replaceAll(path.sep, "/")}/`;
+
+  const files = names.filter((file) =>
+    file.replaceAll(path.sep, "/").startsWith(prefix)
+  );
+
+  const sources = await Promise.all(
+    files.map((file) => program.getSourceFile(file))
+  );
+
+  for (const source of sources) {
+    assert.ok(source);
+    const from = path.relative(src, source.fileName).replaceAll(path.sep, "/");
+    const dependencies: string[] = [];
+
+    for (const statement of source.statements) {
+      const specifier = runtimeImport(statement);
+
+      if (!specifier) {
+        continue;
+      }
+
+      if (specifier.startsWith(".")) {
+        const to = path.posix.join(path.posix.dirname(from), specifier);
+        checkBoundary(from, specifier, to);
+        dependencies.push(to);
+      } else {
+        checkBoundary(from, specifier);
+      }
+    }
+
+    graph.set(from, dependencies);
+  }
+
+  assert.ok(graph.has("schema.ts"));
+  assert.ok(graph.has("workspace.ts"));
+  assert.ok(graph.has("cli.ts"));
+
+  const done = new Set<string>();
+
+  const visit = (file: string, chain: readonly string[]) => {
+    if (done.has(file)) {
+      return;
+    }
+
+    assert.ok(!chain.includes(file), [...chain, file].join(" -> "));
+    const dependencies = graph.get(file);
+    assert.ok(dependencies, file);
+
+    for (const dependency of dependencies) {
+      visit(dependency, [...chain, file]);
+    }
+
+    done.add(file);
+  };
+
+  for (const file of graph.keys()) {
+    visit(file, []);
+  }
+};
+
+test("keeps runtime imports acyclic and inside pure/boundary layers", async () => {
+  const api = new API({ cwd: root });
+
+  try {
+    const snapshot = await api.updateSnapshot({ openProjects: [config] });
+
+    try {
+      const project = snapshot.getProject(config);
+      assert.ok(project);
+      await checkGraph(project);
+    } finally {
+      await snapshot.dispose();
+    }
+  } finally {
+    await api.close();
+  }
+});

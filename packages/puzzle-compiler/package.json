@@ -1,0 +1,35 @@
+{
+  "name": "puzzle-compiler",
+  "private": true,
+  "description": "Offline algorithmic puzzle generator and LLM quality-review compiler for Word Rally.",
+  "type": "module",
+  "exports": {
+    "./schema": "./dist/schema.js",
+    "./lexicon": "./dist/lexicon.js",
+    "./solver": "./dist/solver.js",
+    "./review": "./dist/review.js",
+    "./emit": "./dist/emit.js",
+    "./workspace": "./dist/workspace.js",
+    "./cli": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -b --force",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "candidates": "bun run src/cli.ts candidates",
+    "prompts": "bun run src/cli.ts prompts",
+    "compile": "bun run src/cli.ts compile",
+    "stats": "bun run src/cli.ts stats"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "catalog:effect",
+    "@starter/core": "workspace:*",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:testing",
+    "@types/bun": "catalog:typescript",
+    "typescript": "catalog:typescript",
+    "vitest": "catalog:testing"
+  }
+}

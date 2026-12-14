@@ -6,6 +6,7 @@ import { DateTime, Effect, Option, Schema, Struct } from "effect";
 import * as Game from "../src/game/campaign.ts";
 import { Command, Theme } from "../src/protocol/wire.ts";
 import { catalog } from "../src/puzzle/catalog.ts";
+import { make } from "../src/puzzle/rack.ts";
 
 const request = { campaign: "day", version: 1 as const };
 const start = Command.cases.StartCampaign.make({ ...request, id: "start" });
@@ -14,7 +15,30 @@ const replay = Command.cases.PlayAgain.make({ ...request, id: "replay" });
 const dealt = DateTime.makeUnsafe(0);
 const open = DateTime.makeUnsafe(3000);
 const end = DateTime.makeUnsafe(78_000);
-const deck = catalog.slice(2, 5);
+
+const deck = [
+  make(
+    3,
+    "TPALXEN",
+    "X",
+    [2],
+    "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
+  ),
+  make(
+    4,
+    "KITCHENZ",
+    "Z",
+    [0, 3],
+    "HIT ICE NET HEN KIN TEN TIN INK HINT NECK THIN KITCHEN"
+  ),
+  make(
+    5,
+    "PICTUREXZ",
+    "XZ",
+    [2, 4],
+    "CUT CUP PIE PET TIE PIT TIP CURE RICE TRIP PRICE PICTURE"
+  ),
+];
 
 const lobby = () =>
   Game.lobby("day", [{ name: "Kai", online: true, points: 0, finds: 0 }]);

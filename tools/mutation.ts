@@ -33,6 +33,7 @@ const Scope = Schema.Literals([
   "infra/cloudflare",
   "infra/rivet",
   "infra/deployment",
+  "puzzle-compiler",
 ]);
 
 const [first, ...rest] = Bun.argv.slice(2);

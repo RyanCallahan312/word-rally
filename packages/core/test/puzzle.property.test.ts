@@ -47,7 +47,7 @@ it.prop(
   "matches each occurrence once, spending visible copies before hidden ones in rack order",
   {
     tiles: Arbitrary.array(Arbitrary.schema(tile), {
-      minLength: 6,
+      minLength: 5,
       maxLength: 9,
     }),
     letters: Arbitrary.array(Arbitrary.schema(face), {

@@ -19,8 +19,46 @@ const initial = Game.lobby(
 const request = { version: 1 as const, campaign: "day", id: "host" };
 const start = Command.cases.StartCampaign.make(request);
 
+const workedDeck = [
+  make(
+    1,
+    "STREAM",
+    "",
+    [],
+    "ART ARM MAT RAM RAT SEA SET STAR TEAM STEAM STREAM"
+  ),
+  make(
+    2,
+    "ORANGES",
+    "",
+    [0],
+    "AGE EAR GAS RAG RAN SON ROSE GEAR RANGE ORANGE ORANGES"
+  ),
+  make(
+    3,
+    "TPALXEN",
+    "X",
+    [2],
+    "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
+  ),
+  make(
+    4,
+    "KITCHENZ",
+    "Z",
+    [0, 3],
+    "HIT ICE NET HEN KIN TEN TIN INK HINT NECK THIN KITCHEN"
+  ),
+  make(
+    5,
+    "PICTUREXZ",
+    "XZ",
+    [2, 4],
+    "CUT CUP PIE PET TIE PIT TIP CURE RICE TRIP PRICE PICTURE"
+  ),
+];
+
 const deal = (level = 3) =>
-  Game.decide(initial, null, start, at(0), catalog.slice(level - 1, 5)).pipe(
+  Game.decide(initial, null, start, at(0), workedDeck.slice(level - 1, 5)).pipe(
     Effect.map(Struct.get("state"))
   );
 
@@ -150,7 +188,7 @@ it.effect("finishes all five perfect boards early with cumulative credit", () =>
     let game = yield* deal(1);
     let instant = 3000;
 
-    for (const puzzle of catalog.slice(0, 5)) {
+    for (const puzzle of workedDeck) {
       for (const word of puzzle.answers) {
         game = (yield* submit(game, word, instant, "Jay", puzzle.level)).state;
       }
@@ -176,20 +214,58 @@ it.effect("finishes all five perfect boards early with cumulative credit", () =>
   })
 );
 
-it("provides ten distinct validated racks per level", () => {
-  assert.equal(catalog.length, 50);
+it("provides fifty distinct validated racks per level with 4+ letter answers across 5-9 letter words", () => {
+  assert.equal(catalog.length, 250);
+  assert.deepEqual(
+    catalog.slice(0, 5).map((p) => p.level),
+    [1, 2, 3, 4, 5]
+  );
+  assert.equal(catalog[0]?.tiles.length, 6);
+
+  const playableLengths = new Map<number, number>();
+  const globalPlayable = new Set<string>();
 
   for (let level = 1; level <= 5; level += 1) {
-    const racks = catalog
-      .filter((p) => p.level === level)
-      .map((p) =>
-        p.tiles
-          .map((t) => t.face)
-          .toSorted()
-          .join("")
-      );
+    const levelPuzzles = catalog.filter((p) => p.level === level);
+    assert.equal(levelPuzzles.length, 50);
 
-    assert.equal(racks.length, 10);
-    assert.equal(new Set(racks).size, 10);
+    const playableRacks = levelPuzzles.map((p) =>
+      p.tiles
+        .filter((t) => !t.decoy)
+        .map((t) => t.face)
+        .toSorted()
+        .join("")
+    );
+
+    assert.equal(new Set(playableRacks).size, 50);
+
+    for (const bag of playableRacks) {
+      assert.ok(!globalPlayable.has(bag), `Duplicate playable bag ${bag}`);
+      globalPlayable.add(bag);
+    }
+
+    for (const puzzle of levelPuzzles) {
+      assert.ok(puzzle.answers.length >= 8 && puzzle.answers.length <= 16);
+      assert.ok(puzzle.answers.every((word) => word.length >= 4));
+
+      const playable = puzzle.tiles.filter((tile) => !tile.decoy).length;
+      playableLengths.set(playable, (playableLengths.get(playable) ?? 0) + 1);
+    }
   }
+
+  for (const length of [5, 6, 7, 8, 9]) {
+    assert.ok(
+      (playableLengths.get(length) ?? 0) > 0,
+      `length ${String(length)}`
+    );
+  }
+
+  const core =
+    (playableLengths.get(6) ?? 0) +
+    (playableLengths.get(7) ?? 0) +
+    (playableLengths.get(8) ?? 0);
+
+  const edges = (playableLengths.get(5) ?? 0) + (playableLengths.get(9) ?? 0);
+
+  assert.ok(core > edges * 5);
 });

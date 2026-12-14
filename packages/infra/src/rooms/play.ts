@@ -3,25 +3,138 @@ import { catalog } from "@starter/core/catalog";
 import * as Game from "@starter/core/game";
 import { Command, Receipt, commandJson } from "@starter/core/protocol";
 import type { CommandData, OutcomeData } from "@starter/core/protocol";
-import { levels } from "@starter/core/puzzle";
+import { Puzzle, difficulty, levels } from "@starter/core/puzzle";
+import type { PieceData, PuzzleData } from "@starter/core/puzzle";
 import type { DateTime } from "effect";
-import { Effect, Equal, Random, Schema } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Equal,
+  HashSet,
+  Number as Num,
+  Option,
+  Random,
+  Schema,
+  Struct,
+  pipe,
+} from "effect";
 import type { Digest } from "effect/crypto";
 
 import { hash } from "./broker.ts";
 import { Room, charge, depart, idle, resetRoster } from "./seats.ts";
 import type { Member, RoomData } from "./seats.ts";
 
-const deal = Effect.forEach(
-  levels,
-  (_, index) =>
-    Effect.gen(function* select() {
-      const puzzle = yield* Random.choice(
-        catalog.filter((p) => p.level === index + 1)
-      ).pipe(Effect.orDie);
+const alphabet: readonly string[] = Arr.fromIterable(
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+);
 
-      return { ...puzzle, tiles: yield* Random.shuffle(puzzle.tiles) };
-    }),
+const pools = Schema.decodeUnknownSync(
+  Schema.Array(Schema.NonEmptyArray(Puzzle))
+)(
+  pipe(
+    levels,
+    Arr.map((_, index) =>
+      pipe(
+        catalog,
+        Arr.filter((puzzle) => puzzle.level === index + 1)
+      )
+    )
+  )
+);
+
+const pickHidden = Effect.fnUntraced(function* pickHidden(
+  playable: readonly PieceData[],
+  count: number
+) {
+  if (count <= 0) {
+    return HashSet.empty<number>();
+  }
+
+  const shuffled = yield* Random.shuffle(
+    pipe(
+      playable,
+      Arr.map((tile, index) => ({ index, face: tile.face }))
+    )
+  );
+
+  const distinct = Arr.dedupeWith(shuffled, (a, b) => a.face === b.face);
+
+  return pipe(
+    Arr.appendAll(distinct, shuffled),
+    Arr.dedupeWith((a, b) => a.index === b.index),
+    Arr.take(count),
+    Arr.map(Struct.get("index")),
+    HashSet.fromIterable
+  );
+});
+
+const pickDecoys = Effect.fnUntraced(function* pickDecoys(
+  playable: readonly PieceData[],
+  count: number
+) {
+  if (count <= 0) {
+    return Arr.empty<PieceData>();
+  }
+
+  const used = HashSet.fromIterable(
+    pipe(playable, Arr.map(Struct.get("face")))
+  );
+
+  const unused = pipe(
+    alphabet,
+    Arr.filter((face) => !HashSet.has(used, face))
+  );
+
+  return pipe(
+    yield* Random.shuffle(unused),
+    Arr.take(count),
+    Arr.map((face): PieceData => ({ face, hidden: false, decoy: true }))
+  );
+});
+
+export const randomizePuzzle: (
+  puzzle: PuzzleData
+) => Effect.Effect<PuzzleData, Schema.SchemaError> = Effect.fnUntraced(
+  function* randomizePuzzle(puzzle) {
+    const rule = difficulty(puzzle.level);
+
+    if (Option.isNone(rule)) {
+      return yield* Schema.decodeEffect(Puzzle)(puzzle);
+    }
+
+    const playable = pipe(
+      puzzle.tiles,
+      Arr.filter((tile) => !tile.decoy)
+    );
+
+    const hiddenIndices = yield* pickHidden(playable, rule.value.hidden);
+
+    const decoyCount = Num.clamp({
+      minimum: rule.value.minDecoys,
+      maximum: rule.value.maxDecoys,
+    })(rule.value.maxSize - playable.length);
+
+    const decoys = yield* pickDecoys(playable, decoyCount);
+
+    const tiles = yield* Random.shuffle([
+      ...pipe(
+        playable,
+        Arr.map((tile, i) => ({
+          face: tile.face,
+          decoy: false,
+          hidden: HashSet.has(hiddenIndices, i),
+        }))
+      ),
+      ...decoys,
+    ]);
+
+    return yield* Schema.decodeEffect(Puzzle)({ ...puzzle, tiles });
+  }
+);
+
+export const deal = Effect.forEach(
+  pools,
+  (pool) => Random.choice(pool).pipe(Effect.flatMap(randomizePuzzle)),
   { concurrency: 1 }
 );
 

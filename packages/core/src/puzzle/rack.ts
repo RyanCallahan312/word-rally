@@ -13,23 +13,73 @@ import {
 import { Letter } from "../protocol/wire.ts";
 import { points } from "../scoring/points.ts";
 
-const Difficulty = Schema.Struct({
-  size: Schema.Int,
-  decoys: Schema.Int,
-  hidden: Schema.Int,
-  seconds: Schema.Int,
-  percent: Schema.Int,
-});
+export const Difficulty = Schema.Struct({
+  minSize: Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 9 })),
+  maxSize: Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 9 })),
+  minDecoys: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  maxDecoys: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  hidden: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  seconds: Schema.Int.check(Schema.isGreaterThan(0)),
+  percent: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
+}).check(
+  Schema.makeFilter(
+    (rule) =>
+      rule.minSize <= rule.maxSize &&
+      rule.minDecoys <= rule.maxDecoys &&
+      rule.hidden <= rule.minSize - rule.maxDecoys,
+    { message: "Level bounds must be ordered and leave room for hidden tiles" }
+  )
+);
 
 export const levels = Schema.Array(Difficulty).make([
-  { size: 6, decoys: 0, hidden: 0, seconds: 90, percent: 35 },
-  { size: 7, decoys: 0, hidden: 1, seconds: 90, percent: 40 },
-  { size: 7, decoys: 1, hidden: 1, seconds: 75, percent: 45 },
-  { size: 8, decoys: 1, hidden: 2, seconds: 75, percent: 50 },
-  { size: 9, decoys: 2, hidden: 2, seconds: 60, percent: 55 },
+  {
+    minSize: 5,
+    maxSize: 6,
+    minDecoys: 0,
+    maxDecoys: 0,
+    hidden: 0,
+    seconds: 90,
+    percent: 35,
+  },
+  {
+    minSize: 6,
+    maxSize: 7,
+    minDecoys: 0,
+    maxDecoys: 0,
+    hidden: 1,
+    seconds: 90,
+    percent: 40,
+  },
+  {
+    minSize: 7,
+    maxSize: 8,
+    minDecoys: 1,
+    maxDecoys: 1,
+    hidden: 1,
+    seconds: 75,
+    percent: 45,
+  },
+  {
+    minSize: 8,
+    maxSize: 9,
+    minDecoys: 1,
+    maxDecoys: 1,
+    hidden: 2,
+    seconds: 75,
+    percent: 50,
+  },
+  {
+    minSize: 9,
+    maxSize: 9,
+    minDecoys: 0,
+    maxDecoys: 2,
+    hidden: 2,
+    seconds: 60,
+    percent: 55,
+  },
 ]);
 
-const difficulty = (level: number) => Arr.get(levels, level - 1);
+export const difficulty = (level: number) => Arr.get(levels, level - 1);
 
 const Answer = Schema.String.check(Schema.isPattern(/^[A-Z]{3,9}$/u));
 
@@ -81,15 +131,19 @@ const matchesDifficulty = ({
   seconds,
   percent,
 }: typeof Board.Type) =>
-  Option.exists(
-    difficulty(level),
-    (rule) =>
-      rule.size === tiles.length &&
+  Option.exists(difficulty(level), (rule) => {
+    const decoys = Arr.countBy(tiles, Struct.get("decoy"));
+
+    return (
+      tiles.length >= rule.minSize &&
+      tiles.length <= rule.maxSize &&
       seconds === rule.seconds &&
       percent === rule.percent &&
       rule.hidden >= Arr.countBy(tiles, Struct.get("hidden")) &&
-      rule.decoys === Arr.countBy(tiles, Struct.get("decoy"))
-  );
+      decoys >= rule.minDecoys &&
+      decoys <= rule.maxDecoys
+    );
+  });
 
 const coversRack = ({ tiles, answers }: typeof Board.Type) => {
   const matches = pipe(

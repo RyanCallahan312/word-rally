@@ -266,10 +266,12 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
   );
   const rack = sorted(playing.tiles.map((t) => t.face));
 
-  const puzzle = catalog.find(
+  const matches = catalog.filter(
     (p) => p.level === 1 && sorted(p.tiles.map((t) => t.face)) === rack
   );
 
+  yield* check(matches.length === 1, `Ambiguous level 1 rack ${rack}`);
+  const [puzzle] = matches;
   const word = puzzle?.answers[0];
 
   if (!puzzle || !word) {

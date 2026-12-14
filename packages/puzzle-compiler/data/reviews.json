@@ -1,0 +1,1308 @@
+{
+  "version": 1,
+  "verdicts": {
+    "L1-SPORT": {
+      "status": "keep"
+    },
+    "L1-SOUTH": {
+      "status": "keep"
+    },
+    "L1-LEAST": {
+      "status": "keep"
+    },
+    "L1-STATE": {
+      "status": "trim",
+      "removeWords": ["TATE"],
+      "note": "Proper name"
+    },
+    "L1-HEART": {
+      "status": "trim",
+      "removeWords": ["HART"],
+      "note": "Proper/archaic name"
+    },
+    "L1-EARLY": {
+      "status": "drop",
+      "note": "Contains LEAR and only 8 answers"
+    },
+    "L1-TRADE": {
+      "status": "trim",
+      "removeWords": ["TRAD"],
+      "note": "Slang abbreviation"
+    },
+    "L1-TABLE": {
+      "status": "keep"
+    },
+    "L1-LEARN": {
+      "status": "drop",
+      "note": "Contains LEAR, ELAN, RENAL"
+    },
+    "L1-LATER": {
+      "status": "trim",
+      "removeWords": ["LEAR"],
+      "note": "Proper name"
+    },
+    "L1-RANGE": {
+      "status": "keep"
+    },
+    "L1-CLEAR": {
+      "status": "drop",
+      "note": "Contains proper-name-like CARL, ALEC, LEAR"
+    },
+    "L1-THREAD": {
+      "status": "trim",
+      "removeWords": ["DEATH", "HATRED"],
+      "note": "Keep tone lighthearted"
+    },
+    "L1-SEARCH": {
+      "status": "keep"
+    },
+    "L1-MASTER": {
+      "status": "keep"
+    },
+    "L1-LATEST": {
+      "status": "keep"
+    },
+    "L1-CENTER": {
+      "status": "drop",
+      "note": "Contains ERECT and British duplicate CENTRE"
+    },
+    "L1-SECOND": {
+      "status": "keep"
+    },
+    "L1-GARDEN": {
+      "status": "keep"
+    },
+    "L1-MARKET": {
+      "status": "trim",
+      "removeWords": ["MATER"],
+      "note": "Archaic Latinate"
+    },
+    "L1-RENTAL": {
+      "status": "keep"
+    },
+    "L1-CREDIT": {
+      "status": "keep"
+    },
+    "L1-ITSELF": {
+      "status": "keep"
+    },
+    "L1-POSTER": {
+      "status": "keep"
+    },
+    "L1-HOTELS": {
+      "status": "keep"
+    },
+    "L1-SHOULD": {
+      "status": "keep"
+    },
+    "L1-DETAIL": {
+      "status": "keep"
+    },
+    "L1-PLAYER": {
+      "status": "keep"
+    },
+    "L1-RETAIL": {
+      "status": "keep"
+    },
+    "L1-OTHERS": {
+      "status": "keep"
+    },
+    "L1-SAMPLE": {
+      "status": "keep"
+    },
+    "L1-LISTED": {
+      "status": "keep"
+    },
+    "L1-RATHER": {
+      "status": "keep"
+    },
+    "L1-POSTED": {
+      "status": "keep"
+    },
+    "L1-SOURCE": {
+      "status": "keep"
+    },
+    "L1-EITHER": {
+      "status": "keep"
+    },
+    "L1-BASKET": {
+      "status": "keep"
+    },
+    "L1-FASTER": {
+      "status": "keep"
+    },
+    "L1-SPORTS": {
+      "status": "keep"
+    },
+    "L1-RETURN": {
+      "status": "keep"
+    },
+    "L1-LISTEN": {
+      "status": "keep"
+    },
+    "L1-ESTATE": {
+      "status": "trim",
+      "removeWords": ["TATE"],
+      "note": "Proper name"
+    },
+    "L1-STATES": {
+      "status": "keep"
+    },
+    "L1-AUTHOR": {
+      "status": "drop",
+      "note": "Contains THRU, RUTH, TORAH"
+    },
+    "L1-BEYOND": {
+      "status": "keep"
+    },
+    "L1-REALLY": {
+      "status": "keep"
+    },
+    "L1-MENTAL": {
+      "status": "keep"
+    },
+    "L1-PLEASE": {
+      "status": "keep"
+    },
+    "L1-NOTICE": {
+      "status": "keep"
+    },
+    "L1-POSTAL": {
+      "status": "keep"
+    },
+    "L1-DESIGN": {
+      "status": "keep"
+    },
+    "L1-TRAVEL": {
+      "status": "trim",
+      "removeWords": ["VERA"],
+      "note": "Proper name"
+    },
+    "L1-ALMOST": {
+      "status": "keep"
+    },
+    "L1-TABLES": {
+      "status": "keep"
+    },
+    "L1-CAREER": {
+      "status": "drop",
+      "note": "Contains CARR and only 8 answers"
+    },
+    "L1-CHARGE": {
+      "status": "keep"
+    },
+    "L1-RESULT": {
+      "status": "trim",
+      "removeWords": ["ULSTER"],
+      "note": "Proper region name"
+    },
+    "L1-CANCER": {
+      "status": "drop",
+      "note": "Unpleasant medical topic for a party game"
+    },
+    "L1-THINGS": {
+      "status": "keep"
+    },
+    "L1-BEFORE": {
+      "status": "keep"
+    },
+    "L1-MODELS": {
+      "status": "keep"
+    },
+    "L1-PERSON": {
+      "status": "keep"
+    },
+    "L1-FATHER": {
+      "status": "keep"
+    },
+    "L1-FORUMS": {
+      "status": "keep"
+    },
+    "L1-NATURE": {
+      "status": "keep"
+    },
+    "L1-CALLED": {
+      "status": "trim",
+      "removeWords": ["DELL", "ALEC"],
+      "note": "Proper/brand names"
+    },
+    "L1-HEALTH": {
+      "status": "keep"
+    },
+    "L1-SINGLE": {
+      "status": "keep"
+    },
+    "L1-CAMERA": {
+      "status": "trim",
+      "removeWords": ["MARC"],
+      "note": "Proper name"
+    },
+    "L1-FEMALE": {
+      "status": "keep"
+    },
+    "L1-GERMAN": {
+      "status": "drop",
+      "note": "Proper nationality"
+    },
+    "L1-REMOVE": {
+      "status": "keep"
+    },
+    "L1-SIMPLE": {
+      "status": "keep"
+    },
+    "L1-FILTER": {
+      "status": "trim",
+      "removeWords": ["LITRE"],
+      "note": "British duplicate"
+    },
+    "L1-SAFETY": {
+      "status": "keep"
+    },
+    "L2-CASTLE": {
+      "status": "keep"
+    },
+    "L2-EDITOR": {
+      "status": "keep"
+    },
+    "L2-PHOTOS": {
+      "status": "keep"
+    },
+    "L2-SOCIAL": {
+      "status": "keep"
+    },
+    "L2-EVENTS": {
+      "status": "keep"
+    },
+    "L2-CREATE": {
+      "status": "keep"
+    },
+    "L2-MATTER": {
+      "status": "trim",
+      "removeWords": ["MATT", "MATER"],
+      "note": "Proper/archaic"
+    },
+    "L2-METHOD": {
+      "status": "trim",
+      "removeWords": ["METH", "DOTH"],
+      "note": "Drug slang / archaic"
+    },
+    "L2-ALERTS": {
+      "status": "keep"
+    },
+    "L2-FAILED": {
+      "status": "keep"
+    },
+    "L2-LADIES": {
+      "status": "keep"
+    },
+    "L2-RATING": {
+      "status": "keep"
+    },
+    "L2-ACTION": {
+      "status": "trim",
+      "removeWords": ["CAIN", "ACTIN"],
+      "note": "Proper/obscure"
+    },
+    "L2-NEARLY": {
+      "status": "keep"
+    },
+    "L2-SECTOR": {
+      "status": "keep"
+    },
+    "L2-LOWEST": {
+      "status": "keep"
+    },
+    "L2-AMOUNT": {
+      "status": "keep"
+    },
+    "L2-INCOME": {
+      "status": "trim",
+      "removeWords": ["CINE", "NOME"],
+      "note": "Obscure/proper"
+    },
+    "L2-CHANGE": {
+      "status": "drop",
+      "note": "Contains CHANG and only 8 answers"
+    },
+    "L2-READER": {
+      "status": "keep"
+    },
+    "L2-LEADER": {
+      "status": "keep"
+    },
+    "L2-PLACES": {
+      "status": "keep"
+    },
+    "L2-AGENTS": {
+      "status": "keep"
+    },
+    "L2-SUBMIT": {
+      "status": "keep"
+    },
+    "L2-DENTAL": {
+      "status": "keep"
+    },
+    "L2-POINTS": {
+      "status": "keep"
+    },
+    "L2-DEMAND": {
+      "status": "trim",
+      "removeWords": ["MADDEN"],
+      "note": "Proper-name-like"
+    },
+    "L2-MOTHER": {
+      "status": "trim",
+      "removeWords": ["METH"],
+      "note": "Drug slang"
+    },
+    "L2-HANDLE": {
+      "status": "keep"
+    },
+    "L2-HUNTER": {
+      "status": "trim",
+      "removeWords": ["THRU", "RUTH"],
+      "note": "Informal / proper name"
+    },
+    "L2-TOPICS": {
+      "status": "keep"
+    },
+    "L2-CLOSED": {
+      "status": "keep"
+    },
+    "L2-ALLOWS": {
+      "status": "keep"
+    },
+    "L2-RAISED": {
+      "status": "keep"
+    },
+    "L2-TARGET": {
+      "status": "trim",
+      "removeWords": ["TATE"],
+      "note": "Proper name"
+    },
+    "L2-GENDER": {
+      "status": "keep"
+    },
+    "L2-ANOTHER": {
+      "status": "keep"
+    },
+    "L2-GENERAL": {
+      "status": "keep"
+    },
+    "L2-SECTION": {
+      "status": "keep"
+    },
+    "L2-WEATHER": {
+      "status": "keep"
+    },
+    "L2-ARTICLE": {
+      "status": "keep"
+    },
+    "L2-CENTRAL": {
+      "status": "keep"
+    },
+    "L2-WESTERN": {
+      "status": "keep"
+    },
+    "L2-NETWORK": {
+      "status": "keep"
+    },
+    "L2-RELATED": {
+      "status": "keep"
+    },
+    "L2-SPECIAL": {
+      "status": "keep"
+    },
+    "L2-CHAPTER": {
+      "status": "keep"
+    },
+    "L2-PRESENT": {
+      "status": "trim",
+      "removeWords": ["PETER", "PETERS"],
+      "note": "Proper names"
+    },
+    "L2-MEDICAL": {
+      "status": "keep"
+    },
+    "L2-SUPPORT": {
+      "status": "keep"
+    },
+    "L2-ALREADY": {
+      "status": "keep"
+    },
+    "L2-STORAGE": {
+      "status": "keep"
+    },
+    "L2-COMPARE": {
+      "status": "keep"
+    },
+    "L2-ARCHIVE": {
+      "status": "trim",
+      "removeWords": ["ERICA"],
+      "note": "Proper name"
+    },
+    "L2-GALLERY": {
+      "status": "trim",
+      "removeWords": ["ARGYLL"],
+      "note": "Proper/obscure"
+    },
+    "L2-TEACHER": {
+      "status": "keep"
+    },
+    "L2-FEDERAL": {
+      "status": "keep"
+    },
+    "L2-SEVERAL": {
+      "status": "keep"
+    },
+    "L2-STARTED": {
+      "status": "keep"
+    },
+    "L2-HOSTING": {
+      "status": "keep"
+    },
+    "L2-CERTAIN": {
+      "status": "keep"
+    },
+    "L2-INSTEAD": {
+      "status": "keep"
+    },
+    "L2-PROCESS": {
+      "status": "keep"
+    },
+    "L2-MESSAGE": {
+      "status": "keep"
+    },
+    "L2-DISPLAY": {
+      "status": "keep"
+    },
+    "L2-HISTORY": {
+      "status": "keep"
+    },
+    "L2-PROVIDE": {
+      "status": "keep"
+    },
+    "L2-MACHINE": {
+      "status": "keep"
+    },
+    "L2-READING": {
+      "status": "keep"
+    },
+    "L2-WHETHER": {
+      "status": "keep"
+    },
+    "L2-OUTSIDE": {
+      "status": "keep"
+    },
+    "L2-LEATHER": {
+      "status": "keep"
+    },
+    "L2-MANAGER": {
+      "status": "keep"
+    },
+    "L2-CREATED": {
+      "status": "keep"
+    },
+    "L2-PAYMENT": {
+      "status": "trim",
+      "removeWords": ["PANTY"],
+      "note": "Awkward for family game"
+    },
+    "L3-CASINO": {
+      "status": "trim",
+      "removeWords": ["CAIN"],
+      "note": "Proper name"
+    },
+    "L3-ISLAND": {
+      "status": "keep"
+    },
+    "L3-UNITED": {
+      "status": "trim",
+      "removeWords": ["NITE"],
+      "note": "Informal spelling"
+    },
+    "L3-INSIDE": {
+      "status": "keep"
+    },
+    "L3-BOSTON": {
+      "status": "drop",
+      "note": "Proper city name"
+    },
+    "L3-PARENT": {
+      "status": "keep"
+    },
+    "L3-FIELDS": {
+      "status": "keep"
+    },
+    "L3-ASPECT": {
+      "status": "keep"
+    },
+    "L3-ENTIRE": {
+      "status": "trim",
+      "removeWords": ["NITE"],
+      "note": "Informal spelling"
+    },
+    "L3-MATURE": {
+      "status": "trim",
+      "removeWords": ["MATER"],
+      "note": "Archaic"
+    },
+    "L3-SHARED": {
+      "status": "keep"
+    },
+    "L3-PHONES": {
+      "status": "keep"
+    },
+    "L3-SERIAL": {
+      "status": "keep"
+    },
+    "L3-LARGER": {
+      "status": "trim",
+      "removeWords": ["LEAR"],
+      "note": "Proper name"
+    },
+    "L3-RESORT": {
+      "status": "keep"
+    },
+    "L3-IMAGES": {
+      "status": "keep"
+    },
+    "L3-SENATE": {
+      "status": "keep"
+    },
+    "L3-PLANET": {
+      "status": "keep"
+    },
+    "L3-CHARTS": {
+      "status": "keep"
+    },
+    "L3-CHEATS": {
+      "status": "keep"
+    },
+    "L3-LINEAR": {
+      "status": "keep"
+    },
+    "L3-APPEAR": {
+      "status": "keep"
+    },
+    "L3-ADVICE": {
+      "status": "trim",
+      "removeWords": ["VIDE"],
+      "note": "Obscure Latin"
+    },
+    "L3-FRIEND": {
+      "status": "keep"
+    },
+    "L3-STREET": {
+      "status": "trim",
+      "removeWords": ["REES", "ESTER"],
+      "note": "Proper/obscure"
+    },
+    "L3-ANSWER": {
+      "status": "keep"
+    },
+    "L3-ENSURE": {
+      "status": "trim",
+      "removeWords": ["REES"],
+      "note": "Proper name"
+    },
+    "L3-FOURTH": {
+      "status": "trim",
+      "removeWords": ["THRU", "RUTH"],
+      "note": "Informal / proper name"
+    },
+    "L3-BATTLE": {
+      "status": "trim",
+      "removeWords": ["TATE"],
+      "note": "Proper name"
+    },
+    "L3-REMOTE": {
+      "status": "trim",
+      "removeWords": ["MORT", "METRE"],
+      "note": "Archaic / British dup"
+    },
+    "L3-RIGHTS": {
+      "status": "trim",
+      "removeWords": ["HIST", "SITH", "SHRI"],
+      "note": "Obscure/proper"
+    },
+    "L3-RECORD": {
+      "status": "trim",
+      "removeWords": ["CRORE"],
+      "note": "Regional/obscure"
+    },
+    "L3-ORACLE": {
+      "status": "trim",
+      "removeWords": ["CARL", "COLE"],
+      "note": "Proper names"
+    },
+    "L3-REPORTS": {
+      "status": "keep"
+    },
+    "L3-MINUTES": {
+      "status": "keep"
+    },
+    "L3-SURFACE": {
+      "status": "keep"
+    },
+    "L3-PROTEIN": {
+      "status": "keep"
+    },
+    "L3-DEFAULT": {
+      "status": "keep"
+    },
+    "L3-THERAPY": {
+      "status": "keep"
+    },
+    "L3-STUDIES": {
+      "status": "keep"
+    },
+    "L3-METHODS": {
+      "status": "keep"
+    },
+    "L3-LARGEST": {
+      "status": "keep"
+    },
+    "L3-STUDENT": {
+      "status": "keep"
+    },
+    "L3-DETAILS": {
+      "status": "keep"
+    },
+    "L3-RESULTS": {
+      "status": "trim",
+      "removeWords": ["ULSTER"],
+      "note": "Proper region name"
+    },
+    "L3-EASTERN": {
+      "status": "keep"
+    },
+    "L3-THEATRE": {
+      "status": "keep"
+    },
+    "L3-OPTIONS": {
+      "status": "keep"
+    },
+    "L3-EDITION": {
+      "status": "keep"
+    },
+    "L3-HIMSELF": {
+      "status": "trim",
+      "removeWords": ["FLEMISH"],
+      "note": "Proper nationality"
+    },
+    "L3-COUNTER": {
+      "status": "keep"
+    },
+    "L3-DESKTOP": {
+      "status": "keep"
+    },
+    "L3-PRODUCT": {
+      "status": "keep"
+    },
+    "L3-THROUGH": {
+      "status": "trim",
+      "removeWords": ["THRU", "RUTH"],
+      "note": "Informal / proper name"
+    },
+    "L3-AGAINST": {
+      "status": "keep"
+    },
+    "L3-COURSES": {
+      "status": "keep"
+    },
+    "L3-VERSION": {
+      "status": "keep"
+    },
+    "L3-STORIES": {
+      "status": "keep"
+    },
+    "L3-COUNTRY": {
+      "status": "trim",
+      "removeWords": ["TONY", "TROY", "CORY"],
+      "note": "Proper names"
+    },
+    "L3-AUTHORS": {
+      "status": "keep"
+    },
+    "L3-PURPOSE": {
+      "status": "keep"
+    },
+    "L3-ENGLISH": {
+      "status": "drop",
+      "note": "Proper language name"
+    },
+    "L3-LOCATED": {
+      "status": "keep"
+    },
+    "L3-PLASTIC": {
+      "status": "keep"
+    },
+    "L3-REVIEWS": {
+      "status": "keep"
+    },
+    "L3-KITCHEN": {
+      "status": "trim",
+      "removeWords": ["KENT"],
+      "note": "Proper name"
+    },
+    "L3-LEADING": {
+      "status": "keep"
+    },
+    "L3-CLEARLY": {
+      "status": "keep"
+    },
+    "L3-PICTURE": {
+      "status": "keep"
+    },
+    "L3-CAMERAS": {
+      "status": "keep"
+    },
+    "L3-RECORDS": {
+      "status": "keep"
+    },
+    "L3-FRIENDS": {
+      "status": "keep"
+    },
+    "L3-PRIVATE": {
+      "status": "trim",
+      "removeWords": ["VITAE"],
+      "note": "Latin fragment"
+    },
+    "L3-REALITY": {
+      "status": "keep"
+    },
+    "L3-LICENSE": {
+      "status": "keep"
+    },
+    "L4-RATINGS": {
+      "status": "keep"
+    },
+    "L4-FOREIGN": {
+      "status": "keep"
+    },
+    "L4-MONITOR": {
+      "status": "keep"
+    },
+    "L4-PLAYERS": {
+      "status": "keep"
+    },
+    "L4-WATCHES": {
+      "status": "keep"
+    },
+    "L4-REGULAR": {
+      "status": "keep"
+    },
+    "L4-NUCLEAR": {
+      "status": "keep"
+    },
+    "L4-PROFILE": {
+      "status": "keep"
+    },
+    "L4-DISEASE": {
+      "status": "drop",
+      "note": "Gloomy topic for a party game"
+    },
+    "L4-RETURNS": {
+      "status": "keep"
+    },
+    "L4-DEFENSE": {
+      "status": "keep"
+    },
+    "L4-NEITHER": {
+      "status": "keep"
+    },
+    "L4-PERCENT": {
+      "status": "trim",
+      "removeWords": ["PETER", "ERECT", "CENTRE"],
+      "note": "Proper / awkward / British dup"
+    },
+    "L4-TRADING": {
+      "status": "keep"
+    },
+    "L4-FACTORS": {
+      "status": "trim",
+      "removeWords": ["COSTA"],
+      "note": "Proper-name-like"
+    },
+    "L4-RENTALS": {
+      "status": "keep"
+    },
+    "L4-PACKAGE": {
+      "status": "keep"
+    },
+    "L4-FREEDOM": {
+      "status": "keep"
+    },
+    "L4-PARTNER": {
+      "status": "keep"
+    },
+    "L4-WRITTEN": {
+      "status": "keep"
+    },
+    "L4-RESPECT": {
+      "status": "trim",
+      "removeWords": ["PETER", "PETERS", "SPECTRE"],
+      "note": "Proper names / British dup"
+    },
+    "L4-ACCOUNT": {
+      "status": "keep"
+    },
+    "L4-WORKING": {
+      "status": "keep"
+    },
+    "L4-LIMITED": {
+      "status": "keep"
+    },
+    "L4-AUCTION": {
+      "status": "trim",
+      "removeWords": ["ACTIN"],
+      "note": "Technical biology"
+    },
+    "L4-CENTERS": {
+      "status": "trim",
+      "removeWords": ["CENTRE", "CENTRES"],
+      "note": "British duplicates"
+    },
+    "L4-HIGHEST": {
+      "status": "trim",
+      "removeWords": ["HIST"],
+      "note": "Archaic"
+    },
+    "L4-FAILURE": {
+      "status": "trim",
+      "removeWords": ["ARIEL"],
+      "note": "Proper name"
+    },
+    "L4-CLIMATE": {
+      "status": "keep"
+    },
+    "L4-POWERED": {
+      "status": "trim",
+      "removeWords": ["PEDRO"],
+      "note": "Proper name"
+    },
+    "L4-QUESTION": {
+      "status": "keep"
+    },
+    "L4-RESEARCH": {
+      "status": "keep"
+    },
+    "L4-COMPUTER": {
+      "status": "keep"
+    },
+    "L4-SECURITY": {
+      "status": "keep"
+    },
+    "L4-CATEGORY": {
+      "status": "keep"
+    },
+    "L4-DECISION": {
+      "status": "keep"
+    },
+    "L4-DOCUMENT": {
+      "status": "keep"
+    },
+    "L4-DIRECTOR": {
+      "status": "keep"
+    },
+    "L4-CALENDAR": {
+      "status": "keep"
+    },
+    "L4-DATABASE": {
+      "status": "keep"
+    },
+    "L4-SOLUTION": {
+      "status": "keep"
+    },
+    "L4-CUSTOMER": {
+      "status": "keep"
+    },
+    "L4-INTEREST": {
+      "status": "keep"
+    },
+    "L4-CONSUMER": {
+      "status": "keep"
+    },
+    "L4-ORIGINAL": {
+      "status": "trim",
+      "removeWords": ["GLORIA"],
+      "note": "Proper name"
+    },
+    "L4-SOFTWARE": {
+      "status": "keep"
+    },
+    "L4-CONTINUE": {
+      "status": "keep"
+    },
+    "L4-HARDWARE": {
+      "status": "keep"
+    },
+    "L4-LOCATION": {
+      "status": "trim",
+      "removeWords": ["COLIN", "LATINO"],
+      "note": "Proper names"
+    },
+    "L4-POSITION": {
+      "status": "keep"
+    },
+    "L4-PRACTICE": {
+      "status": "keep"
+    },
+    "L4-EXTERNAL": {
+      "status": "keep"
+    },
+    "L4-DELIVERY": {
+      "status": "trim",
+      "removeWords": ["DEVEL"],
+      "note": "Abbreviation"
+    },
+    "L4-COMMENTS": {
+      "status": "keep"
+    },
+    "L4-CHILDREN": {
+      "status": "trim",
+      "removeWords": ["CHILE"],
+      "note": "Proper country name"
+    },
+    "L4-DISCOUNT": {
+      "status": "keep"
+    },
+    "L4-MATERIAL": {
+      "status": "keep"
+    },
+    "L4-INDUSTRY": {
+      "status": "trim",
+      "removeWords": ["NUDIST"],
+      "note": "Awkward for family game"
+    },
+    "L4-TRANSFER": {
+      "status": "keep"
+    },
+    "L4-RELEVANT": {
+      "status": "keep"
+    },
+    "L4-RESPONSE": {
+      "status": "keep"
+    },
+    "L4-MORTGAGE": {
+      "status": "keep"
+    },
+    "L4-YOURSELF": {
+      "status": "keep"
+    },
+    "L4-DESIGNED": {
+      "status": "keep"
+    },
+    "L4-FRIENDLY": {
+      "status": "keep"
+    },
+    "L4-STRATEGY": {
+      "status": "keep"
+    },
+    "L4-PASSWORD": {
+      "status": "keep"
+    },
+    "L4-GRADUATE": {
+      "status": "keep"
+    },
+    "L4-FEATURED": {
+      "status": "keep"
+    },
+    "L4-PRODUCTS": {
+      "status": "keep"
+    },
+    "L4-WHATEVER": {
+      "status": "keep"
+    },
+    "L4-LEARNING": {
+      "status": "trim",
+      "removeWords": ["REGINA"],
+      "note": "Proper name"
+    },
+    "L4-RESOURCE": {
+      "status": "keep"
+    },
+    "L4-INCREASE": {
+      "status": "trim",
+      "removeWords": ["ARSENIC"],
+      "note": "Keep tone lighthearted"
+    },
+    "L4-HARDCORE": {
+      "status": "drop",
+      "note": "Edgy root word"
+    },
+    "L5-UPGRADE": {
+      "status": "keep"
+    },
+    "L5-PARENTS": {
+      "status": "keep"
+    },
+    "L5-RELEASE": {
+      "status": "trim",
+      "removeWords": ["LARS"],
+      "note": "Proper name"
+    },
+    "L5-UPDATES": {
+      "status": "keep"
+    },
+    "L5-CRYSTAL": {
+      "status": "keep"
+    },
+    "L5-CLIENTS": {
+      "status": "keep"
+    },
+    "L5-MARKETS": {
+      "status": "keep"
+    },
+    "L5-POSTERS": {
+      "status": "keep"
+    },
+    "L5-CHARTER": {
+      "status": "keep"
+    },
+    "L5-HOWEVER": {
+      "status": "trim",
+      "removeWords": ["HOWE", "HOVE"],
+      "note": "Proper / archaic"
+    },
+    "L5-DESPITE": {
+      "status": "keep"
+    },
+    "L5-CHARGES": {
+      "status": "keep"
+    },
+    "L5-BECAUSE": {
+      "status": "trim",
+      "removeWords": ["ABUSE"],
+      "note": "Keep tone lighthearted"
+    },
+    "L5-ACTIONS": {
+      "status": "trim",
+      "removeWords": ["COSTA", "CATIONS"],
+      "note": "Proper / technical"
+    },
+    "L5-SHOWING": {
+      "status": "trim",
+      "removeWords": ["HONG"],
+      "note": "Proper-name-like"
+    },
+    "L5-FITNESS": {
+      "status": "keep"
+    },
+    "L5-RESPOND": {
+      "status": "keep"
+    },
+    "L5-FEATURE": {
+      "status": "keep"
+    },
+    "L5-HEARING": {
+      "status": "trim",
+      "removeWords": ["REGINA"],
+      "note": "Proper name"
+    },
+    "L5-SUBJECT": {
+      "status": "keep"
+    },
+    "L5-ROMANCE": {
+      "status": "trim",
+      "removeWords": ["CARMEN"],
+      "note": "Proper name"
+    },
+    "L5-CURRENT": {
+      "status": "trim",
+      "removeWords": ["CURR"],
+      "note": "Obscure"
+    },
+    "L5-CONTENT": {
+      "status": "trim",
+      "removeWords": ["CONN", "COTE"],
+      "note": "Proper / obscure"
+    },
+    "L5-OPTIONAL": {
+      "status": "trim",
+      "removeWords": ["LATINO"],
+      "note": "Proper name"
+    },
+    "L5-PROVIDED": {
+      "status": "keep"
+    },
+    "L5-REGISTER": {
+      "status": "keep"
+    },
+    "L5-PROVIDER": {
+      "status": "keep"
+    },
+    "L5-FAVORITE": {
+      "status": "keep"
+    },
+    "L5-POSITIVE": {
+      "status": "trim",
+      "removeWords": ["SOVIET"],
+      "note": "Proper historical name"
+    },
+    "L5-HOSPITAL": {
+      "status": "keep"
+    },
+    "L5-FEATURES": {
+      "status": "keep"
+    },
+    "L5-PROPERTY": {
+      "status": "trim",
+      "removeWords": ["TROY", "TERRY", "PERRY"],
+      "note": "Proper names"
+    },
+    "L5-PLATFORM": {
+      "status": "keep"
+    },
+    "L5-STUDENTS": {
+      "status": "keep"
+    },
+    "L5-TEACHING": {
+      "status": "keep"
+    },
+    "L5-STRAIGHT": {
+      "status": "keep"
+    },
+    "L5-DIRECTLY": {
+      "status": "keep"
+    },
+    "L5-POSSIBLE": {
+      "status": "keep"
+    },
+    "L5-DOMESTIC": {
+      "status": "keep"
+    },
+    "L5-WIRELESS": {
+      "status": "trim",
+      "removeWords": ["LEWIS"],
+      "note": "Proper name"
+    },
+    "L5-MAGAZINE": {
+      "status": "keep"
+    },
+    "L5-ARGUMENT": {
+      "status": "keep"
+    },
+    "L5-PURCHASE": {
+      "status": "keep"
+    },
+    "L5-PROJECTS": {
+      "status": "keep"
+    },
+    "L5-MOUNTAIN": {
+      "status": "keep"
+    },
+    "L5-PHYSICAL": {
+      "status": "keep"
+    },
+    "L5-STARTING": {
+      "status": "keep"
+    },
+    "L5-CLOTHING": {
+      "status": "trim",
+      "removeWords": ["HONG"],
+      "note": "Proper-name-like"
+    },
+    "L5-CREATIVE": {
+      "status": "trim",
+      "removeWords": ["EVITE"],
+      "note": "Brand name"
+    },
+    "L5-CONTENTS": {
+      "status": "keep"
+    },
+    "L5-MINISTER": {
+      "status": "keep"
+    },
+    "L5-REGIONAL": {
+      "status": "keep"
+    },
+    "L5-RELEASED": {
+      "status": "keep"
+    },
+    "L5-CONGRESS": {
+      "status": "keep"
+    },
+    "L5-INTERNAL": {
+      "status": "keep"
+    },
+    "L5-ASSEMBLY": {
+      "status": "keep"
+    },
+    "L5-ELECTION": {
+      "status": "trim",
+      "removeWords": ["COLIN"],
+      "note": "Proper name"
+    },
+    "L5-BENEFITS": {
+      "status": "keep"
+    },
+    "L5-INCLUDES": {
+      "status": "keep"
+    },
+    "L5-PREVIOUS": {
+      "status": "keep"
+    },
+    "L5-HERITAGE": {
+      "status": "keep"
+    },
+    "L5-TREATMENT": {
+      "status": "keep"
+    },
+    "L5-DIRECTORY": {
+      "status": "keep"
+    },
+    "L5-EQUIPMENT": {
+      "status": "keep"
+    },
+    "L5-KNOWLEDGE": {
+      "status": "trim",
+      "removeWords": ["LEONE"],
+      "note": "Proper name"
+    },
+    "L5-DIFFERENT": {
+      "status": "keep"
+    },
+    "L5-STATEMENT": {
+      "status": "keep"
+    },
+    "L5-COMMUNITY": {
+      "status": "trim",
+      "removeWords": ["TONY", "TOMMY"],
+      "note": "Proper names"
+    },
+    "L5-COPYRIGHT": {
+      "status": "trim",
+      "removeWords": ["TROY"],
+      "note": "Proper name"
+    },
+    "L5-BEAUTIFUL": {
+      "status": "keep"
+    },
+    "L5-AGREEMENT": {
+      "status": "trim",
+      "removeWords": ["GERMAN"],
+      "note": "Proper nationality"
+    },
+    "L5-CURRENTLY": {
+      "status": "trim",
+      "removeWords": ["TERRY"],
+      "note": "Proper name"
+    },
+    "L5-CHARACTER": {
+      "status": "keep"
+    },
+    "L5-RESOURCES": {
+      "status": "keep"
+    },
+    "L5-EDUCATION": {
+      "status": "keep"
+    },
+    "L5-IMPORTANT": {
+      "status": "trim",
+      "removeWords": ["MARTIN"],
+      "note": "Proper name"
+    }
+  }
+}

@@ -23,7 +23,7 @@ const Turn = Schema.TaggedUnion({
 });
 
 const Round = Schema.Struct({
-  rack: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 })),
+  rack: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 49 })),
   turns: Schema.Array(Turn).check(Schema.isMaxLength(12)),
   finish: Schema.Literals(["timeout", "target", "perfect"]),
 });
@@ -346,7 +346,7 @@ const restore = (state: Game.State) => {
   return recovered;
 };
 
-it.effect.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])(
+it.effect.each([0, 5, 10, 15, 20, 25, 30, 35, 40, 49])(
   "resumes after every move through all five levels with catalog rack %i",
   (rack) =>
     Effect.gen(function* resumeEveryRack() {

@@ -14,6 +14,7 @@ const suites = {
   "infra/cloudflare": "packages/infra/test/cloudflare.test.ts",
   "infra/rivet": "packages/infra/test/rivet.test.ts",
   "infra/deployment": "packages/infra/test/deployment.test.ts",
+  "puzzle-compiler": "packages/puzzle-compiler/test/compiler.test.ts",
 };
 
 const scope = process.env["WORD_RALLY_MUTATION_SCOPE"];

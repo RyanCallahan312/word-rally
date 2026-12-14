@@ -4,6 +4,8 @@ import { it } from "@effect/vitest";
 import { catalog } from "@starter/core/catalog";
 import * as Game from "@starter/core/game";
 import { Command, Admission } from "@starter/core/protocol";
+import { Puzzle, levels, make } from "@starter/core/puzzle";
+import type { PuzzleData } from "@starter/core/puzzle";
 import {
   DateTime,
   Effect,
@@ -15,7 +17,7 @@ import {
 } from "effect";
 import { Digest } from "effect/crypto";
 
-import { play } from "../src/rooms/play.ts";
+import { deal, play, randomizePuzzle } from "../src/rooms/play.ts";
 import {
   Room,
   alarmFor,
@@ -561,12 +563,23 @@ it.effect("scores a simultaneous discovery once across reconnect", () =>
     const start = Command.cases.StartCampaign.make({ ...base, id: "start" });
     const now = DateTime.add(at, { seconds: 3 });
 
+    const raceDeck = [
+      make(
+        3,
+        "TPALXEN",
+        "X",
+        [2],
+        "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
+      ),
+      ...catalog.slice(3, 5),
+    ];
+
     const countdown = yield* Game.decide(
       joined.game,
       null,
       start,
       at,
-      catalog.slice(2, 5)
+      raceDeck
     );
 
     const starting = { ...joined, game: countdown.state };
@@ -649,4 +662,138 @@ it.effect("scores a simultaneous discovery once across reconnect", () =>
       "Already playing"
     );
   }).pipe(Effect.provide(Digest.layerWebCrypto))
+);
+
+it.effect(
+  "chooses hidden tiles and decoy letters at runtime when dealing a campaign",
+  () =>
+    Effect.gen(function* runtimeDeal() {
+      const levelOne = catalog.find(
+        (p) => p.level === 1 && p.tiles.length === 5
+      );
+
+      const levelThree = catalog.find((p) => p.level === 3);
+
+      const levelFiveNine = catalog.find(
+        (p) => p.level === 5 && p.tiles.every((tile) => !tile.decoy)
+      );
+
+      const levelFiveSeven = catalog.find(
+        (p) =>
+          p.level === 5 && p.tiles.filter((tile) => tile.decoy).length === 2
+      );
+
+      assert.ok(levelOne && levelThree && levelFiveNine && levelFiveSeven);
+
+      const dealtOne: PuzzleData = yield* randomizePuzzle(levelOne);
+      assert.equal(Schema.is(Puzzle)(dealtOne), true);
+      assert.equal(dealtOne.tiles.filter((t) => t.hidden).length, 0);
+      assert.equal(dealtOne.tiles.filter((t) => t.decoy).length, 0);
+
+      const dealtNine: PuzzleData = yield* randomizePuzzle(levelFiveNine);
+      assert.equal(Schema.is(Puzzle)(dealtNine), true);
+      assert.equal(dealtNine.tiles.filter((t) => t.decoy).length, 0);
+      assert.equal(dealtNine.tiles.filter((t) => t.hidden).length, 2);
+
+      const hiddenNine = dealtNine.tiles
+        .filter((t) => t.hidden)
+        .map((t) => t.face);
+
+      assert.equal(new Set(hiddenNine).size, 2);
+
+      const dealtSeven: PuzzleData = yield* randomizePuzzle(levelFiveSeven);
+      assert.equal(Schema.is(Puzzle)(dealtSeven), true);
+      const decoysSeven = dealtSeven.tiles.filter((t) => t.decoy);
+      assert.equal(decoysSeven.length, 2);
+      assert.equal(new Set(decoysSeven.map((t) => t.face)).size, 2);
+
+      const identicalPlayable = make(
+        5,
+        "AAAAAAAAA",
+        "",
+        [0, 1],
+        "AAA AAAA AAAAA AAAAAA AAAAAAA AAAAAAAA AAAAAAAAA"
+      );
+
+      const dealtIdentical: PuzzleData =
+        yield* randomizePuzzle(identicalPlayable);
+
+      assert.equal(Schema.is(Puzzle)(dealtIdentical), true);
+      assert.equal(dealtIdentical.tiles.filter((t) => t.hidden).length, 2);
+
+      const invalidLevel = { ...levelOne, level: 9 };
+      const failed = yield* Effect.flip(randomizePuzzle(invalidLevel));
+      assert.ok(Schema.isSchemaError(failed));
+
+      const hiddenVariants = new Set<string>();
+      const decoyVariants = new Set<string>();
+
+      for (let i = 0; i < 20; i += 1) {
+        const dealt: PuzzleData = yield* randomizePuzzle(levelThree);
+        assert.equal(Schema.is(Puzzle)(dealt), true);
+
+        const hiddenFaces = dealt.tiles
+          .filter((tile) => tile.hidden)
+          .map((tile) => tile.face)
+          .toSorted()
+          .join("");
+
+        const decoyFaces = dealt.tiles
+          .filter((tile) => tile.decoy)
+          .map((tile) => tile.face)
+          .toSorted()
+          .join("");
+
+        hiddenVariants.add(hiddenFaces);
+        decoyVariants.add(decoyFaces);
+      }
+
+      assert.ok(hiddenVariants.size > 1);
+      assert.ok(decoyVariants.size > 1);
+
+      const fullDeck = yield* deal;
+      assert.equal(fullDeck.length, levels.length);
+
+      for (const [index, puzzle] of fullDeck.entries()) {
+        assert.equal(puzzle.level, index + 1);
+        assert.equal(Schema.is(Puzzle)(puzzle), true);
+      }
+
+      const start = Command.cases.StartCampaign.make({
+        version: 1,
+        campaign: "game",
+        id: "start",
+      });
+
+      const joined = seat(host, "Jay");
+      const [owner] = joined.seats;
+      assert.ok(owner);
+
+      const firstRun = yield* play(
+        journal(),
+        joined,
+        owner,
+        start,
+        at,
+        "next"
+      ).pipe(Random.withSeed("campaign-a"));
+
+      const secondRun = yield* play(
+        journal(),
+        joined,
+        owner,
+        start,
+        at,
+        "next"
+      ).pipe(Random.withSeed("campaign-b"));
+
+      assert.ok(Game.GameState.isAnyOf(["Countdown"])(firstRun.room.game));
+      assert.ok(Game.GameState.isAnyOf(["Countdown"])(secondRun.room.game));
+      assert.equal(Schema.is(Puzzle)(firstRun.room.game.puzzle), true);
+      assert.equal(firstRun.room.game.deck.length, levels.length - 1);
+      assert.notDeepEqual(firstRun.room.game.deck, secondRun.room.game.deck);
+    }).pipe(
+      Random.withSeed("runtime-deal"),
+      Effect.provide(Digest.layerWebCrypto)
+    )
 );

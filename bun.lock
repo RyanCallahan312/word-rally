@@ -56,6 +56,20 @@
         "vitest": "catalog:testing",
       },
     },
+    "packages/puzzle-compiler": {
+      "name": "puzzle-compiler",
+      "dependencies": {
+        "@effect/platform-bun": "catalog:effect",
+        "@starter/core": "workspace:*",
+        "effect": "catalog:effect",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:testing",
+        "@types/bun": "catalog:typescript",
+        "typescript": "catalog:typescript",
+        "vitest": "catalog:testing",
+      },
+    },
     "packages/web": {
       "name": "word-rally-web",
       "dependencies": {
@@ -1052,6 +1066,8 @@
     "process-warning": ["process-warning@5.1.1", "", {}, "sha512-oCkNVj4OKnKEcocVBcDfiIugN1/cE6rgfT3nCtzeqZPA8+rIxMaQ0xXzIkGP8Gj2qUaP1UR7uhJ1VD8lUCpzCg=="],
 
     "progress": ["progress@2.0.3", "", {}, "sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA=="],
+
+    "puzzle-compiler": ["puzzle-compiler@workspace:packages/puzzle-compiler"],
 
     "qrcode-generator": ["qrcode-generator@2.0.4", "", {}, "sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g=="],
 

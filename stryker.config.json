@@ -14,7 +14,8 @@
     "packages/infra/src/rooms/{seats,play}.ts",
     "packages/infra/src/deployment/target.ts",
     "packages/infra/src/cloudflare/host.ts",
-    "packages/infra/src/rivet/clusters.ts"
+    "packages/infra/src/rivet/clusters.ts",
+    "packages/puzzle-compiler/src/{schema,lexicon,review,emit}.ts"
   ],
   "ignorePatterns": [
     "/tsconfig.json",
