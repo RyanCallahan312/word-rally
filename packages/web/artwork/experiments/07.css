@@ -280,18 +280,18 @@ button:disabled,
     display: grid;
     align-content: start;
     grid-template-columns: 22% 1fr;
-    grid-template-areas: "stats rack" "stats clue" "stats slots";
-    gap: 2.5vh 2.6vw;
-  }
-  .board.done {
-    grid-template-areas: "stats rack" "stats clue" "stats slots" "stats results";
-    row-gap: 1.75vh;
+    /* Keep the sign spanning the same three rows when the roster appears. */
+    grid-template-areas: "stats rack" "stats clue" "stats slots" ". results";
+    gap: 2vh 2.6vw;
   }
   .board.done .results {
     grid-area: results;
     margin-top: 0;
-    padding-block: 1.8vh;
+    padding-block: 1.5vh;
     min-width: 0;
+  }
+  .results .member {
+    padding-block: 2px;
   }
   /* Reserve both lines for the longer result heading and urgent timer. */
   .board .stats :is(h2, strong) {
@@ -312,7 +312,7 @@ button:disabled,
     justify-content: center;
     gap: 4vh;
     align-self: start;
-    padding: 6vh 1.5vw;
+    padding: 5vh 1.5vw;
     position: relative;
     z-index: 1;
     rotate: -2deg;
@@ -366,7 +366,7 @@ button:disabled,
     margin: 0 0 1vh;
     min-width: 0;
   }
-  .board:not(.done) .tile {
+  .board .tile {
     min-width: 0;
     width: min(8.1vw, 13vh);
     font-size: min(5.1vw, 8.5vh);
@@ -375,12 +375,13 @@ button:disabled,
     grid-area: slots;
     margin: 0;
     width: 100%;
+    gap: 1.4vh 12px;
   }
-  .board:not(.done) .slot b {
+  .board .slot {
+    padding: 0.8vh 3px;
+  }
+  .board .slot b {
     font-size: min(2.3vw, 3.65vh);
-  }
-  .board.done .slot b {
-    font-size: min(2vw, 3vh);
   }
   .board .clue {
     grid-area: clue;
