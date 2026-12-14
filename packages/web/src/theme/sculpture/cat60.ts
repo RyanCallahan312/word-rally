@@ -218,7 +218,7 @@ const grin = (head: Group, cut: Cut, geometry: Geometry) => {
   const glow = geometry.glow(jaw, 0xff_02_1c, 998, 290);
   glow.position.set(0, -125, -8);
 
-  // Why: The chin folds forward flush under the muzzle about a hinge between the two corners.
+  // Why: The jaw opens from the line between the two corners, behind the fixed upper lip.
   const crescent = new Three.Shape()
     .moveTo(-422, 0)
     .quadraticCurveTo(0, -56, 422, 0)
@@ -253,19 +253,45 @@ const grin = (head: Group, cut: Cut, geometry: Geometry) => {
   for (const sign of [-1, 1]) {
     const upper = group(teeth);
     upper.scale.x = sign;
+
+    // Why: Each crown starts behind the curved lip, so the smirk reveals the tips first.
+    for (let tooth = 0; tooth < 5; tooth += 1) {
+      const x = 3 + tooth * 51;
+      const y = -42 + 42 * (x / 422) ** 2;
+      cut(
+        upper,
+        ivory,
+        polygon(
+          [x, y + 10],
+          [x + 48, y + 14],
+          [x + 40, y - 27],
+          [x + 20, y - 39],
+          [x + 5, y - 31]
+        ),
+        0,
+        7
+      );
+      cut(upper, gold, polygon([x, y + 10], [x + 12, y], [x + 5, y - 31]), 8);
+    }
+
     cut(
       upper,
       ivory,
       new Three.Shape()
-        .moveTo(335, -12)
-        .lineTo(398, 0)
-        .quadraticCurveTo(367, -65, 316, -93)
-        .quadraticCurveTo(335, -61, 335, -12),
+        .moveTo(260, -12)
+        .lineTo(339, -5)
+        .quadraticCurveTo(321, -76, 248, -127)
+        .quadraticCurveTo(269, -66, 260, -12),
       0,
       9
     );
-    cut(upper, gold, polygon([335, -12], [355, -8], [316, -93]), 10);
-    cut(upper, ivory, polygon([296, -16], [327, -12], [305, -51]), 0, 7);
+    cut(
+      upper,
+      gold,
+      polygon([260, -12], [283, -22], [248, -127], [263, -65]),
+      10
+    );
+    cut(upper, ivory, polygon([345, -5], [389, 0], [338, -53]), 0, 7);
     const lower = group(jaw, 0, 0, 27);
     lower.scale.x = sign;
     cut(lower, ivory, polygon([280, -116], [304, -80], [312, -100]), 0, 6);
@@ -298,10 +324,10 @@ const grin = (head: Group, cut: Cut, geometry: Geometry) => {
   return (open: number, smirk: number) => {
     mouth.scale.x = 0.48 + 0.52 * ramp(open * 2.3 + smirk * 0.12);
     mouth.rotation.z = 0.087 * smirk;
-    jaw.rotation.x = -1.44 + 1.12 * open;
+    jaw.scale.y = 0.18 + 0.82 * open;
     jaw.visible = open > 0.03;
     glow.material.opacity = open * 0.87;
-    teeth.scale.y = ramp(open * 1.42);
+    teeth.scale.y = 0.45 + 0.55 * ramp(open * 1.5);
     teeth.visible = open > 0.18;
     lip.material.color.lerpColors(goldColor, blood, ramp(open * 1.75));
   };
@@ -344,8 +370,10 @@ export const createCat = (scene: Scene, geometry: Geometry) => {
     const open =
       0.17 * ramp(beat) + 0.28 * awake + 0.39 * ramp(beat - 2) + 0.16 * fury;
 
-    poster.scale.set(width / 1440, height / 900, height / 900);
-    poster.position.y = height * (0.5 - 275 / 900);
+    // Invariant: Match the fallback plate: the nose sits at 26%, the chin at 38%.
+    const scale = (height * 0.44) / 900;
+    poster.scale.set((width * 0.56) / 1440, scale, scale);
+    poster.position.y = height * 0.24;
     head.rotation.set(0.031 * glare, x * 0.037, -0.024 * fury + laugh * 0.006);
     head.position.y = 2 * sin(time * 1.8) + 3 * laugh;
     smile(open * (1 + 0.07 * laugh - 0.49 * snap), ramp(beat) - awake);

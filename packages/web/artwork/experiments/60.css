@@ -78,32 +78,33 @@ header span {
 }
 .board .rack {
   perspective: 830px;
-  gap: 4px;
+  gap: clamp(5px, 0.65vw, 11px);
 }
 .rack .tile,
 .phone .rack button.tile:enabled:is(:hover, :active) {
   border: 2px solid #151116;
-  border-radius: 3px 3px 7px 10px;
+  border-radius: 4px;
   font-family: Georgia, serif;
-  color: #181215;
-  box-shadow: inset 0 0 9px #ad9362;
-  transform: rotateY(calc(10deg + 20deg * var(--mx, 0)))
-    rotateX(calc(-19deg + 10deg * var(--my, 0)));
+  font-weight: bold;
+  color: #20131a;
+  background: linear-gradient(
+    115deg,
+    #edc478,
+    #fff4d0 36%,
+    #ffe4a4 80%,
+    #dca54c
+  );
+  box-shadow:
+    inset 0 0 0 2px #ffeab3,
+    inset 0 0 0 3px #ad772e,
+    0 3px #28141a;
+  transform: rotateX(-12deg);
 }
 .phone .rack button.tile:enabled:hover {
   translate: 0 -3px;
 }
 .phone .rack button.tile:enabled:active {
   translate: 0 3px;
-}
-.rack .tile:nth-child(even) {
-  border-radius: 2px 2px 10px 6px;
-}
-.rack .tile .prism > i:nth-child(2) {
-  inset-inline: 4px;
-}
-.rack .tile .prism > i:is(:nth-child(3), :nth-child(4)) {
-  bottom: 4px;
 }
 .rack .tile small {
   right: 12%;
@@ -127,24 +128,15 @@ header span {
   opacity: 1;
 }
 .board:not(.done) .tile {
-  --off: calc(var(--index, 0) - (var(--letters, 6) - 1) * 0.5);
   width: min(7.3vw, 11vh);
   font-size: min(4.71vw, 7.15vh);
-  transform: translateY(calc(var(--curve, -0.27vh) * var(--off) * var(--off)))
-    rotate(calc(-5deg * var(--off)))
-    rotateX(calc(-19deg + 10deg * var(--my, 0)))
-    rotateY(clamp(-22deg, 6deg * var(--off) + 9deg * var(--mx, 0), 22deg));
-}
-.board .rack:has(:nth-child(8)) {
-  --curve: -0.16vh;
 }
 [data-hit] .board .tile {
-  animation: grin60 0.31s ease-out calc(17ms * var(--index, 0));
+  animation: pop60 0.31s ease-out calc(17ms * var(--index, 0));
 }
-@keyframes grin60 {
+@keyframes pop60 {
   50% {
-    translate: 0 -12px;
-    rotate: -5deg;
+    translate: 0 -0.6vh;
   }
 }
 .board .clue {
@@ -434,6 +426,7 @@ header span {
 }
 /* Keep the face together as it breathes; ears pivot at the base, not the tip. */
 .story-art > i:nth-child(n + 2) {
+  inset: 12.55% 22% 43.45%;
   animation: breathe60 4.8s ease-in-out infinite;
 }
 @keyframes breathe60 {
@@ -634,6 +627,9 @@ header span {
 }
 
 @media (min-width: 801px) {
+  .room:has(.board) header {
+    height: max(60px, 10vh);
+  }
   .board .stats {
     min-height: 7.6vh;
     width: min(51vw, 750px);
@@ -655,7 +651,7 @@ header span {
     font-size: min(2.95vw, 5.45vh);
   }
   .board .rack {
-    margin: 18vh auto 4vh;
+    margin: 21vh auto 3vh;
     transition: margin 0.58s;
   }
   .board .tile {
@@ -675,7 +671,7 @@ header span {
     transition: font-size 0.56s;
   }
   .board.done .rack {
-    margin: 19vh auto 4.5vh;
+    margin: 21vh auto 3vh;
   }
   .board.done .tile {
     width: min(6vw, 7vh);
@@ -770,7 +766,7 @@ header span {
   .board .rack,
   .board.done .rack {
     order: -1;
-    margin: calc(max(22vw, 21dvh) - clamp(60px, 10vh, 86px)) auto 3.2dvh;
+    margin: calc(max(24vw, 22.5dvh) - clamp(60px, 10vh, 86px)) auto 3.2dvh;
     gap: 2px;
     flex-wrap: nowrap;
   }
@@ -779,6 +775,10 @@ header span {
     width: min(11vw, 7dvh);
     font-size: min(7vw, 4.5dvh);
     border-width: 1px;
+    box-shadow:
+      inset 0 0 0 1px #ffeab3,
+      inset 0 0 0 2px #ad772e,
+      0 2px #28141a;
   }
   .board .rack:has(:nth-child(8)) .tile {
     width: min(7.7vw, 6.5vh);
@@ -878,8 +878,12 @@ header span {
   [data-gl] .room .story-art > i:first-child {
     mask: linear-gradient(90deg, black 4%, transparent 12% 88%, black 96%);
   }
-  .room.small .story-art canvas {
-    scale: 0.81 1;
+  .room .story-art canvas {
+    translate: 0 -6%;
+  }
+  .room .story-art > i:nth-child(n + 2) {
+    top: 6.55%;
+    bottom: 49.45%;
   }
   .room.small .controller {
     margin-top: calc(max(33vw, 31dvh) - clamp(58px, 9vh, 86px));
