@@ -55,7 +55,7 @@ const stylesheets = Effect.gen(function* stylesheets() {
   }
 
   const imports = yield* Effect.forEach(
-    ["pit", "kinetic", "dream", "objects", "museum", "anime"],
+    ["pit", "kinetic", "dream", "objects", "anime"],
     (name) =>
       fs
         .readFileString(`${artwork}/${name}.css`)

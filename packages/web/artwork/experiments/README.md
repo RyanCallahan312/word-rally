@@ -20,7 +20,7 @@ The [web build](../../src/build.ts) bundles the artwork and shared styles into o
 | [14 · Clubhouse](14.css) | Maple blocks settle into a polished walnut tray on a stitched green baize table. |
 | [17 · Brass & Boost](17.css) | A vintage racing dashboard pairs an analog bezel with split-flap letters and jewel-green indicator lamps. |
 | [18 · Hyperdrive](18.css) | Launch a curved constellation of radiant tiles over a planet, with a tiny pilot riding the team’s progress bar. |
-| [20 · Bass Boost](20.css) | Two vinyl decks flank a brilliant sampler with piano-key letters and a light-up equalizer. |
+| [20 · Bass Boost](20.css) | Twin vinyl decks flank a bank of sampler pads with piano-key letters. |
 
 ## 21–40
 
@@ -35,17 +35,17 @@ The [web build](../../src/build.ts) bundles the artwork and shared styles into o
 | [27 · Spellbound](27.css) | Gilded spellbooks hover in a moonlit library and swing open when you choose their letters. |
 | [32 · Rip Riot](32.css) | A photocopied punk zine shouts each score in torn paper, fluorescent ink and mismatched type. |
 | [33 · Rally OS](33.css) | A pixel puppy guards a disk of mystery files as each solved word turns into a new desktop icon. |
-| [37 · Mochi Mews](37.css) | Six bouncy cat keys blink, swish their tails and tuck their paws as the team fills two bowls with sweets. |
-| [40 · Kraken Cove](40.css) | Treasure chests crack open under your fingers while a pair of tiny krakens waves the haul aboard. |
+| [37 · Mochi Mews](37.css) | Animated plush kittens blink and swish their tails beside balls of yarn and toy fish. |
+| [40 · Kraken Cove](40.css) | Two sculpted pirate krakens in tricorn hats flank a calm row of oak-and-brass letter tiles. |
 
 ## 41–60
 
-Both themes use dimensional letter tiles and score-driven scenes. The references below informed the compositions, textures and motion. All illustrations were drawn for Word Rally.
+Both themes use dimensional letter tiles and react to scoring. The references below informed the compositions, textures and motion. All illustrations were drawn for Word Rally.
 
 | Theme | Design | Research |
 | --- | --- | --- |
 | [41 · Moonrail](41.css) | A lantern-lit train crosses the lake with every new word. | [Shin-hanga · LACMA](https://collections.lacma.org/object/87651) |
-| [49 · Afterimage](49.css) | Twisted walls frame a vanishing-point clock while acid-green shutters snap into place. | [Op art · MoMA](https://www.moma.org/collection/terms/op-art) |
+| [49 · Afterimage](49.css) | A monochrome WebGL 2 Op Art vortex swirls around a lime clock at the center. | [Op art · MoMA](https://www.moma.org/collection/terms/op-art) |
 
 ## Anime
 
@@ -58,7 +58,7 @@ Themes 61–65 each use a four-panel WebP storyboard with a first-score effect. 
 | [61 · Cityfall](61.css) | Two titans tear through the harbor as a blue shock wave breaks the siege. |
 | [62 · Last Train Curse](62.css) | A subway exorcist breaks a masked apparition’s spell before the first train of the morning. |
 | [63 · Sunfox](63.css) | A fox cub follows drifting blossoms through a shrine and rises into a nine-tailed guardian. |
-| [64 · Scarlet Vow](64.css) | Two rivals duel in a bamboo grove, trading ink and fire before a final bow. |
+| [64 · Scarlet Vow](64.css) | Two shonen rivals fire crimson and cyan beams across a canyon. The clash intensifies until the sun rises in a blaze of gold. |
 | [65 · Burning Orbit](65.css) | A stranded pilot threads an asteroid field and dives through a wormhole to get home. |
 
 ### Score-driven scenes in 41–60
@@ -66,4 +66,4 @@ Themes 61–65 each use a four-panel WebP storyboard with a first-score effect. 
 | Theme | Scene |
 | --- | --- |
 | [41 · Moonrail](41.css) | A lantern train crosses the lake as paper lights rise and fireworks bloom over the pagoda. |
-| [49 · Afterimage](49.css) | The tunnel around the clock opens into a spinning spectrum as points come in. |
+| [49 · Afterimage](49.css) | Each score briefly accelerates the vortex and lights its edges with a pulse of lime. |
