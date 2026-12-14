@@ -119,7 +119,19 @@ header b {
   animation: spell 25s linear infinite;
   pointer-events: none;
 }
+/* Keep the board's outer box steady too: otherwise FLIP scales the whole
+   board when the scorecard is inserted, including the floating books. */
+.room:has(> .board) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.room:has(> .board) header {
+  width: 100%;
+}
 .board {
+  flex: 1;
+  width: 100%;
   max-width: 920px;
   text-shadow: 0 3px 4px #231136;
 }
@@ -188,8 +200,7 @@ header b {
   transform: var(--book-transform);
   transform-origin: center;
 }
-.board .rack:has(.tile:nth-child(7)) .tile,
-.done .tile {
+.board .rack:has(.tile:nth-child(7)) .tile {
   --tilt: 0.32;
   --depth3d: min(1.5vh, 0.85vw);
 }
@@ -296,7 +307,7 @@ header b {
   color: #fff4d3;
   letter-spacing: 0.04em;
 }
-.slots {
+.board .slots {
   gap: 1.5vh 1vw;
   margin-top: 2.3vh;
 }
@@ -310,7 +321,7 @@ header b {
     inset 0 0 13px #4f2469,
     0 4px #160828;
 }
-.slot b {
+.board .slot b {
   font:
     bold min(3.34vh, 2.2vw) Georgia,
     serif;
@@ -339,21 +350,6 @@ header b {
   color: #aa5538;
   animation: flare 0.56s ease-out;
 }
-.done .tile {
-  width: min(8vh, 6vw);
-  font-size: min(4vh, 3vw);
-  transition:
-    width var(--settle),
-    font-size var(--settle),
-    transform var(--settle),
-    --depth3d var(--settle);
-}
-.done .rack {
-  margin: 2vh auto 3vh;
-}
-.done .slot {
-  padding: 0.6vh;
-}
 .results {
   background: #291038;
   border: 2px solid #e4ab60;
@@ -363,6 +359,29 @@ header b {
 }
 .results .member {
   border: 0;
+}
+/* Leave the floating books and the slot grid in place; only the incoming
+   scorecard needs a shorter profile on a landscape screen. */
+@media (min-width: 781px) {
+  .board.done .stats :is(h2, strong) {
+    white-space: nowrap;
+  }
+  .board.done .results {
+    margin-top: 1.4vh;
+    padding-block: 0.4vh;
+  }
+  .results .primary {
+    padding-block: 0.25em;
+  }
+  .results:has(.member:nth-child(5)) .member {
+    padding: 0;
+    font-size: 0.74rem;
+    line-height: 1;
+  }
+  .results:has(.member:nth-child(5)) .member span {
+    font-size: inherit;
+    line-height: inherit;
+  }
 }
 .phone {
   padding: 22px 16px;
@@ -438,7 +457,9 @@ header b {
 }
 @media (max-width: 780px) {
   .board .stats {
-    padding: 15px;
+    padding: 8px;
+    gap: 4px;
+    font-size: 0.85rem;
   }
   .board .stats h2,
   .board .timer {
@@ -446,9 +467,47 @@ header b {
   }
   .board .rack {
     gap: 2vw;
+    margin-block: 3vh;
   }
-  .board:not(.done) .tile {
+  .board .tile {
     --depth3d: 8px;
+  }
+  .board .slots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .board .slot {
+    padding-block: 0.65vh;
+  }
+  .board .slot b {
+    font-size: min(3.8vw, 1rem);
+    letter-spacing: 0;
+  }
+  .board .slot small {
+    font-size: 0.67rem;
+  }
+  .board .results {
+    margin-top: 1.5vh;
+    padding: 4px 10px;
+  }
+  .board .results .primary {
+    width: 30%;
+    font-size: 1rem;
+    padding: 6px;
+  }
+  .board .results .member {
+    padding: 0;
+    font-size: 0.72rem;
+    line-height: 1;
+  }
+  .board .results .member span {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .board .results .roster {
+    row-gap: 2px;
+  }
+  .phone .rack {
+    margin-block: 24px;
   }
   .slot::before {
     display: none;

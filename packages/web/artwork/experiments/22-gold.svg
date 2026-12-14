@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-250 -250 500 500">
+  <title>Open strongroom with bullion and minted coins</title>
+  <defs>
+    <linearGradient id="steel" x2=".8" y2="1">
+      <stop stop-color="#393f52"/><stop offset=".18" stop-color="#dfd8bc"/>
+      <stop offset=".32" stop-color="#676b76"/><stop offset=".53" stop-color="#272b3b"/>
+      <stop offset=".76" stop-color="#ab9573"/><stop offset=".85" stop-color="#fff1be"/>
+      <stop offset="1" stop-color="#52556a"/>
+    </linearGradient>
+    <radialGradient id="vault" cy=".61" r=".61">
+      <stop stop-color="#fff393"/><stop offset=".3" stop-color="#ffb41c"/>
+      <stop offset=".61" stop-color="#894018"/><stop offset=".83" stop-color="#311f22"/>
+      <stop offset="1" stop-color="#0b0e1c"/>
+    </radialGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#ffba36" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff9b5" stop-opacity=".85"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="1" y2=".28">
+      <stop stop-color="#ffac0d"/><stop offset=".32" stop-color="#ffdc42"/>
+      <stop offset=".52" stop-color="#ffffb6"/><stop offset=".72" stop-color="#ffca16"/>
+      <stop offset="1" stop-color="#ffef79"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".1" y2="1">
+      <stop stop-color="#ffcf32"/><stop offset=".47" stop-color="#ff9e02"/>
+      <stop offset="1" stop-color="#c36106"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#7d3006"/><stop offset=".5" stop-color="#d97900"/>
+      <stop offset="1" stop-color="#ffb90a"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fff"/><stop offset=".25" stop-color="#fff8a0" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#ffd44b" stop-opacity="0"/>
+    </radialGradient>
+    <g id="bolt">
+      <circle cy="-219" r="16" fill="#141521" stroke="#dbd6c2" stroke-width="2"/>
+      <circle cy="-218" r="12" fill="#060710" stroke="#474251" stroke-width="3"/>
+      <path d="M-9-212q9 10 18 0" fill="none" stroke="#e49630" stroke-width="3"/>
+    </g>
+    <g id="quarter">
+      <use href="#bolt"/><use href="#bolt" transform="rotate(22.5)"/>
+      <use href="#bolt" transform="rotate(45)"/><use href="#bolt" transform="rotate(67.5)"/>
+    </g>
+    <g id="bar" stroke-linejoin="round" stroke-width="2">
+      <path d="M-44 10l5-24 20-10h55l8 25-22 13Z" fill="url(#edge)" stroke="#71300f"/>
+      <path d="M-44 10l5-24h56l5 26Z" fill="url(#face)" stroke="#ffb718"/>
+      <path d="M-39-14l20-10h55L17-14Z" fill="url(#gold)" stroke="#fff594"/>
+      <path d="M-37-10l-3 16m22-8h14m-10 5h6" fill="none" stroke="#ffdb53"/>
+      <path d="M17-13l5 24 21-10" fill="none" stroke="#ffcf37"/>
+    </g>
+    <g id="coin">
+      <path d="M-22 0v7a22 8 0 0 0 44 0V0" fill="url(#edge)" stroke="#783309" stroke-width="2"/>
+      <path d="M-17 5v5m5-4v6m5-5v6m5-5v5m5-5v5m5-6v5m5-6v5m5-7v5" stroke="#ffcf34" stroke-width="2"/>
+      <ellipse rx="22" ry="8" fill="url(#gold)" stroke="#fff486" stroke-width="2"/>
+      <ellipse rx="15" ry="5" fill="none" stroke="#e29600" stroke-width="2"/>
+    </g>
+    <g id="stack">
+      <use href="#coin"/><use href="#coin" x="2" y="-9"/><use href="#coin" y="-18"/>
+      <use href="#coin" x="-1" y="-27"/><use href="#coin" x="1" y="-36"/>
+    </g>
+    <g id="shine">
+      <circle r="40" fill="url(#halo)"/>
+      <path d="M0-36 4-4 27 0 4 4 0 36-4 4-27 0-4-4Z" fill="#fff"/>
+    </g>
+    <clipPath id="opening"><circle r="184"/></clipPath>
+  </defs>
+  <circle r="247" fill="url(#steel)" stroke="#0b0b14" stroke-width="6"/>
+  <circle r="238" fill="none" stroke="#222433" stroke-width="4"/>
+  <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+  <circle r="197" fill="#0e0d1b" stroke="#ffc458" stroke-width="2"/>
+  <circle r="186" fill="url(#vault)" stroke="url(#steel)" stroke-width="6"/>
+  <g clip-path="url(#opening)">
+    <circle r="165" fill="none" stroke="#ffc563" stroke-opacity=".24" stroke-width="3"/>
+    <path d="M-190-102 0 43-120-174ZM-85-196 0 43-47-203ZM-16-200 0 43 58-206ZM96-199 0 43 138-173ZM190-135 0 43 206-28Z" fill="url(#light)"/>
+    <path d="M-192-63 0 44-178-36M73-194 0 44 83-194M160-165 0 44 186-153" fill="url(#light)"/>
+    <ellipse cy="123" rx="185" ry="60" fill="#ffb225" opacity=".35"/>
+    <ellipse cy="116" rx="141" ry="34" fill="#552009"/>
+    <use href="#bar" x="-3" y="-56"/>
+    <use href="#bar" x="-44" y="-21"/><use href="#bar" x="42" y="-21"/>
+    <use href="#bar" x="-85" y="14"/><use href="#bar" y="14"/><use href="#bar" x="85" y="14"/>
+    <use href="#bar" x="-44" y="49"/><use href="#bar" x="42" y="49"/>
+    <use href="#bar" x="-86" y="84"/><use href="#bar" y="84"/><use href="#bar" x="86" y="84"/>
+    <use href="#stack" x="-116" y="77"/><use href="#stack" x="-115" y="31"/>
+    <use href="#stack" x="-76" y="109"/><use href="#stack" x="113" y="80"/>
+    <use href="#stack" x="71" y="111"/><use href="#stack" x="69" y="65"/>
+    <use href="#coin" x="-30" y="121"/><use href="#coin" x="-32" y="111"/>
+    <use href="#coin" x="21" y="123"/><use href="#coin" x="4" y="143"/>
+    <use href="#coin" transform="translate(45 144) rotate(-25)"/>
+    <use href="#shine" x="14" y="-70"/><use href="#shine" x="-115" y="-7"/>
+    <use href="#shine" transform="translate(89 33) scale(.82)"/>
+    <use href="#shine" transform="translate(-10 70) scale(.65)"/>
+    <use href="#shine" transform="translate(-56 111) scale(.48)"/>
+    <use href="#shine" transform="translate(85 -82) scale(.42)"/>
+    <use href="#shine" transform="translate(-52 -111) scale(.32)"/>
+    <g fill="#fff3a2">
+      <circle cx="-108" cy="-57" r="3"/><circle cx="65" cy="-105" r="2"/>
+      <circle cx="-17" cy="-133" r="3"/><circle cx="124" cy="-40" r="3"/>
+      <circle cx="-83" cy="-81" r="2"/><circle cx="47" cy="-60" r="2"/>
+    </g>
+  </g>
+</svg>

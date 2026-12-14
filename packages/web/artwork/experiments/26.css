@@ -111,8 +111,9 @@ input {
     rgb(255 207 184 / var(--glaze))
   );
   border-radius: 1px;
-  transform: rotateX(calc(-22deg + var(--my, 0) * 8deg))
+  --tilt: rotateX(calc(-22deg + var(--my, 0) * 8deg))
     rotateY(calc(-22deg + var(--mx, 0) * 8deg));
+  transform: var(--tilt);
 }
 .tile:nth-child(even) {
   background: linear-gradient(
@@ -155,6 +156,9 @@ input {
 .results .member {
   border: 0;
 }
+.board.done .results {
+  animation-delay: 0.18s;
+}
 .done .rack {
   margin: 3vh auto;
 }
@@ -163,6 +167,12 @@ input {
 }
 .done .tile {
   --depth3d: 22px;
+}
+/* FLIP owns translate and scale. Gather into the final row immediately
+   for its measurements, then ripple the prisms independently of it. */
+.board.done .rack .tile,
+.board.done .rack::after {
+  animation: step-wave 0.46s ease-in-out calc(var(--step) * 55ms) backwards;
 }
 @media (min-width: 781px) {
   .board {
@@ -174,9 +184,6 @@ input {
   }
   .board.done {
     grid-template-rows: auto min(43vh, 31vw) auto;
-  }
-  .board.done .rack {
-    scale: 0.74;
   }
   .board .stats {
     grid-column: 1/-1;
@@ -331,6 +338,16 @@ input {
     opacity: var(--glaze);
     animation: rise var(--wave);
   }
+  .board.done .rack .tile {
+    translate: none;
+  }
+  .board.done .rack::after {
+    /* The pearl isn't a FLIP target. Follow its step down the same curve. */
+    --step: round(nearest, var(--last) * var(--progress, 0), 1);
+    top: calc(50% - var(--height));
+    transition: top 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+    animation-name: pearl-wave;
+  }
 }
 .phone .rack {
   margin: 4vh auto;
@@ -371,14 +388,47 @@ input {
       font-size var(--settle);
   }
   .board .slots {
-    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px 5px;
+  }
+  .board .slot {
+    padding-block: 0.65vh;
+  }
+  .board .slot b {
+    font-size: min(4.1vw, 1rem);
+    letter-spacing: 0.02em;
+  }
+  .board .slot small {
+    font-size: 0.67rem;
   }
   .board .tile {
+    --prism: var(--tilt);
+    --step: var(--index, 0);
+    --hop: -8px;
     --depth3d: 15px;
   }
   .board .stats {
     border-radius: 20px;
-    padding: 12px;
+    padding: 8px 12px;
+    gap: 4px;
+    font-size: 0.88rem;
+  }
+  .board .results {
+    padding-inline: 10px;
+  }
+  .board .results .primary {
+    width: 30%;
+    font-size: 1rem;
+    padding: 6px;
+  }
+  .board .results .member {
+    font-size: 0.78rem;
+    padding: 0;
+    line-height: 1.1;
+  }
+  .board .results .member span {
+    font-size: inherit;
+    line-height: inherit;
   }
 }
 @property --landing {
@@ -401,5 +451,19 @@ input {
 @keyframes ascend {
   from {
     transform: translateZ(-70px) rotateY(-80deg);
+  }
+}
+@keyframes step-wave {
+  0%,
+  100% {
+    transform: translateY(0) scale(1) var(--prism);
+  }
+  45% {
+    transform: translateY(var(--hop, -18px)) scale(1.06) var(--prism);
+  }
+}
+@keyframes pearl-wave {
+  45% {
+    transform: translateY(-32px);
   }
 }

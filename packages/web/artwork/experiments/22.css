@@ -1,4 +1,4 @@
-/* Safecracker | Tick the vault dial with each find and flip the deposit-box locks from amber to green. */
+/* Safecracker | Dial the combination, release the tumblers and swing the vault open. */
 @import url("/art/kinetic.css");
 :root {
   --ink: #111421;
@@ -327,7 +327,7 @@ button:disabled {
   transform: translateY(-50%) rotate(90deg);
   transition: transform 0.55s ease;
 }
-/* Keep every key on its orbit while the whole vault contracts for results. */
+/* Keep the keys on the fixed rim as the door swings out. */
 @property --dial {
   syntax: "<length>";
   inherits: true;
@@ -335,7 +335,15 @@ button:disabled {
 }
 .board.done .rack {
   --dial: min(62vw, 32vh);
+  --orbit: -0.44;
   transition: --dial 0.48s ease-in-out;
+  transform-style: flat;
+  perspective: 2400px;
+  perspective-origin: left center;
+  border-radius: 50%;
+  background: url("/art/22-gold.svg") center/contain no-repeat;
+  box-shadow: 0 0 44px #ffb22670;
+  animation: gold-spill 1.35s ease-out;
 }
 .board.done .slots {
   transition:
@@ -351,15 +359,29 @@ button:disabled {
 .board .stats {
   min-height: calc(7.5vh + 12px);
 }
-.board .results {
+.board.done .results {
   grid-column: 1 / -1;
-  animation: unlock 0.32s 0.22s ease-out backwards;
+  animation-delay: 0.22s;
+}
+[data-flip] .board.done .results {
+  animation-name: unlock;
 }
 @keyframes unlock {
   from {
     opacity: 0;
-    translate: 0 12px;
+    scale: 1 0;
   }
+}
+.board .results:has(.member:nth-child(5)) {
+  padding-block: 4px;
+}
+.board .results:has(.member:nth-child(5)) .member {
+  padding-block: 0;
+  line-height: 1.05;
+}
+.board .results:has(.member:nth-child(5)) small {
+  font-size: 0.68rem;
+  line-height: 1.15;
 }
 .board .slots {
   width: 100%;
@@ -384,6 +406,7 @@ button:disabled {
   }
   .board.done .rack {
     --dial: min(43vh, 31vw, 350px);
+    margin-block: 3vh 1.5vh;
   }
   .board .clue {
     grid-column: 1;
@@ -412,6 +435,75 @@ button:disabled {
     height: 13px;
   }
 }
+@media (max-width: 780px) {
+  .room:has(.board) header {
+    height: 50px;
+  }
+  .board {
+    padding-block: 0;
+  }
+  .board .stats {
+    gap: 4px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+  .board .meter {
+    font-size: 0.7rem;
+  }
+  .board .rack,
+  .board.done .rack {
+    --dial: min(64vw, 29vh);
+    margin-block: 2vh;
+  }
+  .board .clue {
+    font-size: 0.73rem;
+  }
+  .board .slots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin-block: 0.65vh;
+  }
+  .board .slot {
+    padding: 1px;
+  }
+  .board .slot::before {
+    display: none;
+  }
+  .board .slot b {
+    font-size: min(4vw, 1rem);
+    letter-spacing: 0.02em;
+  }
+  .board .slot small {
+    font-size: 0.6rem;
+    line-height: 1.1;
+  }
+  .board .results {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .board .results .roster {
+    gap: 3px 6px;
+  }
+  .board .results .member {
+    padding: 0;
+    font-size: 0.62rem;
+    line-height: 1;
+  }
+  .board .results .member small,
+  .board .results:has(.member:nth-child(5)) small {
+    font-size: 0.57rem;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+  .board .results .primary {
+    width: 26%;
+    font-size: 0.8rem;
+    padding: 4px;
+  }
+  .board.done:has(.member:nth-child(5)) .rack {
+    --dial: min(64vw, 26vh);
+  }
+}
 .phone.card .rack:has(.tile) {
   --dial: min(86vw, clamp(272px, 36dvh, 332px));
   max-width: none;
@@ -424,24 +516,32 @@ button:disabled {
   position: relative;
   width: var(--dial);
   height: var(--dial);
-  background: conic-gradient(
-      from -38deg at 50% 100%,
-      var(--accent) 76deg,
-      transparent 0
-    )
-    center top / 9% 5% no-repeat;
+  background:
+    radial-gradient(
+        ellipse closest-side,
+        var(--pin-light, transparent),
+        transparent
+      )
+      center -5% / 24% 17% no-repeat,
+    conic-gradient(from -38deg at 50% 100%, var(--accent) 76deg, transparent 0)
+      center top / 9% 5% no-repeat;
 }
 :is(.board, .phone) .rack:has(.tile:nth-child(8)) {
   --key: 15%;
 }
 :is(.board, .phone) .rack::before {
+  /* Reverse at each find and advance to a different six-degree division. */
+  --pins: var(--found, 0);
+  --stop: calc(
+    (1 - cos(var(--pins) * 180deg)) * 72deg - sign(var(--pins)) * 90deg +
+      mod(var(--pins) * 3, 11) * 6deg + var(--picked, 0) * 4deg
+  );
   content: "";
   position: absolute;
   inset: -4%;
   background: var(--lock);
-  transform: translateZ(-28px)
-    rotateZ(calc(var(--found, 0) * 7deg + var(--picked, 0) * 3deg));
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateZ(-28px) rotateZ(var(--stop));
+  transition: transform 0.4s cubic-bezier(0.22, 1.12, 0.36, 1);
   border-radius: 100%;
   box-shadow: 0 11px 18px #02020985;
 }
@@ -461,8 +561,69 @@ button:disabled {
     0 5px 9px #080810b3;
   transform: translateZ(6px);
 }
-:root[data-hit] .rack::after {
-  filter: drop-shadow(0 0 12px var(--aqua));
+:root[data-hit] :is(.board:not(.done), .phone) .rack {
+  animation: pin-light 0.46s ease-out;
+}
+:root[data-hit] :is(.board:not(.done), .phone) .rack::after {
+  animation: pin-click 0.46s ease-out;
+}
+/* Both pieces share one hinge, 46% of the door diameter left of center.
+   Move the pivot back to center before applying the last combination stop. */
+.board.done .rack::before,
+.board.done .rack::after {
+  --hinge: calc(0.46 * 1.08 * var(--dial));
+  --door: translateX(calc(-1 * var(--hinge))) rotateY(var(--swing))
+    translateX(var(--hinge));
+  transform: var(--door) translateZ(var(--face-z, 6px))
+    rotateZ(var(--stop, 0deg));
+  transition: none;
+  animation: swing-open 0.96s 0.22s cubic-bezier(0.42, 0, 0.18, 1) backwards;
+  z-index: -1;
+}
+.board.done .rack::before {
+  --face-z: -6px;
+}
+.board.done .rack .tile {
+  z-index: 1;
+  box-shadow:
+    inset 0 2px #fff9,
+    0 2px 5px #170904;
+}
+@property --swing {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -102deg;
+}
+@keyframes swing-open {
+  from {
+    --swing: 0deg;
+  }
+}
+@keyframes gold-spill {
+  0%,
+  25% {
+    box-shadow: none;
+  }
+  70% {
+    box-shadow: 0 0 80px 12px #ffb226c9;
+  }
+}
+@property --pin-light {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@keyframes pin-light {
+  28%,
+  72% {
+    --pin-light: #fff4a9;
+  }
+}
+@keyframes pin-click {
+  28%,
+  72% {
+    filter: brightness(1.35) drop-shadow(0 0 12px var(--aqua));
+  }
 }
 :is(.board, .phone.card) .rack:has(.tile) .tile {
   --theta: calc(var(--index, 0) * 360deg / var(--letters, 6));
