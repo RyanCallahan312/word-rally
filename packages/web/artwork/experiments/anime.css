@@ -187,7 +187,7 @@ header span {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
 }
-.slot {
+.board .slot {
   background: var(--night);
   color: var(--paper);
   border: 1px solid var(--edge);
@@ -200,7 +200,7 @@ header span {
 .slot:not(.found) b {
   opacity: 0.6;
 }
-.slot b {
+.board .slot b {
   font-size: min(2.1vw, 3.25vh);
   font-weight: 1000;
   letter-spacing: 0.04em;
@@ -293,24 +293,34 @@ header span {
 }
 @media (prefers-reduced-motion: no-preference) {
   .story-art > i:nth-child(-n + 4) {
-    animation: camera61 var(--pan-time, 6s) ease-in-out infinite alternate
+    animation: var(
+        --camera-cycle,
+        camera61 var(--pan-time, 6s) ease-in-out infinite alternate
+      )
       var(--play);
   }
   .story-art > i:nth-child(-n + 4)::before {
     translate: calc(var(--mx, 0) * 0.55%) calc(var(--my, 0) * 0.65%);
     animation:
-      lead61 var(--lead-time, 2.6s) ease-in-out infinite alternate var(--play),
+      var(
+          --lead-cycle,
+          lead61 var(--lead-time, 2.6s) ease-in-out infinite alternate
+        )
+        var(--play),
       var(--lead-tremor, none) ease-in-out infinite alternate var(--play);
   }
   .story-art > i:nth-child(-n + 4)::after {
     translate: calc(var(--mx, 0) * -0.4%) calc(var(--my, 0) * -0.5%);
     animation:
-      accent61 var(--accent-time, 3.3s) ease-in-out infinite alternate
+      var(
+          --accent-cycle,
+          accent61 var(--accent-time, 3.3s) ease-in-out infinite alternate
+        )
         var(--play),
       var(--accent-tremor, none) ease-in-out infinite alternate var(--play),
       var(--kick, none) 0.44s ease-out;
   }
-  [data-hit] .story-art {
+  [data-hit] :is([data-theme="61"], [data-theme="62"]) .story-art {
     --kick: kick61;
   }
 }
@@ -356,7 +366,9 @@ header span {
   clip-path: polygon(0 0, 140% 0, 100% 100%, 0 100%);
   transition: clip-path 0.36s ease-out;
 }
-.room:not([data-scene="0"]) .story-art i:first-child {
+.room:not([data-scene="0"], [data-theme="63"], [data-theme="65"])
+  .story-art
+  i:first-child {
   scale: 1.045;
 }
 .room[data-scene="1"] .story-art i:first-child {
@@ -390,7 +402,7 @@ header span {
     transform: translate3d(174px, -232px, 0);
   }
 }
-[data-hit] .story-art i:nth-child(5) {
+[data-hit] :is([data-theme="61"], [data-theme="62"]) .story-art i:nth-child(5) {
   inset: -12%;
   background: repeating-conic-gradient(
     from -8deg at 48% 56%,
@@ -440,21 +452,31 @@ header span {
   .room:not(.small):has(.board) {
     --art-width: min(55vw, 93vh, 840px);
     --art-height: calc(var(--art-width) * 0.5625);
+    padding-bottom: 10px;
     display: grid;
     grid-template-areas: "head head" "stats stats" "art words" "rack words" "clue words" "results results";
     grid-template-columns: var(--art-width) minmax(0, 1fr);
     grid-template-rows: auto auto var(--art-height) min(12vh, 8.2vw) auto auto;
-    gap: 1.35vh 1.55vw;
-    transition:
-      grid-template-columns 0.32s ease-out,
-      grid-template-rows 0.32s ease-out;
+    gap: 1vh 1.55vw;
   }
-  .room:not(.small):has(.board.done) {
-    --art-width: min(46vw, 72vh, 720px);
-    grid-template-rows: auto auto var(--art-height) min(10vh, 7vw) auto auto;
-  }
+  /* Budget the last track for up to eight players from the first frame.
+     Keep the clock's space when the shorter total replaces it. */
   .room:has(.board) header {
+    height: clamp(48px, 7.4vh, 80px);
     grid-area: head;
+  }
+  .board .stats {
+    min-height: max(54px, 7.5vh);
+    padding-block: 3px;
+  }
+  .results .roster:has(> :nth-child(5)) .member {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-block: 5px;
+    align-items: center;
+  }
+  .results .roster:has(> :nth-child(5)) small {
+    font-size: clamp(12px, 1.18vw, 16px);
   }
   .board {
     display: contents;
@@ -480,6 +502,7 @@ header span {
   }
   .board .slots {
     grid-area: words;
+    min-height: 0;
     grid-template-rows: repeat(6, minmax(0, 1fr));
   }
   .board .slots:has(:nth-child(13)) {
@@ -499,16 +522,6 @@ header span {
   }
   .board .results {
     grid-area: results;
-  }
-  .board .slot b,
-  .board .slot small {
-    transition: font-size 0.32s ease-out;
-  }
-  .board.done .slot b {
-    font-size: min(2.8vh, 1.9vw);
-  }
-  .board.done .slot small {
-    font-size: clamp(11px, 1.65vh, 16px);
   }
   .room:has(.board) .story-art {
     position: relative;
@@ -608,7 +621,7 @@ header span {
   .slot {
     min-height: 46px;
   }
-  .slot b {
+  .board .slot b {
     font-size: 1.04rem;
   }
 }
@@ -619,21 +632,36 @@ header span {
   .small .feedback {
     margin-top: 8px;
   }
-  /* Keep the full shot on short phones: a center crop cuts off the
-     victorious panther and the fleeing beetle at the top of the frame. */
+  /* Leave room for a second row of letters and several lines of finds
+     without cropping either side of the shot. */
+  .room.small:has(.controller) {
+    padding-bottom: 6px;
+  }
+  .phone .timer.urgent {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .phone .tools {
+    margin-top: 8px;
+  }
   .room.small:has(.controller) header {
     height: 48px;
   }
   .room.small:has(.controller) .story-art {
-    max-width: max(40%, calc((100svh - 465px) * 16 / 9));
+    max-width: max(40%, calc((100svh - 478px) * 16 / 9));
     margin-bottom: 6px;
   }
   .small .phone .rack {
     margin-block: 10px 12px;
+    row-gap: 9px;
   }
   .room.small .personal {
     margin-top: 8px;
-    padding: 6px;
+    padding: 4px 6px;
+  }
+  .room.small .personal p {
+    font-size: 14px;
+    line-height: 1.1;
   }
   .room.small:has(.picker) .story-art {
     display: none;

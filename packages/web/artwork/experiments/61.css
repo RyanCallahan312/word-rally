@@ -32,6 +32,11 @@
   border-left: 7px solid var(--spark);
 }
 .story-art {
+  --pan: scale(1.055);
+  --lead-origin: 20% 96%;
+  --accent-origin: 82% 90%;
+  --lead-cycle: breathe61 5.8s ease-in-out infinite;
+  --accent-cycle: breathe61 6.6s -2.1s ease-in-out infinite;
   box-shadow:
     5px 6px #050c1e,
     -2px -2px #3ed9ff;
@@ -65,37 +70,65 @@
   color: var(--blot);
 }
 
-.story-art > i:nth-child(1) {
-  --lead-origin: 12% 64%;
-  --lead-move: translate3d(0.8%, -0.6%, 0) rotate(1deg) scale(1.025);
-  --accent-origin: 90% 31%;
-  --accent-move: translate3d(-1%, 1.2%, 0) rotate(-1.3deg) scale(1.022);
-}
 .story-art > i:nth-child(2) {
-  --pan-time: 2.4s;
+  --pan-time: 3s;
   --pan: scale(1.08);
-  --lead-origin: 8% 40%;
-  --lead-time: 1.35s;
-  --lead-move: translate3d(1.25%, 0.6%, 0) rotate(-1.1deg) scale(1.03);
-  --accent-origin: 91% 38%;
-  --accent-time: 1.55s;
-  --accent-move: translate3d(-1.25%, 0.8%, 0) rotate(1.2deg) scale(1.03);
+  --lead-cycle: breathe61 4.4s ease-in-out infinite;
+  --accent-cycle: breathe61 4.9s -1.3s ease-in-out infinite;
 }
 .story-art > i:nth-child(3) {
-  --pan-time: 1.6s;
+  --pan-time: 2s;
   --pan: scale(1.09);
-  --lead-origin: 38% 48%;
-  --lead-time: 1.2s;
-  --lead-move: translate3d(-1.5%, -1%, 0) rotate(-1.3deg);
-  --accent-time: 1.7s;
-  --accent-move: translate3d(1.7%, -2.1%, 0) rotate(-1.6deg);
+  --lead-cycle: roar61 3.6s ease-out infinite;
+  --accent-cycle: roar61 3.6s 0.12s ease-out infinite;
+  --accent-origin: 60% 56%;
 }
 .story-art > i:nth-child(4) {
   transform-origin: 50% 18%;
-  --pan: translate3d(0.7%, 0.25%, 0) scale(1.05);
-  --lead-origin: 45% 23%;
-  --lead-move: translate3d(0, -0.9%, 0) scale(1.018);
-  --accent-origin: 90% 14%;
-  --accent-time: 4s;
-  --accent-move: translate3d(1.6%, -2.5%, 0) rotate(1.8deg) scale(0.94);
+  --lead-origin: 34% 96%;
+  --accent-cycle: retreat61 6s ease-in-out infinite alternate;
+}
+@keyframes breathe61 {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  46% {
+    transform: scale(1.014, 1.034) translate3d(0, -0.75%, 0);
+  }
+  56% {
+    transform: scale(1.015, 1.036) translate3d(0, -0.8%, 0);
+  }
+  82% {
+    transform: scale(1.003, 0.995) translate3d(0, 0.16%, 0);
+  }
+}
+@keyframes roar61 {
+  0%,
+  90%,
+  100% {
+    transform: none;
+  }
+  22% {
+    transform: scale(1.02, 0.98);
+  }
+  30% {
+    transform: translateY(-2%) scale(1.05, 1.07);
+  }
+  34% {
+    transform: translateY(-1%) scale(1.04, 1.05);
+  }
+  44% {
+    transform: translateY(-1.6%) scale(1.045, 1.065);
+  }
+  68% {
+    transform: scale(1.01, 0.99);
+  }
+}
+/* The last accent is the airborne silhouette disappearing into the sun. */
+@keyframes retreat61 {
+  to {
+    transform: translate3d(2%, -2.5%, 0) scale(0.84);
+  }
 }

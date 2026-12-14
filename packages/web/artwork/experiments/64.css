@@ -28,18 +28,12 @@
     grid-template-columns: minmax(0, 1fr) var(--art-width);
     grid-template-areas: "head head" "stats stats" "words art" "words rack" "words clue" "results results";
   }
-  .board .rack:has(.tile:nth-child(9)) {
-    --tilt: 1.5deg;
-  }
 }
-.room header b,
-.room .slot b {
+.room header b {
   font-style: italic;
   letter-spacing: 0.04em;
-  font-weight: 1000;
 }
-.room .board .stats,
-.room .slot {
+.room .board .stats {
   border: 3px solid var(--paper);
 }
 .room .timer {
@@ -52,93 +46,346 @@
   background: var(--scarlet);
 }
 .room .lobby .card,
-.room .results,
 .room .story-art {
   border: 3px solid var(--paper);
   box-shadow: 6px 6px 0 #050505;
 }
-.room .results {
-  background: var(--night);
-  padding: 6px;
-}
 .room .rack .tile {
-  background: var(--paper);
-  color: #131313;
-  box-shadow: 3px 4px #070708;
-  transform: rotate(calc(-1 * var(--tilt, 3deg)));
-  font-style: italic;
+  background:
+    linear-gradient(135deg, var(--spark) 0 15%, transparent 15.5%),
+    linear-gradient(#fffcf2, #edddbf);
+  color: #20181a;
+  border: 2px solid #100e0f;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px #fffae8,
+    0 4px #8c6950,
+    0 6px #110e11;
+  font-weight: 1000;
 }
-.room .rack .tile:nth-child(odd) {
-  transform: rotate(var(--tilt, 3deg));
-}
-.room .rack .tile:disabled {
-  background: var(--spark);
-  color: var(--blot);
-  box-shadow: 1px 1px #070708;
+.room .rack .tile small {
+  color: #9f211b;
 }
 .room .rack .tile.decoy {
-  background: var(--night);
-  color: var(--paper);
+  background: #2d2626;
+  color: #fff2d5;
   box-shadow:
-    inset 0 0 0 2px var(--scarlet),
-    3px 4px #070708;
+    inset 0 0 0 2px #bd9061,
+    0 4px #070708;
+}
+.room .rack .decoy small {
+  color: #ffcb8b;
+}
+.room .rack .tile:disabled {
+  background: #554849;
+  color: #f0d9bf;
+  box-shadow: inset 0 3px 5px #1b1515;
+}
+.room .rack .tile:disabled small {
+  color: inherit;
 }
 .room .rack button.tile:enabled:is(:hover, :focus-visible) {
-  background: var(--scarlet);
-  color: #070708;
-  translate: 0 -4px;
+  background: #ffcf89;
+  transform: translateY(-4px);
+}
+.room .rack button.tile:enabled:active {
+  background: #ffd3c2;
+  transform: translateY(3px);
+  box-shadow: 0 1px #080707;
+}
+.room .slot {
+  background: linear-gradient(115deg, #292429, #171518);
+  border: 1px solid #68585a;
+  border-radius: 3px;
+  box-shadow:
+    inset 3px 0 #d53532,
+    inset 0 1px #ffffff0f;
+}
+.room .slot:not(.found) small {
+  color: #e1cfc6;
 }
 .room .slot.found {
-  background: color-mix(in srgb, var(--spark) 84%, var(--night));
-  animation:
-    stamp61 0.32s both,
-    settle64 1.2s ease-out both;
-  border-color: #070708;
-  box-shadow: inset 0 0 0 1px #fff;
+  color: #fff9e4;
+  background: linear-gradient(110deg, #8f161b, #bb2321 62%, #951118);
+  border-color: #ffda92;
+  box-shadow:
+    inset 0 0 0 2px #821318,
+    inset 0 0 0 3px #eeb770;
 }
-@keyframes settle64 {
-  from {
-    background-color: var(--spark);
-  }
+.room .slot.found small {
+  color: #ffe3a8;
+  font-weight: 900;
+}
+.room .countdown {
+  gap: 5vh;
+  min-height: 78dvh;
+}
+.room .countdown h2 {
+  border-inline: 5px solid var(--scarlet);
+  font-size: min(5vh, 6.6vw);
+  letter-spacing: 0.04em;
 }
 .room .countdown strong {
-  color: white;
-  -webkit-text-stroke-color: #070708;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  font:
+    900 min(25vh, 35vw)/1 Impact,
+    "Arial Black",
+    sans-serif;
+  width: 1.72em;
+  aspect-ratio: 1;
+  color: #fff8e8;
+  -webkit-text-stroke: 0;
+  text-shadow: 0.028em 0.035em #211719;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 24%, #ef392a, #ad0e13 72%);
+  box-shadow:
+    0 0 0 0.025em #f8e6c8,
+    0.025em 0.035em 0 0.09em #110d0f;
+  animation: strike64 1s ease-out infinite;
+}
+.room .countdown strong::before,
+.room .countdown strong::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.room .countdown strong::before {
+  inset: -9% -6%;
+  border-radius: 50%;
+  border: solid #100d0e;
+  border-width: 0.075em 0.016em 0.045em 0.1em;
+  rotate: 32deg;
+}
+.room .countdown strong::after {
+  inset: 32% -18%;
+  background: #100c0e;
+  rotate: -17deg;
+  clip-path: polygon(
+    0 66%,
+    33% 41%,
+    19% 44%,
+    100% 0,
+    74% 28%,
+    96% 16%,
+    25% 87%,
+    32% 74%,
+    2% 100%,
+    12% 76%
+  );
+  animation: draw64 1s ease-out infinite;
+}
+@keyframes strike64 {
+  0% {
+    scale: 0.86;
+  }
+  12% {
+    scale: 1.035;
+  }
+  25%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes draw64 {
+  0% {
+    transform: scaleX(0.2);
+  }
+  16%,
+  100% {
+    transform: scaleX(1);
+  }
 }
 
-.story-art > i:nth-child(1) {
-  --lead-origin: 18% 72%;
-  --lead-move: rotate(1deg) scale(1.02);
-  --accent-origin: 83% 74%;
-  --accent-move: rotate(-1.2deg) scale(1.02);
+/* One timeline for each pair. Mirror the travel around the point of contact. */
+.story-art > i::before {
+  --side: 1;
+}
+.story-art > i::after {
+  --side: -1;
+}
+.story-art > i:first-child {
+  --lead-origin: 14% 95%;
+  --lead-move: scale(1.018, 1.045) rotate(1deg);
+  --accent-origin: 86% 95%;
+  --accent-move: scale(1.02, 1.038) rotate(-1.2deg);
+  --pan: translateX(-0.55%) scale(1.07) rotate(-0.7deg);
+}
+.room:is([data-scene="0"], [data-scene="1"], [data-scene="2"])
+  .story-art
+  i:nth-child(5) {
+  inset: -10% -70%;
+  background: repeating-linear-gradient(
+    -9deg,
+    transparent 0 40px,
+    #fff9e277 41px,
+    transparent 42px 67px
+  );
+  mask: linear-gradient(90deg, transparent, #000, transparent);
+  animation: gust64 3.7s linear infinite;
+  opacity: 0;
+}
+.room[data-scene="2"] .story-art i:nth-child(5) {
+  animation-duration: 1.2s;
+}
+@keyframes gust64 {
+  20% {
+    transform: translateX(-28%);
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.62;
+  }
+  62% {
+    transform: translateX(28%);
+    opacity: 0;
+  }
 }
 .story-art > i:nth-child(2) {
-  --pan-time: 2.5s;
-  --pan: scale(1.08);
-  --lead-time: 1.5s;
-  --lead-origin: 8% 76%;
-  --lead-move: translate3d(1.2%, -0.6%, 0) rotate(1.1deg) scale(1.025);
-  --accent-origin: 88% 68%;
-  --accent-time: 1.65s;
-  --accent-move: translate3d(-1.3%, -1%, 0) rotate(-1.3deg) scale(1.025);
+  --camera-cycle: push64 2.4s ease-in-out infinite;
+  --lead-cycle: charge64 2.4s ease-in-out infinite;
+  --accent-cycle: var(--lead-cycle);
+  --lead-origin: 24% 88%;
+  --accent-origin: 76% 88%;
+}
+@keyframes charge64 {
+  0%,
+  100% {
+    transform: translateX(calc(-3% * var(--side)));
+  }
+  21% {
+    transform: translate(calc(-5% * var(--side)), 2%) scaleY(0.96);
+  }
+  43% {
+    transform: translate(calc(6% * var(--side)), -2%)
+      rotate(calc(4deg * var(--side))) scale(1.06);
+  }
+  58% {
+    transform: translate(calc(5% * var(--side)), 0) scale(1.04);
+  }
+}
+@keyframes push64 {
+  0%,
+  100% {
+    transform: scale(1.04);
+  }
+  44% {
+    transform: scale(1.14);
+  }
 }
 .story-art > i:nth-child(3) {
-  --pan-time: 1.25s;
-  --pan: scale(1.088);
-  --lead-origin: 45% 44%;
-  --lead-time: 0.85s;
-  --lead-move: translate3d(0.95%, -0.3%, 0) rotate(1deg) scale(1.026);
-  --accent-origin: 55% 44%;
-  --accent-time: 0.92s;
-  --accent-move: translate3d(-1%, 0.4%, 0) rotate(-1deg) scale(1.028);
-  --lead-tremor: tremor61 0.24s;
-  --accent-tremor: tremor61 0.21s;
+  --camera-cycle: push64 2s ease-out infinite;
+  --lead-cycle: clash64 2s ease-out infinite;
+  --accent-cycle: var(--lead-cycle);
+  --lead-origin: 46% 47%;
+  --accent-origin: 54% 47%;
+}
+@keyframes clash64 {
+  0%,
+  100% {
+    transform: translateX(calc(-2% * var(--side)));
+  }
+  19% {
+    transform: translateX(calc(-4% * var(--side)));
+  }
+  27%,
+  35% {
+    transform: translateX(calc(1.4% * var(--side))) scale(1.045);
+  }
+  30%,
+  38% {
+    transform: translateY(calc(1% * var(--side))) scale(1.03);
+  }
+  56% {
+    transform: translate(calc(-3.6% * var(--side)), 2%)
+      rotate(calc(-3deg * var(--side)));
+  }
+}
+.room[data-scene="3"] .story-art i:nth-child(5) {
+  inset: 47% -18% auto;
+  height: 2%;
+  rotate: -31deg;
+  background: white;
+  box-shadow:
+    0 0 4px 2px #ffddd0,
+    0 0 18px 7px #f31d16;
+  opacity: 0;
+  animation: slash64 2s ease-out infinite;
+}
+@keyframes slash64 {
+  22% {
+    transform: translateX(-76%) scaleY(0.2);
+    opacity: 0;
+  }
+  28% {
+    transform: none;
+    opacity: 1;
+  }
+  43% {
+    transform: translateX(68%) scaleY(0.1);
+    opacity: 0;
+  }
+}
+.story-art > i:nth-child(6) {
+  background:
+    radial-gradient(ellipse 5px 2px at 20% 60%, #ffbd52, transparent) 0 0 / 87px
+      116px,
+    radial-gradient(ellipse 3px 5px at 69% 42%, #ff3226 40%, transparent) 0 0 /
+      174px 116px;
+  mix-blend-mode: normal;
+  opacity: 0.88;
+  animation-duration: 7s;
+}
+.room[data-scene="3"] .story-art i:nth-child(6) {
+  inset: -33% 0;
+  background: repeating-conic-gradient(
+    #fff2bc 0 0.8deg,
+    transparent 1deg 13deg,
+    #ff6838 14deg 14.5deg,
+    transparent 15deg 29deg
+  );
+  mask: radial-gradient(transparent 18%, #000 31%, transparent 40%);
+  opacity: 0;
+  animation: burst64 2s ease-out infinite;
+}
+@keyframes burst64 {
+  26% {
+    scale: 0.15;
+    opacity: 0;
+  }
+  29% {
+    opacity: 1;
+  }
+  51% {
+    scale: 1.75;
+    opacity: 0;
+  }
 }
 .story-art > i:nth-child(4) {
-  --lead-origin: 27% 94%;
-  --lead-time: 3.6s;
-  --lead-move: translate3d(0, 1.15%, 0) rotate(1.7deg);
-  --accent-origin: 72% 94%;
-  --accent-time: 3.9s;
-  --accent-move: translate3d(0, 1.25%, 0) rotate(-1.6deg);
+  --lead-origin: 30% 95%;
+  --accent-origin: 70% 95%;
+  --lead-cycle: bow64 8s ease-in-out infinite;
+  --accent-cycle: bow64 8s 0.25s ease-in-out infinite;
+}
+@keyframes bow64 {
+  28%,
+  62% {
+    transform: rotate(calc(5deg * var(--side))) scaleY(0.964);
+  }
+}
+.room[data-scene="4"] .story-art i:nth-child(6) {
+  inset: -232px -174px 0 0;
+  background:
+    radial-gradient(ellipse 6px 3px at 30% 30%, #af121a 56%, transparent) 0 0 /
+      174px 116px,
+    radial-gradient(ellipse 4px 7px at 80% 70%, #f43c29 42%, transparent) 0 0 /
+      87px 232px;
+  animation: petals64 12s linear infinite;
+}
+@keyframes petals64 {
+  to {
+    transform: translate3d(174px, 232px, 0);
+  }
 }

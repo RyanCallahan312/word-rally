@@ -57,6 +57,89 @@
   outline: 2px solid #6b86db;
   box-shadow: 0 0 25px #66b8ff60;
 }
+[data-hit] .room .story-art {
+  animation: signal65 0.44s ease-out;
+}
+@keyframes signal65 {
+  28% {
+    border-color: #61eaf9;
+    box-shadow: 0 0 28px #42e6ff99;
+  }
+}
+.room .countdown {
+  min-height: 78dvh;
+  gap: 5vh;
+}
+.room .countdown h2 {
+  font:
+    bold clamp(16px, 3.3vh, 28px)/1.2 Consolas,
+    monospace;
+  color: #ffb872;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-inline: 4px solid #ff9961;
+  box-shadow: inset 0 0 0 1px #49659d;
+}
+.room .countdown strong {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font:
+    bold min(23vh, 34vw)/1 Consolas,
+    monospace;
+  color: #ebffff;
+  -webkit-text-stroke: 0;
+  text-shadow:
+    0 0 0.035em var(--spark),
+    0 0 0.18em #20c4ff;
+  width: 1.95em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--spark);
+  box-shadow:
+    inset 0 0 0.21em #22ddff66,
+    0 0 0.15em #44cbff77;
+  background:
+    repeating-linear-gradient(#6efaff0a 0 1px, transparent 1px 4px),
+    radial-gradient(circle, #132a55, #050d24 58%, #2478ac 59%, #09183c 60%);
+}
+.room .countdown strong::before,
+.room .countdown strong::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.room .countdown strong::before {
+  inset: 2%;
+  background: repeating-conic-gradient(
+    var(--spark) 0 0.55deg,
+    transparent 0.7deg 6deg
+  );
+  mask: radial-gradient(transparent 65%, #000 65.5%);
+}
+.room .countdown strong::after {
+  inset: -5%;
+  background: repeating-conic-gradient(
+    from -12deg,
+    #ffad5b 0 24deg,
+    transparent 24deg 90deg
+  );
+  mask: radial-gradient(transparent 68%, #000 68.5%);
+  animation: lock65 1s ease-out infinite;
+}
+@keyframes lock65 {
+  from {
+    rotate: -12deg;
+    scale: 1.08;
+    opacity: 0.45;
+  }
+  28%,
+  100% {
+    rotate: 0deg;
+    scale: 1;
+    opacity: 1;
+  }
+}
 .room[data-scene="3"] .story-art i:nth-child(6) {
   inset: -12%;
   background: radial-gradient(
