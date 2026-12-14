@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900">
+  <defs>
+    <radialGradient id="throat" cx=".5" cy=".25" r=".75">
+      <stop offset=".46" stop-color="#080308"/>
+      <stop offset=".82" stop-color="#510414"/>
+      <stop offset="1" stop-color="#c10b21"/>
+    </radialGradient>
+    <linearGradient id="ivory" x2="0" y2="1">
+      <stop stop-color="#bd6044"/>
+      <stop offset=".27" stop-color="#ffdd92"/>
+      <stop offset=".83" stop-color="#fff9d9"/>
+      <stop offset="1" stop-color="#ffb767"/>
+    </linearGradient>
+    <g id="fang">
+      <path fill="#20070d" d="M335 286Q380 380 445 409L416 302Z"/>
+      <path fill="url(#ivory)" d="M344 291L411 307Q416 351 438 400Q375 352 344 291ZM424 311L460 318L456 352Z"/>
+      <path fill="#fff6cc" d="M354 302Q377 349 424 385Q381 344 366 304Z"/>
+      <path fill="#fff1b8" d="M411 373L427 405L459 419L434 394ZM457 395L470 424L492 432Z"/>
+      <path fill="#ff7658" d="M276 293Q287 250 336 251L305 267Q332 285 396 299Q319 292 298 277Z"/>
+    </g>
+  </defs>
+  <path fill="url(#throat)" stroke="#ff283b" stroke-width="6" d="M298 269Q720 398 1142 269C967 532 473 532 298 269Z"/>
+  <path fill="#ee1632" d="M491 413Q633 371 720 401Q807 371 949 413Q720 494 491 413Z"/>
+  <path fill="#ff8172" d="M564 438Q720 477 876 438Q720 487 564 438Z"/>
+  <use href="#fang"/>
+  <use href="#fang" transform="translate(1440 0) scale(-1 1)"/>
+</svg>

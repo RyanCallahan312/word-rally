@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
   <defs>
     <g id="pupil">
-      <path fill="#100d15" d="M574 172Q547 204 576 252Q598 205 574 172Z"/>
-      <path fill="#fffce1" d="M567 182L571 195 584 198 570 202 566 216 562 203 551 200 562 195Z"/>
+      <path fill="#100d15" d="M574 170Q552 204 576 252Q594 205 574 170Z"/>
+      <path fill="#fffce1" d="M568 202L571 212 581 214 571 217 568 228 565 218 555 215 565 212Z"/>
     </g>
   </defs>
   <use href="#pupil"/>

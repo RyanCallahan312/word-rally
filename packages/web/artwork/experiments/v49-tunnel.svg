@@ -1,25 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-500 -500 1000 1000">
-  <defs>
-    <path id="wave" d="M0-470C150-530 177-375 312-355S559-170 478-27 484 133 368 301 172 371 60 458-239 510-286 364-500 275-465 64-555-151-380-286-216-269 0-470Z"/>
-  </defs>
-  <path fill="#501d39" d="M-500-500H500V500H-500Z"/>
-  <use xlink:href="#wave" fill="#771f4d" transform="rotate(0) scale(1.560)"/>
-  <use xlink:href="#wave" fill="#9b2c6b" transform="rotate(6) scale(1.412)"/>
-  <use xlink:href="#wave" fill="#cf4056" transform="rotate(12) scale(1.278)"/>
-  <use xlink:href="#wave" fill="#f26419" transform="rotate(18) scale(1.156)"/>
-  <use xlink:href="#wave" fill="#f6ae2d" transform="rotate(24) scale(1.046)"/>
-  <use xlink:href="#wave" fill="#fdf4dc" transform="rotate(30) scale(0.947)"/>
-  <use xlink:href="#wave" fill="#f26419" transform="rotate(36) scale(0.857)"/>
-  <use xlink:href="#wave" fill="#9b2c6b" transform="rotate(42) scale(0.776)"/>
-  <use xlink:href="#wave" fill="#501d39" transform="rotate(48) scale(0.702)"/>
-  <use xlink:href="#wave" fill="#771f4d" transform="rotate(54) scale(0.635)"/>
-  <use xlink:href="#wave" fill="#9b2c6b" transform="rotate(60) scale(0.575)"/>
-  <use xlink:href="#wave" fill="#cf4056" transform="rotate(66) scale(0.520)"/>
-  <use xlink:href="#wave" fill="#f26419" transform="rotate(72) scale(0.471)"/>
-  <use xlink:href="#wave" fill="#f6ae2d" transform="rotate(78) scale(0.426)"/>
-  <use xlink:href="#wave" fill="#fdf4dc" transform="rotate(84) scale(0.386)"/>
-  <use xlink:href="#wave" fill="#f26419" transform="rotate(90) scale(0.349)"/>
-  <use xlink:href="#wave" fill="#9b2c6b" transform="rotate(96) scale(0.316)"/>
-  <use xlink:href="#wave" fill="#501d39" transform="rotate(102) scale(0.286)"/>
-  <use xlink:href="#wave" fill="#771f4d" transform="rotate(108) scale(0.259)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-450 -450 900 900">
+<rect x="-450" y="-450" width="900" height="900" rx="225" transform="rotate(0)" fill="#111210"/>
+<rect x="-391.5" y="-391.5" width="783" height="783" rx="195.75" transform="rotate(4)" fill="#f6f6ef"/>
+<rect x="-340.61" y="-340.61" width="681.21" height="681.21" rx="170.3" transform="rotate(8)" fill="#111210"/>
+<rect x="-296.33" y="-296.33" width="592.65" height="592.65" rx="148.16" transform="rotate(12)" fill="#f6f6ef"/>
+<rect x="-257.8" y="-257.8" width="515.61" height="515.61" rx="128.9" transform="rotate(16)" fill="#111210"/>
+<rect x="-224.29" y="-224.29" width="448.58" height="448.58" rx="112.14" transform="rotate(20)" fill="#f6f6ef"/>
+<rect x="-195.13" y="-195.13" width="390.26" height="390.26" rx="97.57" transform="rotate(24)" fill="#111210"/>
+<rect x="-169.76" y="-169.76" width="339.53" height="339.53" rx="84.88" transform="rotate(28)" fill="#f6f6ef"/>
+<rect x="-147.7" y="-147.7" width="295.39" height="295.39" rx="73.85" transform="rotate(32)" fill="#111210"/>
+<rect x="-128.49" y="-128.49" width="256.99" height="256.99" rx="64.25" transform="rotate(36)" fill="#f6f6ef"/>
+<rect x="-111.79" y="-111.79" width="223.58" height="223.58" rx="55.9" transform="rotate(40)" fill="#111210"/>
+<rect x="-97.26" y="-97.26" width="194.52" height="194.52" rx="48.63" transform="rotate(44)" fill="#f6f6ef"/>
+<rect x="-84.61" y="-84.61" width="169.23" height="169.23" rx="42.31" transform="rotate(48)" fill="#111210"/>
+<rect x="-73.61" y="-73.61" width="147.23" height="147.23" rx="36.81" transform="rotate(52)" fill="#f6f6ef"/>
+<rect x="-64.04" y="-64.04" width="128.09" height="128.09" rx="32.02" transform="rotate(56)" fill="#111210"/>
+<rect x="-55.72" y="-55.72" width="111.44" height="111.44" rx="27.86" transform="rotate(60)" fill="#f6f6ef"/>
+<rect x="-48.48" y="-48.48" width="96.95" height="96.95" rx="24.24" transform="rotate(64)" fill="#111210"/>
+<rect x="-42.17" y="-42.17" width="84.35" height="84.35" rx="21.09" transform="rotate(68)" fill="#f6f6ef"/>
+<rect x="-36.69" y="-36.69" width="73.38" height="73.38" rx="18.35" transform="rotate(72)" fill="#111210"/>
 </svg>

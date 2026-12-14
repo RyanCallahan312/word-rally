@@ -111,10 +111,13 @@ header span {
   --off: calc(var(--index, 0) - (var(--letters, 6) - 1) * 0.5);
   width: min(7.3vw, 11vh);
   font-size: min(4.71vw, 7.15vh);
-  transform: translateY(calc(-0.27vh * var(--off) * var(--off)))
+  transform: translateY(calc(var(--curve, -0.27vh) * var(--off) * var(--off)))
     rotate(calc(-5deg * var(--off)))
     rotateX(calc(-19deg + 10deg * var(--my, 0)))
     rotateY(clamp(-22deg, 6deg * var(--off) + 9deg * var(--mx, 0), 22deg));
+}
+.board .rack:has(:nth-child(8)) {
+  --curve: -0.16vh;
 }
 [data-hit] .board .tile {
   animation: grin60 0.31s ease-out calc(17ms * var(--index, 0));
@@ -133,45 +136,95 @@ header span {
 }
 .board .slots {
   width: min(88%, 960px);
-  gap: 0 8px;
-  border: 10px solid #141114;
-  border-left: 12px dashed #f7e9c4;
-  border-right: 12px dashed #f7e9c4;
-  outline: 6px solid #141114;
-  background: #141114;
-  padding: 0 12px;
+  gap: clamp(6px, 1.25vh, 14px) clamp(8px, 1vw, 16px);
+  margin: 1.7vh auto;
+}
+.board .slots:not(:has(:nth-child(7))) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 770px;
 }
 .board .slot {
-  padding: 0.6vh 0;
-  background: #272427;
-  border: 1px solid #141114;
-  border-bottom: 1px dashed #f2e2bb66;
-  border-radius: 0;
+  --trim: #ab854d;
+  position: relative;
+  background: radial-gradient(ellipse, #2c1924, #130d16);
+  color: #e3c58a;
+  border: 1px solid var(--trim);
+  border-radius: 2px;
+  padding: 1vh 8px;
+  gap: 0.28vh;
+  box-shadow: 0 3px 0 #08060b;
+}
+/* Interrupted gilding at the four corners of the intertitle. */
+.board .slot::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--trim);
+  mask: linear-gradient(90deg, black 10%, transparent 10% 90%, black 90%);
 }
 .board .slot b {
   font:
-    italic bold clamp(17px, 3.2vh, 26px)/1 Georgia,
+    bold clamp(17px, 3.2vh, 26px)/1 Georgia,
     serif;
   letter-spacing: 0.04em;
 }
 .board .slot small {
   font:
-    400 clamp(12px, 1.9vh, 16px)/1.1 Georgia,
+    400 clamp(12px, 1.95vh, 16px)/1.12 Georgia,
     serif;
 }
 .board .slot.found {
-  background: #fff1c8;
-  transform: rotate(-1.5deg);
+  background: linear-gradient(
+    115deg,
+    #e9b95e,
+    #fff0be 35%,
+    #ffe2a2 80%,
+    #e1ab52
+  );
+  color: #200c11;
+  border-color: #ffe6ab;
+  outline: 1px solid #ad772e;
+  outline-offset: -4px;
+  animation: title60 0.38s ease-out;
 }
-.board .slot.found:nth-child(even) {
-  transform: rotate(1.5deg);
+.board .slot.found::before {
+  mask: none;
+  border-width: 0 3px;
+  border-color: #921524;
 }
-
+.board .slot.found small {
+  color: #671720;
+  font-weight: bold;
+}
+.room[data-scene="4"] .board .slot.found {
+  box-shadow:
+    0 0 0 2px #840e1d,
+    0 0 13px #ff162c85;
+}
+@keyframes title60 {
+  from {
+    transform: scaleX(0.82);
+    opacity: 0.5;
+  }
+}
+.room .countdown {
+  min-height: 78dvh;
+  justify-content: flex-end;
+  padding-bottom: 6dvh;
+}
 .room .countdown h2 {
   transform: rotate(-4deg);
 }
 .room .countdown strong {
-  transform: skew(-9deg);
+  background: transparent;
+  padding: 0;
+  color: #ffedbc;
+  font-style: italic;
+  line-height: 0.95;
+  text-shadow:
+    0.022em 0.025em #a26b36,
+    0.045em 0.05em #100b10,
+    0 0 0.08em #100b10;
 }
 .small .phone .rack {
   perspective: 500px;
@@ -183,13 +236,18 @@ header span {
 .small .personal {
   transform: rotate(-2deg);
 }
-/* The six stage plates share the same 1440 × 900 registration marks. */
+/* The stage plates share the same 1440 × 900 registration marks. */
 .story-art {
   --frame: center / 100% 100% no-repeat;
   --gleam: #ffb730;
   --ember: #ff7c1e;
   --sky: #56414a;
   --haze: #edc483;
+  --jaw: 0 0;
+  --brow: 0;
+  --lid: 29%;
+  --outer: 29%;
+  --iris: #fff4ac;
   background:
     radial-gradient(circle at 14% 16%, #fff1c3 0 4.4%, transparent 4.5%),
     repeating-conic-gradient(
@@ -203,20 +261,40 @@ header span {
 }
 .room[data-scene="1"] .story-art {
   --sky: #95503b;
+  --jaw: 0.58 0.14;
+  --brow: 0.32;
+  --outer: 17%;
+  --lid: 21%;
 }
 .room[data-scene="2"] .story-art {
   --sky: #b65c2e;
+  --jaw: 0.94 0.44;
+  --brow: 0.58;
+  --outer: 18%;
+  --lid: 23%;
+  --gleam: #ff761f;
 }
 .room[data-scene="3"] .story-art {
-  --sky: #81203d;
-  --gleam: #ff5725;
+  --sky: #4b0915;
+  --gleam: #ff3926;
   --ember: #ec1934;
+  --haze: #e5592a;
+  --iris: #ffb74b;
+  --jaw: 0.97 0.85;
+  --brow: 0.82;
+  --outer: 19%;
+  --lid: 25%;
 }
 .room[data-scene="4"] .story-art {
-  --sky: #173665;
-  --gleam: #51ffff;
-  --ember: #0ccbe8;
-  --haze: #4bb7c3;
+  --sky: #690814;
+  --gleam: #ff2a38;
+  --ember: #d60922;
+  --haze: #fb242c;
+  --iris: #ff5740;
+  --jaw: 1 1;
+  --brow: 1;
+  --outer: 20%;
+  --lid: 26%;
 }
 .story-art::before,
 .story-art::after,
@@ -235,9 +313,9 @@ header span {
 .story-art::before {
   inset: -65%;
   background: repeating-conic-gradient(
-    #ffe291 0 3deg,
+    #fe142e 0 3deg,
     transparent 3deg 8deg,
-    #8ffffc 8deg 9deg,
+    #ff9260 8deg 9deg,
     transparent 9deg 18deg
   );
   opacity: 0;
@@ -408,71 +486,87 @@ header span {
     scale: 1.04 0.82;
   }
 }
-[data-hit] .story-art > i:nth-child(3)::after {
-  background:
-    radial-gradient(ellipse 7% 3% at 35% 31%, var(--gleam), transparent),
-    radial-gradient(ellipse 7% 3% at 65% 31%, var(--gleam), transparent);
-  animation: blush60 0.44s ease-out both;
+/* The muzzle hinges below the nose at y=285 on the 900-unit plate.
+   Independent transforms let a hit interrupt the laugh without resetting it. */
+.story-art > i:nth-child(3)::after {
+  background: url("/art/v60-mouth.svg") var(--frame);
+  transform-origin: 50% 31.67%;
+  scale: var(--jaw);
+  filter: drop-shadow(0 0 5px var(--ember));
 }
-@keyframes blush60 {
-  0%,
-  100% {
-    opacity: 0;
+.room[data-scene="1"] .story-art > i:nth-child(3)::after {
+  rotate: -2deg;
+}
+.room[data-scene="4"] .story-art > i:nth-child(3)::after {
+  animation: laugh60 1.8s ease-in-out infinite;
+}
+@keyframes laugh60 {
+  32%,
+  58% {
+    transform: scaleY(0.9);
   }
-  28% {
-    opacity: 0.85;
+  46%,
+  71% {
+    transform: scaleY(1.035);
   }
 }
-/* Clip each eye independently so a new score can reverse a half-lifted lid. */
+[data-hit] .story-art > i:nth-child(3) {
+  animation:
+    breathe60 4.8s ease-in-out infinite,
+    widen60 0.44s ease-out;
+  transform-origin: 50% 31.67%;
+}
+@keyframes widen60 {
+  38% {
+    transform: scale(1.065, 1.08);
+  }
+}
+/* The eye and its moving slit share one angled cutoff on each side. */
 .story-art > i:nth-child(4),
 .story-art > i:nth-child(5) {
-  --open: 0;
-  clip-path: inset(0 50% 0 0);
-  filter: drop-shadow(0 0 5px var(--gleam)) drop-shadow(0 0 17px var(--ember));
+  clip-path: polygon(33% var(--outer), 48% var(--lid), 48% 31%, 33% 31%);
+  transition: clip-path 0.68s ease-out;
 }
 .story-art > i:nth-child(5) {
-  clip-path: inset(0 0 0 50%);
-}
-.story-art > i:is(:nth-child(4), :nth-child(5))::before,
-.story-art > i:is(:nth-child(4), :nth-child(5))::after {
-  clip-path: inset(calc(29% - 13% * var(--open)) 0 0);
-  transition: clip-path 0.68s cubic-bezier(0.2, 0.68, 0.24, 1);
+  clip-path: polygon(52% var(--lid), 67% var(--outer), 67% 31%, 52% 31%);
 }
 .story-art > i:is(:nth-child(4), :nth-child(5))::before {
   background: linear-gradient(
     var(--ember) 19%,
     var(--gleam) 22%,
-    #fff4ac 26%,
-    #ffa526 28%
+    var(--iris) 26%,
+    var(--ember) 28%
   );
   mask: url("/art/v60-eyes.svg") var(--frame);
 }
 .story-art > i:is(:nth-child(4), :nth-child(5))::after {
   background: url("/art/v60-pupils.svg") var(--frame);
 }
-.story-art > i:nth-child(6)::before,
-.story-art > i:nth-child(6)::after {
-  --open: 0;
+.story-art > i:nth-child(6)::before {
   background: url("/art/v60-lids.svg") var(--frame);
-  clip-path: inset(0 50% 0 0);
-  translate: 0 calc(-8% * var(--open));
-  opacity: calc(1 - var(--open));
-  transition:
-    translate 0.65s,
-    opacity 0.54s;
+  opacity: 0;
+}
+.room[data-scene="0"] .story-art > i:nth-child(6)::before {
+  opacity: 1;
 }
 .story-art > i:nth-child(6)::after {
-  clip-path: inset(0 0 0 50%);
+  mask: url("/art/v60-brows.svg") var(--frame);
+  background: var(--gleam);
+  opacity: var(--brow);
+  translate: 0 calc((var(--brow) - 1) * 8%);
+  transition:
+    translate 0.68s,
+    opacity 0.6s,
+    background-color 0.6s;
 }
-.room:not([data-scene="0"]) .story-art > i:nth-child(4),
-.room:not([data-scene="0"]) .story-art > i:nth-child(6)::before,
-.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
-  .story-art
-  > i:nth-child(5),
-.room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
-  .story-art
-  > i:nth-child(6)::after {
-  --open: 1;
+.story-art > i:nth-child(6) {
+  filter: drop-shadow(0 0 6px var(--ember));
+}
+.room:is([data-scene="3"], [data-scene="4"]) .story-art > i:nth-child(3) {
+  background:
+    radial-gradient(ellipse 10% 5% at 40% 25%, var(--gleam), transparent),
+    radial-gradient(ellipse 10% 5% at 60% 25%, var(--gleam), transparent),
+    url("/art/v60-head.svg") var(--frame);
 }
 .room:is([data-scene="2"], [data-scene="3"], [data-scene="4"])
   .story-art
@@ -503,9 +597,7 @@ header span {
   -webkit-text-stroke: 4px #100d17;
   paint-order: stroke;
 }
-.room[data-scene="4"] .board .slot.found {
-  box-shadow: inset 0 0 0 3px #39e2ee;
-}
+
 @media (min-width: 801px) {
   .board .stats {
     min-height: 7.6vh;
@@ -523,8 +615,12 @@ header span {
   .board .stats .meter {
     font-size: 0.8rem;
   }
+  .board:not(.done) .rack:has(:nth-child(8)) .tile {
+    width: min(4.5vw, 8.5vh);
+    font-size: min(2.95vw, 5.45vh);
+  }
   .board .rack {
-    margin: 16vh auto 2vh;
+    margin: 18vh auto 4vh;
     transition: margin 0.58s;
   }
   .board .tile {
@@ -544,17 +640,18 @@ header span {
     transition: font-size 0.56s;
   }
   .board.done .rack {
-    margin: 17vh auto 1vh;
+    margin: 19vh auto 4.5vh;
   }
   .board.done .tile {
     width: min(6vw, 7vh);
     font-size: min(4vw, 4.4vh);
   }
   .board.done .slots {
-    margin: 1.2vh auto;
+    margin: 1vh auto;
+    row-gap: 0.9vh;
   }
   .board.done .slot {
-    padding-block: 0.25vh;
+    padding-block: 0.48vh;
   }
   .board.done .slot b {
     font-size: clamp(16px, 2.75vh, 26px);
@@ -585,21 +682,110 @@ header span {
   .room header b {
     font-size: 1rem;
   }
+  .room:has(.board) {
+    padding-bottom: 4px;
+  }
   .room .board {
-    background: #141114;
-    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    --depth3d: 6px;
   }
-  .board:not(.done) .rack {
-    margin: 4vh auto;
+  .board .rack,
+  .board.done .rack {
+    order: -1;
+    margin: calc(max(22vw, 21dvh) - clamp(60px, 10vh, 86px)) auto 3.2dvh;
+    gap: 2px;
+    flex-wrap: nowrap;
   }
-  .board:not(.done) .tile {
-    width: 13vw;
-    font-size: 8vw;
+  .board:not(.done) .tile,
+  .board.done .tile {
+    width: min(11vw, 7dvh);
+    font-size: min(7vw, 4.5dvh);
+    border-width: 1px;
+  }
+  .board .rack:has(:nth-child(8)) .tile {
+    width: min(7.7vw, 6.5vh);
+    font-size: min(4.7vw, 4vh);
+  }
+  .board .stats {
+    padding: 4px 8px;
+    font-size: 14px;
+    gap: 3px;
+    box-shadow: none;
+    border-width: 1px;
+  }
+  .board .stats h2 {
+    font-size: 16px;
+  }
+  .board .timer {
+    font-size: 20px;
+  }
+  .board .meter {
+    gap: 1px;
+  }
+  .board .track {
+    height: 5px;
+  }
+  .board .clue {
+    font-size: 14px;
+    margin-top: 4px;
   }
   .board .slots {
-    width: 98%;
-    border-width: 6px;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 6px auto;
+    gap: 5px;
+  }
+  .board .slot:last-child:nth-child(3n + 1) {
+    grid-column: 2;
+  }
+  .board.done .slot {
+    padding-block: 3px;
+  }
+  .board .slot {
+    padding: 5px;
+    gap: 1px;
+  }
+  .board .slot b {
+    font-size: min(4vw, 18px);
+  }
+  .board .slot small {
+    font-size: 11px;
+  }
+  .board .results {
+    margin-top: 0;
+    padding: 4px;
+    gap: 5px;
+  }
+  .board .results:has(.member:nth-child(5)) {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .board .results .roster:has(.member:nth-child(5)) {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .board .results .roster:has(.member:nth-child(5)) .member {
     padding: 0;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .board .results .roster:has(.member:nth-child(5)) small {
+    white-space: normal;
+  }
+  .board .results:has(.member:nth-child(5)) .primary {
+    min-height: 44px;
+    width: 100%;
+  }
+  .board .results .member {
+    padding-block: 1px;
+    font-size: 11px;
+  }
+  .board .results .primary {
+    padding: 4px;
+    font-size: 15px;
   }
   .room .story-art {
     inset: 0 auto auto 50%;
@@ -613,16 +799,25 @@ header span {
     width: 100vw;
     margin: auto;
   }
-  .room .board,
   .room.small .controller {
-    margin-top: max(0px, calc(20dvh - 60px));
+    margin-top: calc(max(33vw, 31dvh) - clamp(58px, 9vh, 86px));
   }
   .room.small .controller:has(.picker) {
     margin-top: 8px;
   }
 }
 @media (max-height: 680px) {
+  .room.small .card.phone {
+    padding-block: 9px;
+  }
+  .room.small .feedback {
+    margin-top: 8px;
+  }
+  .room.small .personal {
+    margin-top: 10px;
+    padding: 6px;
+  }
   .room.small .phone .rack {
-    margin: 16px auto;
+    margin: 10px auto;
   }
 }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-240 -240 480 480">
+  <defs>
+    <path id="blade" d="M0-232Q58-221 89-146L73-154Q54-210-45-228A232 232 0 0 1 0-232"/>
+    <g id="quadrant">
+      <use href="#blade"/>
+      <use href="#blade" transform="rotate(22.5)"/>
+      <use href="#blade" transform="rotate(45)"/>
+      <use href="#blade" transform="rotate(67.5)"/>
+    </g>
+  </defs>
+  <circle r="236" fill="#f6f6ef" stroke="#111210" stroke-width="8"/>
+  <g fill="#111210">
+    <use href="#quadrant"/>
+    <use href="#quadrant" transform="rotate(90)"/>
+    <use href="#quadrant" transform="rotate(180)"/>
+    <use href="#quadrant" transform="rotate(270)"/>
+    <circle r="174"/>
+  </g>
+  <circle r="179" fill="none" stroke="#111210" stroke-width="4"/>
+</svg>
