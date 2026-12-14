@@ -11,10 +11,12 @@ import {
   canAdvance,
   credit,
   discover,
+  drawTheme,
   identity,
   nextWake,
   reset,
   round,
+  selectTheme,
   standings,
 } from "./round.ts";
 
@@ -31,7 +33,9 @@ const Root = Machine.state({
 });
 
 export const Events = Machine.events({
-  SetTheme: { theme: Command.cases.SetTheme.fields.theme },
+  SetTheme: {
+    ...Struct.pick(Command.cases.SetTheme.fields, ["theme", "themes"]),
+  },
   StartCampaign: { now: Schema.DateTimeUtc, deck: round.deck },
   Wake: { now: Schema.DateTimeUtc },
   SubmitGuess: {
@@ -59,22 +63,20 @@ const online = (game: typeof Standings.Type, name: string) =>
 export const Campaign = Machine.make({
   id: "Campaign",
   root: Root,
-  input: Schema.Struct(
-    Struct.pick(standings, ["campaign", "players", "theme"])
-  ),
+  input: Schema.Struct(Struct.omit(standings, ["total"])),
   events: Events,
   internalEvents: Internal,
   emittedEvents: Reply,
 }).handle({
   root: ({ input }) => ({
-    ...Struct.pick(input, ["theme"]),
+    ...Struct.pick(input, ["theme", "themes", "themeQueue"]),
     ...reset(input.campaign, input.players),
   }),
   initial: { target: "Lobby" },
   on: {
     SetTheme: {
       update: {
-        root: ({ root, event }) => ({ ...root, theme: event.theme }),
+        root: ({ root, event }) => selectTheme(root, event),
       },
       commands: (_, enqueue) => enqueue.emit(Reply.Credit(award("OK"))),
     },
@@ -115,7 +117,7 @@ export const Campaign = Machine.make({
       on: {
         StartCampaign: {
           branches: [
-            { target: "Countdown" },
+            { target: "Countdown", update: "root" },
             { stay: true },
             { decline: true },
           ],
@@ -134,6 +136,7 @@ export const Campaign = Machine.make({
 
             return select.target("Countdown", {
               data: begin(event.now, event.deck),
+              update: { root: drawTheme(root, event.deck[0].level, event.now) },
             });
           },
         },
@@ -219,7 +222,10 @@ export const Campaign = Machine.make({
     Results: {
       on: {
         NextLevel: {
-          branches: [{ target: "Countdown" }, { decline: true }],
+          branches: [
+            { target: "Countdown", update: "root" },
+            { decline: true },
+          ],
           resolve: ({ event, state, root, select }, enqueue) => {
             if (
               identity(root.campaign, state.puzzle) !== event.round ||
@@ -232,6 +238,7 @@ export const Campaign = Machine.make({
 
             return select.target("Countdown", {
               data: begin(event.now, state.deck),
+              update: { root: drawTheme(root, state.deck[0].level, event.now) },
             });
           },
         },
@@ -243,7 +250,7 @@ export const Campaign = Machine.make({
           guard: ({ root, event }) => event.campaign !== root.campaign,
           initialize: ({ root, event }) => ({
             campaign: event.campaign,
-            ...Struct.pick(root, ["players", "theme"]),
+            ...Struct.pick(root, ["players", "theme", "themes", "themeQueue"]),
           }),
           commands: (_, enqueue) => enqueue.emit(Reply.Credit(award("OK"))),
         },

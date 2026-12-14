@@ -20,7 +20,7 @@ import { chromium } from "playwright-core";
 import type { Browser, Frame, Page, WebSocketRoute } from "playwright-core";
 
 import {
-  choices,
+  isAnime,
   dimensional,
   hasSculpture,
   hasStory,
@@ -169,7 +169,7 @@ const read = (id: Numbered) =>
       dimensional(id) && "3D",
       hasSculpture(id) && "Three.js",
       hasStory(id) && "Story",
-      choices("Anime").some((value) => value === id) && "Anime",
+      isAnime(id) && "Anime",
       "Polished",
     ].filter((t) => t !== false),
   });

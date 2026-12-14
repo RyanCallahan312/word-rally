@@ -165,6 +165,92 @@ const playAndResume = Effect.fn("Browser.playAndResume")(
   }
 );
 
+const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
+  page: Page
+) {
+  yield* click(page, "Settings");
+  const dialog = page.getByRole("dialog", { name: "Room theme" });
+  yield* waitFor(dialog);
+  const swatches = dialog.locator(".theme-grid > .swatch");
+  const pressed = dialog.locator('.swatch[aria-pressed="true"]');
+  assert.equal(yield* playwright(() => swatches.count()), 24);
+  assert.equal(yield* playwright(() => dialog.getByRole("button").count()), 26);
+  assert.equal(yield* playwright(() => pressed.count()), 1);
+  yield* waitFor(dialog.getByText("Classic · Pick more to shuffle each round"));
+
+  const preview = dialog
+    .getByRole("button", { name: "Burning Orbit" })
+    .locator(".sample");
+
+  assert.equal(
+    yield* playwright(() =>
+      preview.evaluate(
+        (element) => getComputedStyle(element).backgroundPosition
+      )
+    ),
+    "100% 100%"
+  );
+
+  const select = (name: string, count: number, active: string) =>
+    playwright(async () => {
+      await dialog.getByRole("button", { name, exact: true }).click();
+
+      const status =
+        count === 1
+          ? `${active} · Pick more to shuffle each round`
+          : `${count} themes · Shuffles each round · Now: ${active}`;
+
+      await dialog.getByText(status, { exact: true }).waitFor();
+      await dialog
+        .locator('.swatch[aria-disabled="true"]')
+        .first()
+        .waitFor({ state: "detached" });
+      assert.equal(await pressed.count(), count);
+    });
+
+  yield* select("Turbo Nights", 2, "Turbo Nights");
+  yield* select("Ghost Circuit", 3, "Ghost Circuit");
+  yield* select("Safecracker", 4, "Safecracker");
+  yield* waitFor(
+    dialog.locator('.swatch[data-active="true"]').getByText("Now")
+  );
+  yield* playwright(() => page.mouse.move(0, 0));
+
+  for (const viewport of [
+    { width: 360, height: 640 },
+    { width: 1280, height: 720 },
+  ]) {
+    yield* playwright(() => page.setViewportSize(viewport));
+    yield* audit(page, `settings ${viewport.width}`);
+
+    const overflow = yield* playwright(() =>
+      dialog.evaluate((element) =>
+        [
+          element,
+          ...element.querySelectorAll(
+            ".settings-bar, .settings-actions, button, .theme-grid"
+          ),
+        ].flatMap((node) =>
+          node.scrollWidth > node.clientWidth ||
+          (!node.classList.contains("theme-grid") &&
+            node.scrollHeight > node.clientHeight)
+            ? [node.className || node.id]
+            : []
+        )
+      )
+    );
+
+    assert.deepEqual(overflow, []);
+  }
+
+  yield* select("Select all", 24, "Safecracker");
+  yield* select("Clear", 1, "Safecracker");
+  yield* select("Classic", 2, "Classic");
+  yield* select("Clear", 1, "Classic");
+  yield* click(page, "Done");
+  yield* playwright(() => dialog.waitFor({ state: "detached" }));
+});
+
 const run = Effect.fn("Browser.run")(function* run(
   engine: BrowserType,
   target: URL
@@ -226,6 +312,7 @@ const run = Effect.fn("Browser.run")(function* run(
   yield* waitFor(phone.getByText("You're in, Uma!"));
   yield* audit(host, "lobby");
   yield* audit(phone, "ready");
+  yield* checkPicker(host);
   yield* playAndResume(host, phone, yield* wire.connected);
   yield* click(host, "Leave");
   yield* waitFor(phone.getByRole("alert").and(phone.getByText("Room closed")));
@@ -258,39 +345,6 @@ const run = Effect.fn("Browser.run")(function* run(
         yield* visual(page, "settings");
       }
 
-      for (const [collection, sample, count] of [
-        ["01–20", "Ghost Circuit", 9],
-        ["21–40", "Kraken Cove", 7],
-        ["41–60", "Afterimage", 2],
-        ["Anime", "Cityfall", 5],
-        ["Story", "Moonrail", 7],
-        ["3D", "Safecracker", 10],
-      ] as const) {
-        yield* click(page, collection);
-        yield* waitFor(
-          page.getByRole("button", { name: collection, pressed: true })
-        );
-        yield* waitFor(page.getByRole("button", { name: sample }));
-        assert.equal(
-          yield* playwright(() => page.locator(".swatch").count()),
-          count,
-          collection
-        );
-      }
-
-      // The last preview stays in the bottom-right cell when filtering changes its position in the list.
-      const preview = page
-        .getByRole("button", { name: "Burning Orbit" })
-        .locator(".sample");
-
-      assert.equal(
-        yield* playwright(() =>
-          preview.evaluate(
-            (element) => getComputedStyle(element).backgroundPosition
-          )
-        ),
-        "100% 100%"
-      );
       yield* playwright(() => page.keyboard.press("Escape"));
       yield* playwright(() =>
         page.getByRole("dialog").waitFor({ state: "detached" })

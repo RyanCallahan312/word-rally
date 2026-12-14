@@ -81,6 +81,8 @@ const selectTheme = Effect.fn("E2E.selectTheme")(function* selectTheme(
   yield* waitFor(
     picker.getByRole("button", { name, exact: true, pressed: true })
   );
+  yield* click(host, "Clear");
+  yield* waitFor(picker.getByText("Pick more to shuffle", { exact: false }));
   yield* click(host, "Done");
 });
 

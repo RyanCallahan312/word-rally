@@ -15,8 +15,14 @@ import {
   Player,
   Receipt,
   Snapshot,
+  Theme,
 } from "../protocol/wire.ts";
-import type { PlayerData, OutcomeData } from "../protocol/wire.ts";
+import type {
+  PlayerData,
+  OutcomeData,
+  ThemeData,
+  ThemePoolData,
+} from "../protocol/wire.ts";
 import { Puzzle, RoundPuzzle, matchTiles, reveal } from "../puzzle/rack.ts";
 import type { PuzzleData } from "../puzzle/rack.ts";
 import { points, target } from "../scoring/points.ts";
@@ -63,6 +69,8 @@ const Discoveries = Schema.Array(Discovery).check(
 export const standings = {
   campaign: Command.cases.StartCampaign.fields.campaign,
   theme: Snapshot.fields.theme,
+  themes: Snapshot.fields.themes,
+  themeQueue: Schema.optionalKey(Schema.Array(Theme)),
   players: Roster,
   total: Schema.Int,
 };
@@ -173,6 +181,78 @@ export const award = (
   finder: string | null = null,
   value = 0
 ) => ({ outcome, finder, points: value });
+
+export const selectTheme = (
+  root: typeof Standings.Type,
+  {
+    theme,
+    themes,
+  }: Pick<typeof Command.cases.SetTheme.Type, "theme" | "themes">
+) => {
+  const single = { ...Struct.omit(root, ["themes", "themeQueue"]), theme };
+
+  return themes && themes.length > 1 ? { ...single, themes } : single;
+};
+
+// Why: A private unsigned word keeps FNV-1a and xorshift32 local to this plan.
+const shuffled = (themes: ThemePoolData, seed: string, current: ThemeData) => {
+  const word = new Uint32Array([0x81_1c_9d_c5]);
+  const value = () => Atomics.load(word, 0);
+
+  for (const byte of new TextEncoder().encode(seed)) {
+    Atomics.xor(word, 0, byte);
+    word[0] = Math.imul(value(), 0x01_00_01_93);
+  }
+
+  if (!value()) {
+    word[0] = 1;
+  }
+
+  const bag: [ThemeData, ...ThemeData[]] = [...themes];
+
+  const swap = (i: number, j: number) => {
+    const item = Arr.getUnsafe(bag, i);
+    bag[i] = Arr.getUnsafe(bag, j);
+    bag[j] = item;
+  };
+
+  for (let i = bag.length - 1; i > 0; i -= 1) {
+    Atomics.xor(word, 0, value() * 2 ** 13);
+    Atomics.xor(word, 0, Math.floor(value() / 2 ** 17));
+    Atomics.xor(word, 0, value() * 2 ** 5);
+    swap(i, Math.floor((value() / 2 ** 32) * (i + 1)));
+  }
+
+  if (bag[0] === current) {
+    swap(0, 1);
+  }
+
+  return bag;
+};
+
+export const drawTheme = (
+  root: typeof Standings.Type,
+  level: number,
+  now: DateTime.Utc
+) => {
+  const { themes, themeQueue = [] } = root;
+
+  if (!themes || themes.length < 2) {
+    return root;
+  }
+
+  const current = root.theme ?? "classic";
+  const queue = themeQueue.filter((id) => themes.includes(id));
+  const seed = `${root.campaign}:${level}:${DateTime.toEpochMillis(now)}:${current}`;
+
+  const [theme, ...rest] = Arr.isArrayNonEmpty(queue)
+    ? queue
+    : shuffled(themes, seed, current);
+
+  const next = { ...Struct.omit(root, ["themeQueue"]), theme };
+
+  return rest.length ? { ...next, themeQueue: rest } : next;
+};
 
 export const begin = (
   now: DateTime.Utc,

@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
 import { lobby, snapshot } from "@starter/core/game";
-import { Code, Command, Theme } from "@starter/core/protocol";
+import { Code, Command, Receipt, Theme } from "@starter/core/protocol";
+import type { ThemeData, ThemePoolData } from "@starter/core/protocol";
 import { DateTime, Deferred, Effect, Fiber, MutableList } from "effect";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Story } from "effect/ui/testing";
 
 import { Game } from "../src/room/app.ts";
 import { Msg } from "../src/room/model.ts";
 import { Send, Signal, Sent } from "../src/room/session.ts";
 import { scene } from "../src/theme/scene.ts";
-import { choices } from "../src/theme/styles.ts";
+import { dimensional, isAnime } from "../src/theme/styles.ts";
 import { present, themeSubscription } from "../src/theme/surface.ts";
 
 const props = {
@@ -64,6 +66,39 @@ it.effect(
     })
 );
 
+it.effect(
+  "changing just the pool sends a command once the selection differs",
+  () =>
+    Effect.gen(function* selection() {
+      const host = yield* Story.make(Game, props);
+
+      const current = {
+        ...board,
+        theme: "classic",
+        themes: Theme.literals,
+      } as const;
+
+      host
+        .loaded(
+          "room",
+          Signal.Board({ code, board: current, player: null, time: 0 })
+        )
+        .send(Msg.SetTheme({ theme: "classic", themes: [...Theme.literals] }))
+        .expectExact()
+        .send(Msg.SetTheme({ theme: "classic" }))
+        .expectExact(
+          Send.make({
+            action: Command.cases.SetTheme.make({
+              id: "test.1",
+              campaign: "day",
+              theme: "classic",
+            }),
+          })
+        )
+        .resolve(Send, Sent.Sent({ id: "test.1", ok: true }));
+    })
+);
+
 it.effect("a guest cannot open settings or send a theme command", () =>
   Effect.gen(function* player() {
     const phone = yield* Story.make(Game, props);
@@ -71,6 +106,7 @@ it.effect("a guest cannot open settings or send a theme command", () =>
       .loaded("room", Signal.Board({ code, board, player: "June", time: 0 }))
       .send(Msg.Settings({ open: true }))
       .send(choice)
+      .send(Msg.SetTheme({ theme: "classic", themes: Theme.literals }))
       .expectExact();
     assert.equal(phone.model.settings, false);
     assert.equal(phone.model.sequence, 0);
@@ -124,45 +160,91 @@ it.effect("a late renderer cannot take over a newer theme", () =>
   })
 );
 
-it("the picker keeps the original IDs and volume boundaries across retired themes", () => {
-  assert.deepEqual(choices("01–20"), [
-    "01",
-    "02",
-    "04",
-    "05",
-    "07",
-    "14",
-    "17",
-    "18",
-    "20",
-  ]);
-  assert.deepEqual(choices("21–40"), [
-    "22",
-    "26",
-    "27",
-    "32",
-    "33",
-    "37",
-    "40",
-  ]);
-  assert.deepEqual(choices("41–60"), ["41", "49"]);
-  assert.deepEqual(choices("Anime"), ["61", "62", "63", "64", "65"]);
-  assert.deepEqual(choices("All"), Theme.literals);
-  assert.deepEqual(
-    [
-      "classic",
-      ...choices("01–20"),
-      ...choices("21–40"),
-      ...choices("41–60"),
-      ...choices("Anime"),
-    ],
-    Theme.literals
-  );
-});
+const button = (name: string) => HtmlLocator.role("button", { name });
 
-it("the Story and 3D filters include the retained designs across all volumes", () => {
-  assert.deepEqual(choices("Story"), ["41", "49", ...choices("Anime")]);
-  assert.deepEqual(choices("3D"), [
+it.effect(
+  "toggles previews in catalog order and keeps at least one selected",
+  () =>
+    Effect.gen(function* picker() {
+      let sequence = 0;
+      const host = yield* HtmlScene.make(Game, props);
+      host
+        .loaded("room", Signal.Board({ code, board, player: null, time: 0 }))
+        .click(button("Settings"))
+        .click(button("Classic"))
+        .expectExact();
+
+      const choose = (
+        name: string,
+        theme: ThemeData,
+        themes?: ThemePoolData
+      ) => {
+        sequence += 1;
+        const id = `test.${sequence}`;
+        const selection = themes ? { theme, themes } : { theme };
+
+        host
+          .click(button(name))
+          .expectExact(
+            Send.make({
+              action: Command.cases.SetTheme.make({
+                id,
+                campaign: "day",
+                ...selection,
+              }),
+            })
+          )
+          .resolve(Send, Sent.Sent({ id, ok: true }))
+          .loaded(
+            "room",
+            Signal.Board({
+              code,
+              board: {
+                ...board,
+                ...selection,
+                revision: sequence + 1,
+              },
+              player: null,
+              time: 0,
+            })
+          )
+          .loaded(
+            "room",
+            Signal.Answer({
+              receipt: Receipt.make({
+                id,
+                outcome: "OK",
+                points: 0,
+                finder: null,
+                revision: sequence + 1,
+              }),
+            })
+          );
+      };
+
+      choose("Kraken Cove", "40", ["classic", "40"]);
+      choose("Turbo Nights", "02", ["classic", "02", "40"]);
+      choose("Classic", "02", ["02", "40"]);
+      choose("Turbo Nights", "40");
+      host.click(button("Kraken Cove")).expectExact();
+      choose("Select all", "40", Theme.literals);
+      host.expect(button("Select all")).toBeAbsent();
+      choose("Clear", "40");
+      host.expect(button("Clear")).toBeAbsent();
+      host.click(button("Done"));
+      host.expect(button("Done")).toBeAbsent();
+    })
+);
+
+it("keeps the last sprite row and 3D badges aligned with retained themes", () => {
+  assert.deepEqual(Theme.literals.filter(isAnime), [
+    "61",
+    "62",
+    "63",
+    "64",
+    "65",
+  ]);
+  assert.deepEqual(Theme.literals.filter(dimensional), [
     "22",
     "26",
     "27",

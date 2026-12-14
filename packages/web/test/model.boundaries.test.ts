@@ -70,7 +70,6 @@ it("starts without a seat and only admits a normalized valid nickname and code",
     online: false,
     help: false,
     settings: false,
-    collection: "All",
   });
 
   for (const invalid of ["abc", "PING", "1XYZ", "QWERZ"]) {
@@ -133,6 +132,10 @@ it("requires complete room state, seat, command and UI event payloads", () => {
   const tap = Msg.Tap({ id: 4, face: "T" });
   const sent = Sent.Sent({ id: "guess", ok: true });
 
+  assert.ok(
+    Schema.is(Msg)(Msg.SetTheme({ theme: "01", themes: ["classic", "01"] }))
+  );
+
   const invalid = [
     Struct.omit(Msg.Code({ value: code }), ["value"]),
     Struct.omit(Msg.Name({ value: "June" }), ["value"]),
@@ -141,6 +144,8 @@ it("requires complete room state, seat, command and UI event payloads", () => {
     Struct.omit(Msg.Received({ signal: Signal.Connecting() }), ["signal"]),
     { ...Msg.SetTheme({ theme: "04" }), theme: "03" },
     { ...Msg.SetTheme({ theme: "37" }), theme: "36" },
+    { ...Msg.SetTheme({ theme: "01" }), themes: [] },
+    { ...Msg.SetTheme({ theme: "01" }), themes: ["01", "01"] },
     Struct.omit(tap, ["id"]),
     Struct.omit(tap, ["face"]),
     Struct.omit(sent, ["id"]),

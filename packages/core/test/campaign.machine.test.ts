@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "@effect/vitest";
 import { Machine } from "@typeonce/effect-machine";
 import { MachineTest } from "@typeonce/effect-machine/testing";
-import { DateTime, Effect, Equal, Schema } from "effect";
+import { DateTime, Effect, Equal, Schema, Struct } from "effect";
 import { expect } from "vitest";
 
 import * as Game from "../src/game/campaign.ts";
@@ -34,6 +34,7 @@ const submit = (player: string, word: string) =>
 
 const events = [
   Events.SetTheme({ theme: "01" }),
+  Events.SetTheme({ theme: "40", themes: ["01", "40"] }),
   Events.StartCampaign({ now: dealt, deck }),
   Events.StartCampaign({ now: dealt, deck: [] }),
   Events.Wake({ now: open }),
@@ -61,11 +62,29 @@ const invariants = [
   ),
   law.step(
     "changing theme preserves the board, clock, roster and points",
-    ({ event, before, after }) =>
-      "theme" in event
-        ? Equal.equals(before.state, after.state) &&
-          Equal.equals({ ...before.value, theme: event.theme }, after.value)
-        : before.value.theme === after.value.theme
+    ({ event, before, after }) => {
+      if ("theme" in event) {
+        return (
+          Equal.equals(before.state, after.state) &&
+          Equal.equals(
+            {
+              ...Struct.omit(before.value, ["themes", "themeQueue"]),
+              ...Struct.pick(event, ["theme", "themes"]),
+            },
+            after.value
+          )
+        );
+      }
+
+      const draw =
+        before.value.themes &&
+        before.state.path !== "Countdown" &&
+        after.state.path === "Countdown";
+
+      return draw
+        ? before.value.theme !== after.value.theme
+        : before.value.theme === after.value.theme;
+    }
   ),
   law.step(
     "a replay changes campaign identity",
@@ -128,6 +147,7 @@ it.effect(
       const report = yield* MachineTest.check(Campaign, {
         input,
         events,
+        limits: { maxTransitions: 8192 },
         invariants,
       });
 
@@ -160,6 +180,166 @@ const restore = (state: Game.State) =>
   Schema.encodeEffect(persisted)(state).pipe(
     Effect.flatMap(Schema.decodeEffect(persisted))
   );
+
+const pool = ["classic", "01", "40"] as const;
+
+const multi = Command.cases.SetTheme.make({
+  ...fields,
+  theme: "40",
+  themes: pool,
+});
+
+it.effect(
+  "draws each theme once per bag across levels, restores and replays",
+  () =>
+    Effect.gen(function* shuffle() {
+      const initial = Game.lobby(campaign, players);
+      const denied = yield* Game.decide(initial, "June", multi, dealt);
+      assert.equal(denied.outcome, "Wrong role");
+      assert.deepEqual(denied.state, initial);
+
+      const chosen = yield* Game.decide(initial, null, multi, dealt);
+      let game = chosen.state;
+      const seen = [];
+
+      for (const successor of ["night", "dawn", "noon"]) {
+        const request = { ...fields, campaign: game.campaign };
+        const deal = Command.cases.StartCampaign.make(request);
+        const first = yield* Game.decide(game, null, deal, dealt, deck);
+        assert.deepEqual(
+          first,
+          yield* Game.decide(game, null, deal, dealt, deck)
+        );
+        assert.equal(first.state.phase, "Countdown");
+        assert.notEqual(first.state.theme, game.theme);
+        seen.push(first.state.theme);
+
+        const board = Game.snapshot(first.state, 1, dealt);
+        assert.deepEqual(board.themes, pool);
+        assert.ok(!("themeQueue" in board));
+        game = yield* restore(first.state);
+        assert.deepEqual(game, first.state);
+
+        const current = { ...request, round: board.round };
+
+        for (const word of ["ORANGES", "SON"]) {
+          const command = Command.cases.SubmitGuess.make({ ...current, word });
+          game = (yield* Game.decide(game, "June", command, open)).state;
+        }
+
+        const second = yield* Game.decide(
+          game,
+          null,
+          Command.cases.NextLevel.make(current),
+          end
+        );
+
+        assert.equal(second.state.phase, "Countdown");
+        assert.notEqual(second.state.theme, game.theme);
+        seen.push(second.state.theme);
+
+        const final = yield* Game.advance(
+          second.state,
+          DateTime.makeUnsafe(171_000)
+        );
+
+        const again = Command.cases.PlayAgain.make(request);
+
+        const fresh = yield* Game.decide(
+          yield* restore(final),
+          null,
+          again,
+          end,
+          [],
+          successor
+        );
+
+        assert.equal(fresh.state.phase, "Lobby");
+        assert.deepEqual(fresh.state.themes, pool);
+        assert.equal(fresh.state.theme, second.state.theme);
+        assert.deepEqual(fresh.state.themeQueue, second.state.themeQueue);
+        game = fresh.state;
+      }
+
+      assert.deepEqual(new Set(seen.slice(0, 3)), new Set(pool));
+      assert.deepEqual(new Set(seen.slice(3)), new Set(pool));
+      assert.ok(!("themeQueue" in game));
+    })
+);
+
+it.effect(
+  "preserves a partial bag on departure and expiry and discards it on a new selection",
+  () =>
+    Effect.gen(function* resetBag() {
+      const room = Game.lobby(campaign, players);
+      const selected = yield* Game.decide(room, null, multi, dealt);
+
+      const { state } = yield* Game.decide(
+        selected.state,
+        null,
+        start,
+        dealt,
+        deck
+      );
+
+      assert.equal(state.themeQueue?.length, 2);
+      const leave = Command.cases.Leave.make(fields);
+      const departed = yield* Game.decide(state, "June", leave, dealt);
+
+      for (const saved of [departed.state, yield* Game.expire(state)]) {
+        assert.deepEqual(saved.themes, pool);
+        assert.equal(saved.theme, state.theme);
+        assert.deepEqual(saved.themeQueue, state.themeQueue);
+      }
+
+      const changed = yield* Game.decide(state, null, multi, dealt);
+      assert.ok(!("themeQueue" in changed.state));
+
+      for (const command of [
+        Command.cases.SetTheme.make({ ...fields, theme: "01" }),
+        Command.cases.SetTheme.make({ ...fields, theme: "01", themes: ["01"] }),
+      ]) {
+        const single = yield* Game.decide(state, null, command, dealt);
+        const fixed = yield* Game.decide(room, null, start, dealt, deck);
+        assert.deepEqual(single.state, { ...fixed.state, theme: "01" });
+      }
+    })
+);
+
+it.effect(
+  "migrates retired IDs in the pool and unplayed queue only on saved-room decode",
+  () =>
+    Effect.gen(function* migrate() {
+      const read = Schema.decodeUnknownEffect(Game.GameState);
+      const room = Game.lobby(campaign, players);
+
+      const restored = yield* read({
+        ...room,
+        theme: "01",
+        themes: ["01", "03", "80", "40"],
+        themeQueue: ["80", "03", "07", "40"],
+      });
+
+      assert.deepEqual(restored, {
+        ...room,
+        theme: "01",
+        themes: ["01", "classic", "40"],
+        themeQueue: ["classic", "40"],
+      });
+
+      const collapsed = yield* read({
+        ...room,
+        theme: "80",
+        themes: ["03", "80"],
+        themeQueue: ["03"],
+      });
+
+      assert.deepEqual(collapsed, { ...room, theme: "classic" });
+      const fixed = yield* Game.decide(collapsed, null, start, dealt, deck);
+      assert.equal(fixed.state.theme, "classic");
+      assert.ok(!("themes" in fixed.state));
+    })
+);
 
 it.effect(
   "the host can restyle every live phase and replay retains the final choice",
@@ -195,6 +375,12 @@ it.effect(
         [final, end, "Final"],
       ] as const) {
         assert.equal(game.phase, phase);
+        const selected = yield* Game.decide(game, null, multi, now);
+        assert.deepEqual(yield* restore(selected.state), {
+          ...game,
+          theme: "40",
+          themes: pool,
+        });
         const choice = yield* Game.decide(game, null, choose, now);
         assert.equal(choice.outcome, "OK");
         const restored = yield* restore(choice.state);

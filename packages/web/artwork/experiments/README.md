@@ -4,7 +4,9 @@ The host can choose Classic or 23 numbered themes. IDs stay stable when a theme 
 
 ## Playing a theme
 
-Run `bun run dev`, host a game and open **Settings** on the shared screen. Choose a preview to update every browser in the room. Classic restores the original design. The room saves your choice across levels, replays and reconnects.
+Run `bun run dev`, host a game and open **Settings** on the shared screen. All 24 themes appear in one grid. Select a preview to add it and show it immediately to everyone. With multiple themes selected, each round draws a new theme. Every selected theme appears once before the next shuffle, with no back-to-back repeats. The room remembers the selection and remaining order across replays and reconnects.
+
+Select a checked preview to remove it. **Select all** adds every theme, and **Clear** keeps only the current one. To restore the original design, leave only **Classic** selected.
 
 The [web build](../../src/build.ts) bundles the artwork and shared styles into one stylesheet per numbered theme. The [selector](../../src/theme/picker.ts) displays [themes.webp](themes.webp), a five-column sheet of 256 × 144 previews starting with Classic, with the final row reserved for Anime. The browser loads the active theme and releases it on a switch or room exit.
 
@@ -49,7 +51,7 @@ Both themes use dimensional letter tiles and react to scoring. The references be
 
 ## Anime
 
-Select **Anime** in Settings for the five illustrated designs or **Story** to include both themes from 41–60. The [room renderer](../../src/room/app.ts) derives the current scene from the [round score and target](../../src/theme/scene.ts). The host and phones see the opening at zero points, the first change on scoring, then a new scene at 50%, 100% and 150% of the goal. A big word can jump straight to a later scene. Each new round starts over. Reconnecting or switching themes restores the scene for the current score.
+The five illustrated designs below, Moonrail and Afterimage change as players score. The [room renderer](../../src/room/app.ts) derives the current scene from the [round score and target](../../src/theme/scene.ts). The host and phones see the opening at zero points, the first change on scoring, then a new scene at 50%, 100% and 150% of the goal. A big word can jump straight to a later scene. Each new round starts over. Reconnecting or switching themes restores the scene for the current score.
 
 Themes 61–65 each use a four-panel WebP storyboard with a first-score effect. Only the selected theme loads its full-size artwork. With reduced motion enabled, the scene changes still appear without animated transitions.
 

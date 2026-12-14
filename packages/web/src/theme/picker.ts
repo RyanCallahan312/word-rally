@@ -1,11 +1,11 @@
 import { Theme } from "@starter/core/protocol";
-import type { ThemeData } from "@starter/core/protocol";
+import type { ThemeData, ThemePoolData } from "@starter/core/protocol";
 import { Array as Arr } from "effect";
 import { Button } from "effect/ui/kit";
 
 import { Msg } from "../room/model.ts";
 import type { UI } from "../room/model.ts";
-import { choices, Collection, dimensional } from "./styles.ts";
+import { dimensional, isAnime } from "./styles.ts";
 
 const names = {
   "14": "Clubhouse",
@@ -41,7 +41,7 @@ export const prism = (h: UI) =>
     .children(h.i(), h.i(), h.i(), h.i(), h.i());
 
 // Invariant: Anime occupies the last row of the preview sheet, even with gaps in earlier rows.
-const animePreviews: readonly ThemeData[] = choices("Anime");
+const animePreviews: readonly ThemeData[] = Theme.literals.filter(isAnime);
 
 const sample = (id: ThemeData) => {
   const columns = 5;
@@ -57,14 +57,46 @@ const sample = (id: ThemeData) => {
   };
 };
 
-const option = (h: UI, id: ThemeData, selected: boolean, busy: boolean) =>
-  Button(h, { onPress: Msg.SetTheme({ theme: id }) })
+const toggle = (active: ThemeData, selected: ThemePoolData, id: ThemeData) => {
+  const removing = selected.includes(id);
+
+  const themes = Theme.literals.filter((theme) =>
+    theme === id ? !removing : selected.includes(theme)
+  );
+
+  if (!Arr.isArrayNonEmpty(themes)) {
+    return Msg.SetTheme({ theme: active });
+  }
+
+  const remaining = active === id ? themes[0] : active;
+
+  return Msg.SetTheme({ theme: removing ? remaining : id, themes });
+};
+
+const pending = (busy: boolean) => ({
+  disabled: busy,
+  focusableWhenDisabled: true,
+});
+
+const option = (
+  h: UI,
+  id: ThemeData,
+  active: ThemeData,
+  selected: ThemePoolData,
+  busy: boolean
+) => {
+  const current = selected.length > 1 && id === active;
+
+  return Button(h, {
+    props: pending(busy),
+    onPress: toggle(active, selected, id),
+  })
     .key(id)
     .class("swatch")
     .attrs({
       "aria-label": names[id],
-      "aria-pressed": selected ? "true" : "false",
-      "aria-disabled": busy ? "true" : "false",
+      "aria-pressed": selected.includes(id) ? "true" : "false",
+      "data-active": current ? "true" : "false",
     })
     .children(
       h.span
@@ -72,53 +104,67 @@ const option = (h: UI, id: ThemeData, selected: boolean, busy: boolean) =>
         .style(sample(id))
         .attr("aria-hidden", "true")
         .children(
-          dimensional(id) ? h.span.class("depth-badge").children("3D") : null
+          dimensional(id) ? h.span.class("depth-badge").children("3D") : null,
+          current ? h.span.class("now-badge").children("Now") : null
         ),
       h.span.class("theme-name").children(names[id])
     );
-
-const filters = (h: UI, current: typeof Collection.Type) =>
-  h.div
-    .class("collections")
-    .attrs({ role: "group", "aria-label": "Theme collection" })
-    .children(
-      Collection.literals.map((collection) =>
-        Button(h, { onPress: Msg.FilterThemes({ collection }) })
-          .key(collection)
-          .attr("aria-pressed", collection === current ? "true" : "false")
-          .children(collection)
-      )
-    );
+};
 
 export const settings = (
   h: UI,
   active: ThemeData,
-  busy: boolean,
-  collection: typeof Collection.Type
+  selected: ThemePoolData,
+  busy: boolean
 ) =>
   h.dialog
     .modal(true)
     .attrs({ id: "room-settings", "aria-labelledby": "settings-title" })
     .on("cancel", Msg.Settings({ open: false }))
     .children(
-      h.div
-        .class("settings-bar")
-        .children(
-          h.div(
-            h.h2.attr("id", "settings-title").children("Room theme"),
-            h.p
-              .attr("aria-live", "polite")
-              .children(names[active], " · Applies to everyone")
-          ),
-          h.lazy(filters, collection),
-          Button(h, { onPress: Msg.Settings({ open: false }) }).children("Done")
+      h.div.class("settings-bar").children(
+        h.div(
+          h.h2.attr("id", "settings-title").children("Room theme"),
+          h.p
+            .attr("aria-live", "polite")
+            .children(
+              selected.length === 1
+                ? `${names[active]} · Pick more to shuffle each round`
+                : [
+                    `${selected.length} themes · Shuffles each round · `,
+                    h.span(`Now: ${names[active]}`),
+                  ]
+            )
         ),
+        h.div.class("settings-actions").children(
+          selected.length < Theme.literals.length
+            ? Button(h, {
+                props: pending(busy),
+                onPress: Msg.SetTheme({
+                  theme: active,
+                  themes: Theme.literals,
+                }),
+              })
+                .key("all")
+                .children("Select all")
+            : null,
+          selected.length > 1
+            ? Button(h, {
+                props: pending(busy),
+                onPress: Msg.SetTheme({ theme: active }),
+              })
+                .key("clear")
+                .children("Clear")
+            : null,
+          Button(h, { onPress: Msg.Settings({ open: false }) })
+            .key("done")
+            .class("done")
+            .children("Done")
+        )
+      ),
       h.div
-        .key(collection)
         .class("theme-grid")
         .children(
-          Arr.map((id: ThemeData) => h.lazy(option, id, id === active, busy))(
-            choices(collection)
-          )
+          Theme.literals.map((id) => option(h, id, active, selected, busy))
         )
     );

@@ -11,7 +11,7 @@ import {
   Struct,
   pipe,
 } from "effect";
-import type { Predicate } from "effect";
+import type { Predicate, Types } from "effect";
 
 import { Command, Receipt, Snapshot, Theme } from "../protocol/wire.ts";
 import type { CommandData, PlayerData } from "../protocol/wire.ts";
@@ -52,7 +52,59 @@ const savedTheme = Schema.Union([
 const standings = {
   ...currentStandings,
   theme: Schema.optionalKey(savedTheme),
+  themes: Schema.optionalKey(Schema.NonEmptyArray(savedTheme)),
+  themeQueue: Schema.optionalKey(Schema.Array(savedTheme)),
 };
+
+// Compat: Retiring several IDs may merge distinct entries into Classic, even mid-bag.
+type SavedStandings = Schema.Struct.Type<typeof standings>;
+
+const normalizeThemes = <A extends SavedStandings>(game: A): A => {
+  if (!game.themes && !game.themeQueue) {
+    return game;
+  }
+
+  const restored: Types.Mutable<A> = { ...game };
+  delete restored.themes;
+  delete restored.themeQueue;
+
+  if (game.themes) {
+    const pool = Arr.dedupe(game.themes);
+
+    const theme =
+      game.theme && pool.includes(game.theme) ? game.theme : pool[0];
+
+    restored.theme = theme;
+
+    if (pool.length > 1) {
+      restored.themes = pool;
+    }
+
+    const queue = Arr.dedupe(game.themeQueue ?? []).filter(
+      (id) => id !== theme && pool.includes(id)
+    );
+
+    if (queue.length) {
+      restored.themeQueue = queue;
+    }
+  }
+
+  return restored;
+};
+
+const restoreThemes = <
+  S extends Schema.Top & { readonly Type: SavedStandings },
+>(
+  schema: S
+) =>
+  schema.pipe(
+    Schema.decode(
+      SchemaTransformation.transform({
+        decode: normalizeThemes<S["Type"]>,
+        encode: Fn.identity,
+      })
+    )
+  );
 
 const phase = <P extends string>(name: P) =>
   Schema.Struct({ phase: Schema.tag(name), ...standings, ...round }).check(
@@ -61,34 +113,44 @@ const phase = <P extends string>(name: P) =>
   );
 
 export const GameState = Schema.Union([
-  Schema.Struct({ phase: Schema.tag("Lobby"), ...standings }).check(
-    Schema.makeFilter(
-      ({ total, players }) =>
-        total === 0 &&
-        pipe(
-          players,
-          Arr.every((p) => p.points === 0 && p.finds === 0)
-        )
+  Schema.Struct({ phase: Schema.tag("Lobby"), ...standings })
+    .check(
+      Schema.makeFilter(
+        ({ total, players }) =>
+          total === 0 &&
+          pipe(
+            players,
+            Arr.every((p) => p.points === 0 && p.finds === 0)
+          )
+      )
     )
-  ),
-  phase("Countdown").check(
-    Schema.makeFilter(
-      ({ finds, puzzle }) =>
-        Arr.isReadonlyArrayEmpty(finds) && Schema.is(Puzzle)(puzzle)
+    .pipe(restoreThemes),
+  phase("Countdown")
+    .check(
+      Schema.makeFilter(
+        ({ finds, puzzle }) =>
+          Arr.isReadonlyArrayEmpty(finds) && Schema.is(Puzzle)(puzzle)
+      )
     )
-  ),
-  phase("Playing").check(
-    Schema.makeFilter(
-      ({ finds, puzzle }) => finds.length < puzzle.answers.length
+    .pipe(restoreThemes),
+  phase("Playing")
+    .check(
+      Schema.makeFilter(
+        ({ finds, puzzle }) => finds.length < puzzle.answers.length
+      )
     )
-  ),
-  phase("Results").check(Schema.makeFilter(canAdvance)),
-  phase("Final").check(Schema.makeFilter((game) => !canAdvance(game))),
-  Schema.Struct({ phase: Schema.tag("Expired"), ...standings }).check(
-    Schema.makeFilter(
-      ({ total, players }) => total === 0 && Arr.isReadonlyArrayEmpty(players)
+    .pipe(restoreThemes),
+  phase("Results").check(Schema.makeFilter(canAdvance)).pipe(restoreThemes),
+  phase("Final")
+    .check(Schema.makeFilter((game) => !canAdvance(game)))
+    .pipe(restoreThemes),
+  Schema.Struct({ phase: Schema.tag("Expired"), ...standings })
+    .check(
+      Schema.makeFilter(
+        ({ total, players }) => total === 0 && Arr.isReadonlyArrayEmpty(players)
+      )
     )
-  ),
+    .pipe(restoreThemes),
 ]).pipe(Schema.toTaggedUnion("phase"));
 
 export type State = typeof GameState.Type;
@@ -201,7 +263,8 @@ export const decide = Effect.fnUntraced(function* decide(
   }
 
   return yield* Command.match(command, {
-    SetTheme: ({ theme }) => plan(current, Events.SetTheme({ theme })),
+    SetTheme: (choice) =>
+      plan(current, Events.SetTheme(Struct.pick(choice, ["theme", "themes"]))),
     Leave: () =>
       plan(
         current,
@@ -259,7 +322,14 @@ export const snapshot = (game: State, revision: number, now: DateTime.Utc) => {
   const info = {
     revision,
     now: DateTime.toEpochMillis(now),
-    ...Struct.pick(game, ["campaign", "phase", "players", "theme", "total"]),
+    ...Struct.pick(game, [
+      "campaign",
+      "phase",
+      "players",
+      "theme",
+      "themes",
+      "total",
+    ]),
   };
 
   if (!inRound(game)) {

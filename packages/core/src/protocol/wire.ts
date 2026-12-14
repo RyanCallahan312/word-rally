@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array as Arr, Schema } from "effect";
 
 export const Code = Schema.String.check(
   Schema.isPattern(/^(?!PING)[A-Z]{4}$/u)
@@ -87,24 +87,47 @@ export const Theme = Schema.Literals([
 
 export type ThemeData = typeof Theme.Type;
 
+export const ThemePool = Schema.NonEmptyArray(Theme).check(
+  Schema.makeFilter((items) => Arr.dedupe(items).length === items.length, {
+    message: "Selected themes must be unique",
+  })
+);
+
+export type ThemePoolData = typeof ThemePool.Type;
+
+const selection = {
+  theme: Schema.optionalKey(Theme),
+  themes: Schema.optionalKey(ThemePool),
+};
+
+const includesActive = Schema.makeFilter<Schema.Struct.Type<typeof selection>>(
+  ({ theme, themes }) =>
+    !themes || (theme !== undefined && Arr.contains(themes, theme)),
+  { message: "Selected themes must include the active theme" }
+);
+
 const fields = {
   version: Version,
   id: Identifier,
   campaign: Identifier,
 };
 
-export const Command = Schema.TaggedUnion({
-  StartCampaign: fields,
-  SetTheme: { ...fields, theme: Theme },
-  NextLevel: { ...fields, round: RoundId },
-  PlayAgain: fields,
-  SubmitGuess: {
+export const Command = Schema.Union([
+  Schema.TaggedStruct("StartCampaign", fields),
+  Schema.TaggedStruct("SetTheme", {
+    ...fields,
+    theme: Theme,
+    themes: selection.themes,
+  }).check(includesActive),
+  Schema.TaggedStruct("NextLevel", { ...fields, round: RoundId }),
+  Schema.TaggedStruct("PlayAgain", fields),
+  Schema.TaggedStruct("SubmitGuess", {
     ...fields,
     round: RoundId,
     word: Schema.String.check(Schema.isMaxLength(24)),
-  },
-  Leave: fields,
-});
+  }),
+  Schema.TaggedStruct("Leave", fields),
+]).pipe(Schema.toTaggedUnion("_tag"));
 
 export type CommandData = typeof Command.Type;
 
@@ -179,7 +202,7 @@ export const Snapshot = Schema.TaggedStruct("RoomSnapshot", {
   now: Schema.Int,
   campaign: Identifier,
   // Compat: v1 rooms and snapshots without a theme use classic.
-  theme: Schema.optionalKey(Theme),
+  ...selection,
   round: RoundId,
   phase: Phase,
   level: Schema.Int,
@@ -192,7 +215,7 @@ export const Snapshot = Schema.TaggedStruct("RoomSnapshot", {
   target: Schema.Int,
   score: Schema.Int,
   total: Schema.Int,
-});
+}).check(includesActive);
 
 export type SnapshotData = typeof Snapshot.Type;
 

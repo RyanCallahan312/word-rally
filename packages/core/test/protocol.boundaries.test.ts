@@ -17,6 +17,7 @@ import {
   Receipt,
   Snapshot,
   Theme,
+  ThemePool,
   admitJson,
   commandJson,
   messageJson,
@@ -238,6 +239,26 @@ it("accepts only the curated themes and preserves their original identifiers", (
   }
 });
 
+it("accepts only unique nonempty pools containing the active command theme", () => {
+  const read = Schema.decodeOption(commandJson);
+  const choice = Command.cases.SetTheme.make({ ...fields, theme: "40" });
+
+  for (const themes of [["40"], ["01", "40"], Theme.literals]) {
+    assert.ok(Schema.is(ThemePool)(themes));
+    const command = { ...choice, themes };
+    assert.deepEqual(read(json(command)), Option.some(command));
+  }
+
+  for (const themes of [[], ["40", "40"], ["40", "80"]]) {
+    assert.ok(!Schema.is(ThemePool)(themes));
+    assert.ok(Option.isNone(read(json({ ...choice, themes }))));
+  }
+
+  assert.ok(
+    Option.isNone(read(json({ ...choice, themes: ["classic", "01"] })))
+  );
+});
+
 it("preserves every required field of results and snapshots across the JSON boundary", () => {
   const receipt = Receipt.make({
     version: 1,
@@ -304,6 +325,8 @@ it("preserves every required field of results and snapshots across the JSON boun
   const read = Schema.decodeOption(messageJson);
   const themed = { ...snapshot, theme: "40" };
   assert.deepEqual(read(json(themed)), Option.some(themed));
+  const pool = { ...themed, themes: ["classic", "40"] };
+  assert.deepEqual(read(json(pool)), Option.some(pool));
 
   for (const frame of [
     { ...receipt, revision: 1.2 },
@@ -311,6 +334,10 @@ it("preserves every required field of results and snapshots across the JSON boun
     { ...snapshot, phase: "Unknown" },
     { ...snapshot, theme: "03" },
     { ...snapshot, theme: "81" },
+    { ...themed, themes: [] },
+    { ...themed, themes: ["40", "40"] },
+    { ...themed, themes: ["01"] },
+    { ...snapshot, themes: ["01", "40"] },
     { ...snapshot, players: [{ ...player, online: 1 }] },
     { ...snapshot, tiles: [{ ...tile, value: 0.1 }] },
     { ...snapshot, slots: [{ ...slot, finder: "" }] },

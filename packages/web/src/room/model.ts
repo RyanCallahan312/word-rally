@@ -6,6 +6,7 @@ import {
   Phase,
   Snapshot,
   Theme,
+  ThemePool,
   Tile,
 } from "@starter/core/protocol";
 import type { ReceiptData, SnapshotData } from "@starter/core/protocol";
@@ -24,7 +25,6 @@ import { UiSchema, UiStruct } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { Draft, fresh } from "../player/draft.ts";
-import { Collection } from "../theme/styles.ts";
 import { Entry } from "./admission.ts";
 import { Sent, Signal } from "./session.ts";
 
@@ -52,7 +52,6 @@ export const Model = Schema.Struct({
   offset: Schema.Int,
   help: Schema.Boolean,
   settings: Schema.Boolean,
-  collection: Collection,
 });
 
 export type State = typeof Model.Type;
@@ -82,7 +81,6 @@ export const initial = ({ code, restore }: typeof Props.Type): State => ({
   online: false,
   help: false,
   settings: false,
-  collection: "All",
 });
 
 export const Msg = UiSchema.TaggedEnum({
@@ -93,8 +91,7 @@ export const Msg = UiSchema.TaggedEnum({
   Host: {},
   Help: {},
   Settings: { open: Schema.Boolean },
-  FilterThemes: { collection: Collection },
-  SetTheme: { theme: Theme },
+  SetTheme: { theme: Theme, themes: Schema.optionalKey(ThemePool) },
   StartCampaign: {},
   NextLevel: {},
   PlayAgain: {},

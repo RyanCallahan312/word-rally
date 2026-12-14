@@ -1,6 +1,6 @@
 import { Command } from "@starter/core/protocol";
 import type { CommandData, SnapshotData } from "@starter/core/protocol";
-import { Array as Arr, Boolean as Bool, Clock, Stream } from "effect";
+import { Array as Arr, Boolean as Bool, Clock, Equal, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Subscription, UiStruct } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -88,17 +88,27 @@ const send = (make: (data: ReturnType<typeof fields>) => CommandData) =>
 const changeTheme = App.update(($, msg) => {
   const { player, board } = $.model;
 
+  if (!Msg.guards.SetTheme(msg) || player !== null || !board) {
+    return $.model;
+  }
+
+  const { theme, themes } = msg;
+  const pool = themes && themes.length > 1 ? themes : undefined;
+
   if (
-    !Msg.guards.SetTheme(msg) ||
-    player !== null ||
-    (board?.theme ?? "classic") === msg.theme
+    (board.theme ?? "classic") === theme &&
+    Equal.equals(board.themes, pool)
   ) {
     return $.model;
   }
 
-  return send(({ id, campaign }) =>
-    Command.cases.SetTheme.make({ id, campaign, theme: msg.theme })
-  )($, msg);
+  return send(({ id, campaign }) => {
+    const choice = { id, campaign, theme };
+
+    return Command.cases.SetTheme.make(
+      pool ? { ...choice, themes: pool } : choice
+    );
+  })($, msg);
 });
 
 const submit = App.update("SubmitGuess", ($) => {
@@ -142,11 +152,9 @@ export const Game = App.make({
     Host: ($) => host($.model),
     Join: ($) => join($.model),
     Help: ($) => $.evolve({ help: Bool.not }),
-    FilterThemes: ($, { collection }) => $.evolve({ collection }),
     Settings: ($, { open }) =>
       $.evolve({
         settings: open && $.model.player === null && $.model.board !== null,
-        collection: "All",
       }),
     SetTheme: changeTheme,
     Back: ($) => $.evolve({ joining: false, feedback: "", code: "" }),
@@ -244,7 +252,7 @@ export const Game = App.make({
           : display(h, s, s.board, h.props.origin),
         hasStory(current) ? h.lazy(stage) : null,
         s.settings && !s.player
-          ? h.lazy(settings, current, !canAct(s), s.collection)
+          ? h.lazy(settings, current, s.board.themes ?? [current], !canAct(s))
           : null
       );
   },
