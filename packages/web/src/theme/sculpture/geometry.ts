@@ -4,6 +4,7 @@ import {
   CatmullRomCurve3,
   Color,
   CylinderGeometry,
+  DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -18,6 +19,7 @@ import {
   Vector3,
 } from "three";
 import type { BufferGeometry, IUniform, Object3D } from "three";
+import { ParametricGeometry } from "three/addons/geometries/ParametricGeometry.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 type Paint = MeshBasicMaterial | MeshStandardMaterial;
@@ -169,6 +171,68 @@ export const createGeometry = (doc: Document) => {
     z: number,
     shine = 0
   ) => place(parent, new Mesh(geometry, surface(color, shine)), x, y, z);
+
+  const flat = (color: number) =>
+    cached(materials, `ink:${color}`, () => new MeshBasicMaterial({ color }));
+
+  const glow = (parent: Object3D, color: number, w: number, h: number) => {
+    const paint = cached(materials, `glow:${color}`, () => {
+      const pad = doc.createElement("canvas");
+      pad.width = 128;
+      pad.height = 128;
+      const context = pad.getContext("2d");
+
+      if (context) {
+        const bloom = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+        bloom.addColorStop(0, "#fff");
+        bloom.addColorStop(0.55, "#ffffff70");
+        bloom.addColorStop(1, "#ffffff00");
+        context.fillStyle = bloom;
+        context.fillRect(0, 0, 128, 128);
+      }
+
+      return new MeshBasicMaterial({
+        color,
+        map: new CanvasTexture(pad),
+        transparent: true,
+        depthWrite: false,
+      });
+    });
+
+    const halo = mesh(
+      parent,
+      cached(geometries, "plane", () => new PlaneGeometry(1, 1)),
+      paint,
+      0,
+      0,
+      0
+    );
+
+    halo.scale.set(w, h, 1);
+
+    return halo;
+  };
+
+  const fold = (
+    parent: Object3D,
+    color: number,
+    profile: ConstructorParameters<typeof ParametricGeometry>[0]
+  ) => {
+    const cloth = cached(materials, "tricorn", () => {
+      const paint = standard(color, 0.76);
+      paint.side = DoubleSide;
+
+      return paint;
+    });
+
+    const brim = cached(
+      geometries,
+      "tricorn",
+      () => new ParametricGeometry(profile, 96, 12)
+    );
+
+    return mesh(parent, brim, cloth, 0, 0, 0);
+  };
 
   const round = (
     p: Object3D,
@@ -351,6 +415,7 @@ export const createGeometry = (doc: Document) => {
         () =>
           new ExtrudeGeometry(outline, {
             depth,
+            bevelEnabled: bevel > 0,
             bevelSize: bevel,
             bevelThickness: bevel,
             bevelSegments: 3,
@@ -412,7 +477,20 @@ export const createGeometry = (doc: Document) => {
     MutableHashMap.clear(geometries);
   };
 
-  return { badge, ball, cone, dispose, relief, ring, round, tint, tube };
+  return {
+    badge,
+    ball,
+    cone,
+    dispose,
+    flat,
+    fold,
+    glow,
+    relief,
+    ring,
+    round,
+    tint,
+    tube,
+  };
 };
 
 export type Geometry = ReturnType<typeof createGeometry>;

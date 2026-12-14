@@ -2,6 +2,7 @@ import { Function, Result } from "effect";
 import { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
 import type { ThemeFrame } from "./frame.ts";
+import { createCat } from "./sculpture/cat60.ts";
 import { createGeometry } from "./sculpture/geometry.ts";
 import { modelFor } from "./sculpture/models.ts";
 import { createStage } from "./sculpture/stage.ts";
@@ -35,7 +36,7 @@ export const createSculpture = (id: number, doc: Document) => {
   const model = modelFor(id);
   const win = doc.defaultView;
 
-  if (!model || !win) {
+  if ((!model && id !== 60) || !win) {
     return plainTiles;
   }
 
@@ -88,7 +89,11 @@ export const createSculpture = (id: number, doc: Document) => {
     }
   };
 
-  const stage = Result.try(() => createStage(doc, scene, model, geometry));
+  const stage = Result.try(() =>
+    model
+      ? createStage(doc, scene, model, geometry)
+      : createCat(scene, geometry)
+  );
 
   if (Result.isFailure(stage)) {
     destroy();
@@ -98,22 +103,44 @@ export const createSculpture = (id: number, doc: Document) => {
 
   renderer.setClearColor(0, 0);
   canvas.addEventListener("webglcontextlost", destroy);
-  root.append(canvas);
+
+  if (!model) {
+    canvas.style.position = "absolute";
+  }
+
   let width = 0;
   let height = 0;
 
-  const draw = (frame: ThemeFrame) => {
-    const w = root.clientWidth || win.innerWidth;
-    const h = win.innerHeight;
+  const ready = () =>
+    !doc.querySelector(".picker") &&
+    (!model ||
+      (doc.fonts.check("32px Rally") && doc.fonts.check("800 16px Nunito")));
 
-    if (
-      !w ||
-      !h ||
-      doc.querySelector(".picker") ||
-      !doc.fonts.check("32px Rally") ||
-      !doc.fonts.check("800 16px Nunito") ||
-      !stage.success(frame, w, h)
-    ) {
+  const viewport = () => {
+    if (model) {
+      return {
+        mount: root,
+        w: root.clientWidth || win.innerWidth,
+        h: win.innerHeight,
+        beat: 0,
+      };
+    }
+
+    // Why: The poster is cropped on phones and may be remounted between rounds.
+    const mount = doc.querySelector<HTMLElement>(".story-art");
+
+    return {
+      mount,
+      w: mount?.clientWidth,
+      h: mount?.clientHeight,
+      beat: Number(mount?.parentElement?.dataset["scene"] ?? 0),
+    };
+  };
+
+  const draw = (frame: ThemeFrame) => {
+    const { mount, w, h, beat } = viewport();
+
+    if (!mount || !w || !h || !ready() || !stage.success(frame, w, h, beat)) {
       canvas.toggleAttribute("hidden", true);
       root.toggleAttribute("data-gl", false);
 
@@ -126,6 +153,10 @@ export const createSculpture = (id: number, doc: Document) => {
       width = w;
       height = h;
       configureCamera(camera, renderer, w, h, ratio);
+    }
+
+    if (canvas.parentNode !== mount) {
+      mount.append(canvas);
     }
 
     renderer.render(scene, camera);

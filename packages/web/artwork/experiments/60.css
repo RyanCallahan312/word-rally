@@ -38,6 +38,25 @@ header span {
   outline-offset: -7px;
   box-shadow: 8px 9px #0a0908;
 }
+.room :is(.lobby, .ready) .member {
+  padding: 7px 12px;
+  gap: 10px;
+}
+.room :is(.lobby, .ready) .member .avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-family: Nunito, sans-serif;
+  font-weight: 900;
+}
+.room :is(.team, .ready):has(.member:nth-child(7)) {
+  padding-block: 14px;
+  gap: 8px;
+}
+.room :is(.team, .ready) .roster:has(.member:nth-child(7)) {
+  gap: 5px;
+}
 .board {
   background: none;
   border: none;
@@ -243,7 +262,6 @@ header span {
   --ember: #ff7c1e;
   --sky: #56414a;
   --haze: #edc483;
-  --jaw: 0 0;
   --brow: 0;
   --lid: 29%;
   --outer: 29%;
@@ -361,6 +379,14 @@ header span {
   to {
     rotate: 13deg;
   }
+}
+/* The canvas sits between the sky and street; the SVG plates are its fallback. */
+[data-gl] .story-art > i:nth-child(n + 2) {
+  display: none;
+}
+[data-gl] .story-art > i:first-child {
+  z-index: 2;
+  mask: linear-gradient(90deg, black 16%, transparent 21% 79%, black 84%);
 }
 .story-art > i:first-child {
   background: url("/art/v60-night.svg") var(--frame);
@@ -491,11 +517,20 @@ header span {
 .story-art > i:nth-child(3)::after {
   background: url("/art/v60-mouth.svg") var(--frame);
   transform-origin: 50% 31.67%;
-  scale: var(--jaw);
+  scale: var(--jaw, none);
   filter: drop-shadow(0 0 5px var(--ember));
+}
+.room[data-scene="0"] .story-art > i:nth-child(3)::after {
+  background: none;
+  inset: 24% 38% 67%;
+  border-bottom: 3px solid #e6c58b;
+  border-radius: 50%;
+  filter: none;
+  transition: none;
 }
 .room[data-scene="1"] .story-art > i:nth-child(3)::after {
   rotate: -2deg;
+  transition-property: rotate, filter;
 }
 .room[data-scene="4"] .story-art > i:nth-child(3)::after {
   animation: laugh60 1.8s ease-in-out infinite;
@@ -679,6 +714,47 @@ header span {
   }
 }
 @media (max-width: 800px) {
+  .room .lobby {
+    margin-top: 4px;
+    gap: 10px;
+  }
+  .room .lobby .card {
+    gap: 7px;
+    padding: 14px;
+  }
+  .room .lobby .invitation img {
+    width: min(100%, 20dvh);
+  }
+  .room .lobby .code {
+    font-size: 2rem;
+  }
+  .room .lobby h2 {
+    font-size: 1.25rem;
+  }
+  .lobby:has(.member:nth-child(3)) .invitation {
+    display: grid;
+    grid-template-columns: 40% 1fr;
+    font-size: 0.85rem;
+  }
+  .lobby:has(.member:nth-child(3)) .invitation img {
+    grid-area: 1 / 1 / 4;
+  }
+  .lobby .roster:has(.member:nth-child(3)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room .lobby .roster:has(.member:nth-child(3)) .member {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    row-gap: 0;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .lobby .avatar {
+    grid-row: span 2;
+  }
+  .lobby .roster:has(.member:nth-child(3)) small {
+    margin: 0;
+  }
   .room header b {
     font-size: 1rem;
   }
@@ -798,6 +874,12 @@ header span {
   .room .story-art > i:first-child {
     width: 100vw;
     margin: auto;
+  }
+  [data-gl] .room .story-art > i:first-child {
+    mask: linear-gradient(90deg, black 4%, transparent 12% 88%, black 96%);
+  }
+  .room.small .story-art canvas {
+    scale: 0.81 1;
   }
   .room.small .controller {
     margin-top: calc(max(33vw, 31dvh) - clamp(58px, 9vh, 86px));

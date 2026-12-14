@@ -402,31 +402,49 @@ const mochi = (geometry: Geometry, base: Group, sign: number) => {
   };
 };
 
-const brim = new Three.Shape()
-  .moveTo(-0.78, 0.19)
-  .bezierCurveTo(-0.39, 0.1, -0.33, 0.52, 0, 0.52)
-  .bezierCurveTo(0.33, 0.52, 0.39, 0.1, 0.78, 0.19)
-  .quadraticCurveTo(0.68, -0.08, 0.49, -0.09)
-  .quadraticCurveTo(0, 0.035, -0.49, -0.09)
-  .quadraticCurveTo(-0.68, -0.08, -0.78, 0.19);
+/** Roll three folds inward between the projecting corners, highest above the eyes. */
+const brim = (u: number, v: number, point: Three.Vector3) => {
+  const angle = u * 2 * PI;
+  const fold = (1 + cos(3 * angle)) / 2;
+  const peak = 0.12 + fold * (0.34 + 0.12 * cos(angle));
+  const radius = 0.537 + v * (0.432 - 0.382 * fold) + 0.098 * sin(PI * v);
+  point.set(
+    radius * sin(angle),
+    0.302 + peak * v ** 1.65,
+    radius * cos(angle) * 0.91
+  );
+};
+
+const braid = (v: number) => {
+  const points = Array.from({ length: 49 }, (_, index) => {
+    const point = new Three.Vector3();
+    brim(index / 48, v, point);
+
+    return point;
+  });
+
+  return new Three.CatmullRomCurve3(points);
+};
+
+const edge = braid(1);
+const piping = braid(0.34);
 
 const tricorn = (
-  { ball, relief, round }: Geometry,
+  { ball, cone, fold, round, tube }: Geometry,
   head: Group,
   sign: number
 ) => {
-  const hat = group(head, 0, 0.48, 0);
-  hat.rotation.z = -0.146 * sign;
+  // Why: Tilt about the centre of the skull so the band stays seated on the dome.
+  const hat = group(head, 0, 0.092, -0.01);
+  hat.rotation.set(-0.106, 0, -0.165 * sign);
   const navy = 0x14_1d_39;
-  ball(hat, navy, 0, 0.132, 0, 0.546, 0.339, 0.51);
-  ball(hat, navy, 0, 0, 0, 0.804, 0.116, 0.606);
-  ball(hat, 0xb3_23_33, 0, 0.077, 0, 0.632, 0.092, 0.556);
-  const trim = relief(hat, gold, brim, 0.098, 0.036);
-  trim.position.z = 0.433;
-  const front = relief(hat, navy, brim, 0.08, 0.019);
-  front.position.set(0, 0.02, 0.501);
-  front.scale.set(0.95, 0.88, 1);
-  const skull = group(hat, 0, 0.231, 0.63);
+  ball(hat, navy, 0, 0.42, 0, 0.59, 0.391, 0.518);
+  cone(hat, 0xb3_17_31, 0, 0.26, 0, 0.592, 0.661, 0.143).scale.z = 0.882;
+  fold(hat, navy, brim);
+  tube(hat, gold, edge, 0.029);
+  tube(hat, 0xe5_85_26, piping, 0.014);
+  const skull = group(hat, 0, 0.605, 0.602);
+  skull.rotation.x = -0.19;
 
   for (const s of [-1, 1]) {
     round(skull, gold, 0, -0.044, 0, 0.412, 0.038, 0.03, 0.014).rotation.z =
