@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 296 212">
+<title>Rip Riot skull and cross-stitch crown</title>
+<defs>
+  <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(22)"><circle cx="3" cy="3" r="2" fill="#171517"/></pattern>
+</defs>
+<path fill="#f5f0df" d="M3 24 90 65 141 3 157 4 209 66 256 38 292 25 267 112 260 118 246 189 165 206 101 202 47 192 36 151 38 142Z"/>
+<path fill="#171517" d="M14 39 96 82 148 10 204 80 280 38 236 181 153 197 55 182Z"/>
+<path fill="#d2fd2d" d="M32 61 100 98 148 29 201 95 263 61 232 145 146 155 62 144Z"/>
+<path fill="url(#dots)" d="M32 61 99 98 150 153 62 144ZM148 29 202 96 185 123ZM264 61 232 146 195 151Z"/>
+<path fill="#ff5197" d="M61 153 148 164 233 154 228 173 152 186 68 174Z"/>
+<path fill="#171517" d="M72 164 85 159 94 166 84 172ZM197 166 210 160 222 165 209 172ZM128 172 149 166 169 173 149 180Z"/>
+<path fill="#f5f0df" stroke="#171517" stroke-width="8" d="M117 125Q88 83 148 76Q207 79 181 123L169 130 166 150 129 149 126 131Z"/>
+<path fill="#171517" d="M123 103Q142 96 141 117Q118 124 123 103ZM156 116Q152 98 174 102Q181 122 156 116ZM148 118 155 130 140 129ZM137 137H144V151H137ZM153 137H160V153H153Z"/>
+<path fill="none" stroke="#ff5197" stroke-width="9" d="M61 8 86 45M218 7 204 42"/>
+</svg>

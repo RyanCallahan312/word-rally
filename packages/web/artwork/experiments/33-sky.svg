@@ -1,17 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" shape-rendering="crispEdges">
-<title>Endless pastel desktop landscape</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" shape-rendering="crispEdges">
+<title>Teal graph paper with pixel registration marks</title>
 <defs>
- <linearGradient id="air" x2="0" y2="1"><stop stop-color="#6665d4"/><stop offset=".46" stop-color="#aca0fa"/><stop offset="1" stop-color="#fbc2d7"/></linearGradient>
- <pattern id="dots" width="6" height="4" patternUnits="userSpaceOnUse"><path d="M0 0H2V2H0ZM3 2H5V4H3Z" fill="#ffffff" opacity=".18"/></pattern>
- <path id="cloud" fill="#ffeed9" d="M0 26H9V20H13V14H26V9H33V4H40V0H58V6H65V10H74V17H78V20H97V24H104V28H0Z"/>
- <path id="star" fill="#fff9db" d="M0-6H2V-1H7V1H2V6H0V1H-5V-1H0Z"/>
+  <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <path fill="#006e76" d="M0 0H24V1H1V24H0Z"/>
+    <path fill="#119190" d="M1 1H24V2H2V24H1Z"/>
+  </pattern>
+  <path id="cross" d="M-4 0H5M0-4V5"/>
 </defs>
-<rect width="600" height="360" fill="url(#air)"/>
-<rect width="600" height="360" fill="url(#dots)"/>
-<use href="#star" x="26" y="41"/><use href="#star" x="88" y="80"/><use href="#star" x="138" y="50"/><use href="#star" x="561" y="120"/><use href="#star" x="531" y="91"/><use href="#star" x="551" y="48"/><use href="#star" x="65" y="260"/><use href="#star" x="25" y="220"/><use href="#star" x="131" y="244"/><use href="#star" x="490" y="273"/>
-<use href="#cloud" x="-22" y="120"/><use href="#cloud" x="530" y="196"/><use href="#cloud" x="358" y="43"/>
-<path fill="#8581cb" d="M0 277H32V268H50V276H68V289H102V300H145V278H155V268H173V242H189V261H202V305H275V252H332V292H412V286H452V277H493V260H510V252H526V262H541V281H569V272H590V280H600V360H0Z"/>
-<path fill="#42447d" d="M0 322H13V300H22V296H33V301H60V310H108V308H154V319H230V305H298V297H347V310H399V325H448V313H469V298H488V303H502V309H522V291H543V282H561V313H578V311H600V360H0Z"/>
-<path fill="#fcdbbc" d="M3 330h6v4H3Zm19-23h4v8h-4Zm9 11h4v6h-4Zm10-11h7v4h-7Zm64 11h15v4h-15Zm365-15h5v6h-5Zm58-6h8v5h-8Zm17-9h6v4h-6Zm8 20h6v4h-6Zm27 7h7v4h-7Z"/>
-<path fill="#29284f" d="M0 349H15V340H36V343H77V329H90V343H142V328H199V337H225V345H326V353H435V336H493V329H519V344H551V336H600V360H0Z"/>
+<rect width="192" height="192" fill="#008080"/>
+<rect width="192" height="192" fill="url(#grid)"/>
+<g stroke="#4fbaae" stroke-width="2">
+  <use href="#cross" x="24" y="24"/><use href="#cross" x="120" y="120"/>
+</g>
+<path fill="#006068" d="M117 21H123V27H117ZM21 117H27V123H21Z"/>
 </svg>

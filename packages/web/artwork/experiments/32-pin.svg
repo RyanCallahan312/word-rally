@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 344 148">
+<title>Rip Riot overprinted safety pin</title>
+<defs>
+  <pattern id="lines" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V6" stroke="#171517" stroke-width="3"/></pattern>
+</defs>
+<path fill="#d2fd2d" d="M1 50 33 15 65 9 127 21 156 14 225 22 290 4 330 23 342 52 332 110 283 123 194 116 145 131 104 124 62 146 17 127Z"/>
+<path fill="url(#lines)" d="M4 54 37 28 91 43 197 30 245 35 297 10 328 32 339 54 317 102 254 95 107 119 63 142 20 125Z"/>
+<path fill="#f5f0df" d="M7 81 30 36 57 24 218 35 275 15 323 32 334 68 308 107 214 97 103 109 64 132 28 120Z"/>
+<path fill="none" stroke="#171517" stroke-width="17" d="M271 86 96 96C77 135 13 117 31 65Q40 40 78 45L272 54"/>
+<path fill="none" stroke="#f5f0df" stroke-width="5" d="M271 85 92 96C75 130 19 112 35 66Q43 44 78 46L272 55"/>
+<circle fill="#ff5197" stroke="#171517" stroke-width="9" cx="63" cy="79" r="21"/>
+<circle fill="#171517" cx="62" cy="79" r="9"/>
+<path fill="#171517" d="M221 47 274 22Q330 21 321 70Q318 101 276 98L239 91 248 71 283 66 246 68Z"/>
+<path fill="#ff5197" d="M241 48 279 33Q304 30 310 54L281 49 254 59ZM261 80 311 64Q307 93 261 85Z"/>
+<path fill="#f5f0df" d="M275 37 293 37 302 46 281 42Z"/>
+<path fill="none" stroke="#171517" stroke-width="7" d="M131 32 158 77M158 33 129 77"/>
+</svg>

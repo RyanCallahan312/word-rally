@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 202 260">
+<title>Rip Riot double-struck flash</title>
+<defs>
+  <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><circle cx="3" cy="3" r="2.2" fill="#171517"/></pattern>
+</defs>
+<path fill="#ff5197" d="M79 9 180 3 168 24 136 73 198 66 152 128 141 133 39 257 13 253 47 168 3 179 21 130 15 130Z"/>
+<path fill="url(#dots)" d="M6 174 39 103 133 77 194 69 43 252 22 251 61 157Z"/>
+<path fill="#f5f0df" d="M68 4 165 9 119 76 175 71 17 245 54 151 5 162 23 115 29 113Z"/>
+<path fill="#171517" d="M75 13 152 16 103 89 165 80 30 219 67 138 15 153Z"/>
+<path fill="#d2fd2d" d="M83 24 131 26 82 104 133 97 57 180 86 124 32 138Z"/>
+<path fill="url(#dots)" d="M111 26 130 26 83 104 66 109ZM90 117 131 98 59 178Z"/>
+<path fill="#f5f0df" d="M18 25 47 60 12 44ZM148 188 190 159 193 176ZM137 207 173 213 168 228Z"/>
+</svg>

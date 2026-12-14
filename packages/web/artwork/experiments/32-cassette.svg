@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 218">
+<title>Rip Riot side A home tape</title>
+<defs>
+  <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3" cy="3" r="1.8" fill="#171517"/></pattern>
+  <g id="hub">
+    <circle r="24" fill="#171517"/>
+    <circle r="17" fill="#f5f0df"/>
+    <circle r="12" fill="#171517" stroke="#171517" stroke-width="9" stroke-dasharray="4 8.57"/>
+  </g>
+  <path id="screw" d="M-4 0H4M0-4V4" stroke="#f5f0df" stroke-width="3"/>
+</defs>
+<path fill="#f5f0df" d="M2 26 11 8 48 3 91 6 160 2 174 5 292 3 318 9 326 40 322 74 325 91 323 198 310 211 257 209 237 216 77 211 49 214 9 209 4 199 7 95Z"/>
+<path fill="#171517" d="M13 22 25 13 301 12 314 24 314 190 302 200 24 201 14 192Z"/>
+<path fill="#ff5197" d="M34 32 295 31 295 142 33 145Z"/>
+<path fill="#d2fd2d" d="M34 102H295V124H34Z"/>
+<path fill="url(#dots)" d="M34 68H294V144H34Z"/>
+<path fill="#f5f0df" d="M73 39 288 35 285 67 198 64 182 68 77 69Z"/>
+<path fill="none" stroke="#171517" stroke-width="5" d="M85 63 92 45 97 56 109 44 106 63M118 43 115 63M127 44 143 62M146 43 124 63M160 49 266 44M175 57 253 55"/>
+<path fill="#171517" fill-rule="evenodd" d="M40 66 51 39H61L70 66H62L60 60H51L49 66ZM53 55H59L56 46Z"/>
+<rect x="71" y="76" width="186" height="61" rx="30" fill="#f5f0df" stroke="#171517" stroke-width="6"/>
+<use href="#hub" x="104" y="106"/><use href="#hub" x="224" y="106"/>
+<path fill="#171517" d="M133 91H195V121H133Z"/>
+<path fill="#ff5197" d="M155 96H182Q175 105 182 116H155Q160 106 155 96"/>
+<path fill="#f5f0df" d="M61 198 74 155H252L268 198Z"/>
+<path fill="url(#dots)" d="M63 197 75 157H250L255 170 93 169 83 198Z"/>
+<path fill="#171517" d="M76 194 84 173H244L251 194Z"/>
+<path fill="#d2fd2d" d="M94 179H106V191H94ZM222 179H234V191H222ZM130 177H137V185H130ZM191 177H198V185H191Z"/>
+<use href="#screw" x="26" y="24"/><use href="#screw" x="302" y="24"/><use href="#screw" x="26" y="189"/><use href="#screw" x="302" y="189"/>
+</svg>

@@ -35,8 +35,13 @@
     2% 62%,
     0 39%
   );
-  --eye: url("/art/32-eye.svg") center/contain no-repeat;
-  --mouth: url("/art/32-shout.svg") center/contain no-repeat;
+  --eye: url("/art/32-eye.svg");
+  --mouth: url("/art/32-shout.svg");
+  --pin: url("/art/32-pin.svg");
+  --bolt: url("/art/32-bolt.svg");
+  --crown: url("/art/32-crown.svg");
+  --tape: url("/art/32-cassette.svg");
+  --loud: url("/art/32-star.svg");
 }
 body,
 .home {
@@ -133,6 +138,7 @@ button:not(.link):enabled:hover {
 .card::before,
 .personal::before {
   content: "";
+  pointer-events: none;
   width: 100px;
   height: 28px;
   position: absolute;
@@ -203,22 +209,45 @@ button:not(.link):enabled:hover {
 .home::before,
 .home::after {
   content: "";
+  pointer-events: none;
   position: absolute;
-  left: 4%;
-  top: 9%;
-  width: 30%;
-  height: 45%;
-  background: var(--eye);
+  left: 3%;
+  top: 7%;
+  width: min(30%, 58vh);
+  height: 82%;
+  background:
+    var(--bolt) 85% 56% / 29% auto no-repeat,
+    var(--tape) 14% 94% / 72% auto no-repeat,
+    var(--eye) left 10% / 95% auto no-repeat;
   z-index: -1;
-  rotate: -16deg;
+  rotate: -12deg;
   translate: calc(var(--mx, 0) * 11px) calc(var(--my, 0) * 11px);
 }
 .home::after {
   left: auto;
   right: 3%;
-  top: 47%;
-  background: var(--mouth);
+  background:
+    var(--loud) 90% 40% / 56% auto no-repeat,
+    var(--crown) 12% 4% / 52% auto no-repeat,
+    var(--mouth) right bottom / 95% auto no-repeat;
   rotate: 13deg;
+}
+.home .card::after,
+.lobby .card::after,
+.board .meter::before,
+.board .meter::after,
+.slots::before,
+.slots::after,
+.results::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: var(--pin) center/contain no-repeat;
+  width: 6em;
+  aspect-ratio: 1.6;
+  top: -1.6em;
+  left: -2em;
+  rotate: -21deg;
 }
 header {
   height: max(70px, 11vh);
@@ -246,7 +275,10 @@ header .link {
 }
 .lobby {
   gap: 5vw;
-  margin-top: 6vh;
+  margin-top: 5vh;
+}
+.lobby .roster {
+  gap: 4px;
 }
 .lobby .invitation {
   rotate: -3deg;
@@ -254,6 +286,29 @@ header .link {
 .lobby .team {
   rotate: 2deg;
   box-shadow: 9px 12px var(--acid);
+}
+.lobby .invitation::after {
+  width: 8em;
+  aspect-ratio: 1.3;
+  background-image: var(--loud);
+}
+.lobby .team::after {
+  left: auto;
+  right: -2em;
+  top: -3em;
+  width: 7em;
+  aspect-ratio: 1.3;
+  rotate: 15deg;
+  background-image: var(--crown);
+}
+.lobby .team::before {
+  left: 3%;
+  width: 6em;
+  height: 3em;
+  top: -1.6em;
+  rotate: -15deg;
+  background: var(--pin) center/contain no-repeat;
+  clip-path: none;
 }
 .code {
   background: var(--ink);
@@ -298,7 +353,7 @@ header .link {
 .countdown::after {
   content: "";
   display: block;
-  background: var(--mouth);
+  background: var(--mouth) center/contain no-repeat;
   height: min(22vh, 34vw);
   aspect-ratio: 1.4;
   rotate: -12deg;
@@ -333,6 +388,54 @@ header .link {
     monospace;
   letter-spacing: -0.04em;
 }
+.board .meter {
+  position: relative;
+}
+@media (min-width: 841px) {
+  /* Keep the meter and both stickers pinned when the timer changes to a score. */
+  .board .stats {
+    display: grid;
+    grid-template-columns: 1fr 36% 1fr;
+    min-height: 7.5vh;
+  }
+  .board .stats h2 {
+    justify-self: start;
+    font-size: min(3.1cqw, 5vh);
+  }
+  .board.done .stats h2 {
+    font-size: min(2.45cqw, 4vh);
+  }
+  .board .meter {
+    width: 100%;
+  }
+  .board .stats strong {
+    justify-self: end;
+    font-size: min(3.2cqw, 5.2vh);
+  }
+  .board.done .stats strong {
+    font-size: min(2cqw, 3.2vh);
+  }
+  .board .slots:has(.slot:nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.board .meter::before,
+.board .meter::after {
+  width: min(6.8cqw, 10vh);
+  aspect-ratio: 1;
+  top: 50%;
+  translate: 0 -50%;
+  left: auto;
+  right: 108%;
+  background-image: var(--bolt);
+  rotate: 9deg;
+}
+.board .meter::after {
+  right: auto;
+  left: 108%;
+  background-image: var(--loud);
+  rotate: -12deg;
+}
 .track {
   clip-path: var(--tear);
   background: #514d48;
@@ -347,7 +450,7 @@ header .link {
 .board .rack {
   --sticker: min(11cqw, 17vh);
   position: relative;
-  margin: 5.3vh auto 4.4vh;
+  margin: 3.6vh auto;
   gap: 1.1cqw;
 }
 .board .rack:where(:has(.tile:nth-child(8))) {
@@ -363,13 +466,13 @@ header .link {
   width: var(--sticker);
   aspect-ratio: 1.2;
   pointer-events: none;
-  background: var(--eye);
+  background: var(--eye) center/contain no-repeat;
   rotate: -13deg;
 }
 .board .rack::after {
   left: auto;
   right: 0;
-  background: var(--mouth);
+  background: var(--tape) center/contain no-repeat;
   rotate: 12deg;
 }
 :root[data-hit] .board .rack::before {
@@ -478,9 +581,14 @@ header .link {
   box-shadow: none;
 }
 .board .tile {
-  width: min(9.2cqw, 14.2vh);
+  width: min(9.2cqw, 13vh);
   aspect-ratio: 0.84;
   font-size: min(6.3cqw, 10.9vh);
+}
+.board .tile.decoy small {
+  font-size: 0.2em;
+  bottom: 6%;
+  text-shadow: none;
 }
 .board .tile small {
   font:
@@ -509,36 +617,53 @@ header .link {
   rotate: -1.6deg;
   clip-path: var(--tear);
 }
-.slots {
+.board .slots {
   /* Two adjacent scraps can land at 112% on the same frame. */
+  position: relative;
   gap: 1.8vh 3.4%;
-  margin: 3.4vh auto 0;
+  margin: 2.5vh auto 0;
   counter-reset: answer;
+}
+.slots::before,
+.slots::after {
+  left: 11%;
+  width: min(9cqw, 13vh);
+  top: auto;
+  bottom: calc(100% + 0.5vh);
+  rotate: 13deg;
+}
+.slots::after {
+  left: auto;
+  right: 11%;
+  background-image: var(--crown);
+  rotate: -14deg;
 }
 .slot,
 .done .slot {
-  padding: 1.1vh 0.65rem;
+  padding: 0.6vh 0.65rem;
   background: #2a2829;
   border: none;
   outline: 1px dashed #bbb4a7;
-  grid-template-columns: auto 1fr auto;
-  min-height: 7.7vh;
-  gap: 7px;
+  grid-template-columns: 18% minmax(0, 1fr);
+  min-height: 9vh;
+  gap: 0 6%;
   counter-increment: answer;
   text-align: left;
 }
 .slot::before {
+  grid-row: span 2;
   content: counter(answer, decimal-leading-zero);
   font: 900 0.69rem/1 "Courier New";
   color: var(--acid);
 }
-.slot b {
-  font-size: min(2.2vw, 4vh, 2.8cqw);
+.board .slot b {
+  font-size: min(2.2vw, 4vh, 2.45cqw);
   letter-spacing: 0.01em;
 }
 .slot small {
+  letter-spacing: -0.025em;
   font:
-    900 min(1.2vw, 2vh) "Courier New",
+    900 min(1.2vw, 2.1vh) "Courier New",
     monospace;
 }
 .slot.found {
@@ -559,26 +684,51 @@ header .link {
   background: var(--pink);
 }
 .slot.found::before {
-  color: var(--ink);
+  content: "";
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--badge, var(--bolt)) center/contain no-repeat;
+  rotate: -11deg;
 }
-.board.done .rack {
-  --sticker: min(7cqw, 7.6vh);
-  margin: 2vh auto;
+.slot:nth-child(4n + 2) {
+  --badge: var(--tape);
 }
-.board.done .tile {
-  width: min(6cqw, 7.6vh);
-  font-size: min(4.2cqw, 5.9vh);
+.slot:nth-child(4n + 3) {
+  --badge: var(--crown);
 }
-.done .slot {
-  min-height: 6.2vh;
+.slot:nth-child(4n) {
+  --badge: var(--loud);
+}
+.slot:nth-child(5n) {
+  --badge: var(--eye);
+}
+.slot:nth-child(7n) {
+  --badge: var(--mouth);
+}
+.board:has(.slot:nth-child(13)) .rack {
+  margin-block: 2.4vh;
+}
+.board:has(.slot:nth-child(13)) .slot {
+  min-height: 8vh;
   padding-block: 0.4vh;
 }
-.done .slots {
-  gap: 1.2vh 3.4%;
-  margin-top: 2vh;
+.board:has(.slot:nth-child(13)) .slots {
+  row-gap: 1.3vh;
 }
 .results {
-  margin-top: 3vh;
+  position: relative;
+  margin-top: 2.4vh;
+  padding-left: min(9cqw, 12vh);
+  animation: post 0.28s ease-out;
+}
+.results::before {
+  background: var(--mouth) center/contain no-repeat;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: min(8cqw, 10vh);
+  aspect-ratio: 1;
+  rotate: -10deg;
 }
 .results .member {
   border-left: 4px solid var(--pink);
@@ -653,9 +803,13 @@ header .link {
   display: block;
   content: "";
   height: min(15vh, 34vw);
-  background: var(--mouth);
+  background:
+    var(--bolt) 16% center / auto 82% no-repeat,
+    var(--loud) 84% center / auto 82% no-repeat,
+    var(--mouth) center/contain no-repeat;
   margin-top: 3.1vh;
-  rotate: -7deg;
+  rotate: -3deg;
+  pointer-events: none;
 }
 .picker.card {
   position: absolute;
@@ -675,18 +829,30 @@ header .link {
   color: #c70d3d;
 }
 @media (max-width: 840px) {
+  .home .card::after,
+  .lobby .card::after {
+    width: 4em;
+    left: -0.6em;
+    top: -1.7em;
+  }
+  .lobby .team::after {
+    left: auto;
+    right: 0;
+  }
   .home::before,
   .home::after {
     width: 40vw;
     height: 22dvh;
     top: 3vh;
     left: 3vw;
+    background: var(--eye) center/contain no-repeat;
   }
   .home::after {
     left: auto;
     right: 3vw;
     top: auto;
     bottom: 0;
+    background: var(--mouth) center/contain no-repeat;
   }
   .logo {
     margin-top: 4vh;
@@ -711,7 +877,11 @@ header .link {
     font-size: 0.84rem;
   }
   .board .rack::before,
-  .board .rack::after {
+  .board .rack::after,
+  .board .meter::before,
+  .board .meter::after,
+  .slots::before,
+  .slots::after {
     display: none;
   }
   .board .tile {
@@ -719,14 +889,12 @@ header .link {
   }
   .board .slot {
     gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 5vh;
     padding-inline: 5px;
   }
   .slot::before {
     display: none;
-  }
-  .board .slot {
-    grid-template-columns: 1fr auto;
   }
   .controller > .card:not(.phone) {
     margin-top: 5vh;
@@ -744,8 +912,35 @@ header .link {
   }
 }
 @media (max-height: 680px) {
+  .small header {
+    height: 56px;
+  }
+  /* Let the sticker strip give way to multiline feedback and a full finds list. */
+  .controller:has(.phone) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 56px - 18px);
+  }
+  .phone,
+  .personal {
+    flex-shrink: 0;
+  }
+  .phone .feedback {
+    margin-top: 12px;
+  }
+  .phone .rack:has(.tile:nth-child(6):last-child) {
+    margin-block: 2.5vh;
+  }
+  .personal {
+    margin-top: 18px;
+    padding-block: 12px 8px;
+  }
+  .personal p {
+    line-height: 1.15;
+  }
   .controller::after {
-    height: min(12vh, 34vw);
+    height: min(10vh, 29vw);
+    margin-top: 2vh;
   }
 }
 @media (max-height: 520px) {
@@ -765,6 +960,12 @@ header .link {
   }
   .phone .rack:has(.tile:nth-child(6):last-child) .tile {
     width: 28%;
+  }
+}
+@keyframes post {
+  from {
+    opacity: 0;
+    translate: -1.5vw 0;
   }
 }
 @keyframes slam {
