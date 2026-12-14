@@ -170,6 +170,10 @@ header .link {
   display: grid;
   place-content: center;
   font-size: min(38vw, 26vh);
+  font-variant-numeric: lining-nums;
+  /* Optical offset for the ink inside Georgia's lining figure box. */
+  padding: 2px 0 0 1px;
+  line-height: 1;
   -webkit-text-stroke: 0;
   color: var(--ink);
   text-shadow: 0 3px #fff3cd;
@@ -197,7 +201,14 @@ header .link {
     filter: brightness(1);
   }
 }
+/* Keep the board's FLIP bounds fixed when the roster appears. */
+.room:has(> .board) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 .board {
+  flex: auto;
   margin: 0;
   background: transparent;
   border: 2px dashed #fce1ae73;
@@ -219,9 +230,15 @@ header .link {
   font-size: clamp(1.25rem, 4vh, 2rem);
   color: var(--yellow);
 }
+.board .stats strong {
+  --clock: clamp(1.15rem, 5.45vh, 3.5rem);
+  display: grid;
+  place-content: center;
+  height: calc(1.1 * var(--clock));
+}
 .board .timer {
   font:
-    900 clamp(1.15rem, 5.45vh, 3.5rem)/1.1 Georgia,
+    900 var(--clock)/1.1 Georgia,
     serif;
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.02em;
@@ -247,6 +264,7 @@ header .link {
   margin: 3.6vh auto 4.6vh;
   gap: min(1vw, 12px);
   width: fit-content;
+  max-width: 100%;
 }
 .board .rack::before,
 .board .rack::after {
@@ -288,7 +306,6 @@ header .link {
   border: 1px solid #783f18;
   border-radius: 10%;
   font-family: Georgia, serif;
-  font-size: min(5.45vw, 7.7vh);
   font-weight: 700;
 }
 .tile.decoy {
@@ -310,6 +327,8 @@ header .link {
   background-position: 85% 90%;
 }
 .board .tile {
+  width: min(9vw, 13vh);
+  font-size: min(5.45vw, 7.7vh);
   animation: drop 0.43s ease-in backwards;
 }
 .board .tile:nth-child(2) {
@@ -367,11 +386,11 @@ header .link {
   content: " ✦ ";
   color: var(--yellow);
 }
-.slots {
+.board .slots {
   gap: 1.3vh 14px;
   margin: 2.3vh 0 0;
 }
-.slot {
+.board .slot {
   border: 1px solid #082d26;
   background: #00312879;
   color: #c8efde;
@@ -381,7 +400,7 @@ header .link {
   border-radius: 8px;
   padding: 0.82vh 8px;
 }
-.slot b {
+.board .slot b {
   font-family: Georgia, serif;
   font-weight: bold;
   font-size: clamp(1rem, 3.1vh, 1.8rem);
@@ -407,32 +426,17 @@ header .link {
     transform: translateY(1%) scale(1.01);
   }
 }
-.done .rack {
-  margin: 1.35vh auto 2.6vh;
-}
-.done .tile {
-  width: min(5.7vw, 7.1vh);
-  font-size: min(3.8vw, 4.4vh);
-}
-.done .rack::after {
-  height: 12px;
-  bottom: -5px;
-  transition:
-    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    bottom 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.done .slots {
-  gap: 0.8vh 12px;
-  margin-top: 1.55vh;
-}
-.done .slot {
-  padding: 0.25vh;
-}
-.done .slot b {
-  font-size: 2.6vh;
-}
-.done .slot small {
-  font-size: clamp(0.8rem, 1.8vh, 1.16rem);
+@media (min-width: 781px) and (max-height: 850px) {
+  .board:has(.slot:nth-child(13)) .slots {
+    row-gap: 0.8vh;
+  }
+  .board:has(.slot:nth-child(13)) .slot {
+    padding-block: 0.24vh;
+  }
+  .results .member {
+    padding-block: 0;
+    line-height: 1.15;
+  }
 }
 .results {
   margin-top: 2.3vh;
@@ -487,6 +491,7 @@ header .link {
     border-radius: 16px;
   }
   .board {
+    padding-block: 1vh;
     border-radius: 22px;
   }
   header {
@@ -507,8 +512,57 @@ header .link {
     height: 11px;
     bottom: -6px;
   }
+  .board .stats {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .board .stats h2,
+  .board .stats strong {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .board .meter {
+    font-size: 14px;
+  }
+  .board .stats strong {
+    height: 22px;
+  }
+  .board .rack {
+    margin-block: 1.6vh 2.6vh;
+  }
+  .board .slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 1vh;
+    gap: 4px;
+  }
+  .board .slot {
+    padding: 1px;
+  }
+  .board .slot b {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .board .slot small {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .results {
+    margin-top: 1vh;
+    gap: 6px;
+  }
+  .results .roster {
+    flex-basis: 100%;
+    gap: 2px 8px;
+  }
+  .results .member {
+    display: flex;
+    gap: 4px;
+    padding-block: 1px;
+    font-size: 12px;
+  }
   .results .primary {
     width: 100%;
+    font-size: 1rem;
   }
   .phone {
     padding-inline: 11px;

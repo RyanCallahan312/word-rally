@@ -150,7 +150,14 @@ button:disabled,
   line-height: 0.85;
   rotate: -2deg;
 }
+/* Keep the board's FLIP bounds fixed when the roster appears. */
+.room:has(> .board) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 .board {
+  flex: auto;
   background: none;
   border: none;
   box-shadow: none;
@@ -260,28 +267,23 @@ button:disabled,
 .slot.found small {
   color: var(--ink);
 }
-.board.done {
-  margin-top: 0;
-}
-
 .results {
   padding: 20px 22px;
   margin-top: 1.5vh;
 }
 @media (min-width: 951px) {
   .room:has(.board) {
-    min-height: 100dvh;
     overflow-y: clip;
   }
   .board {
     position: relative;
     display: grid;
+    align-content: start;
     grid-template-columns: 22% 1fr;
     grid-template-areas: "stats rack" "stats clue" "stats slots";
     gap: 2.5vh 2.6vw;
   }
   .board.done {
-    margin-top: 2vh;
     grid-template-areas: "stats rack" "stats clue" "stats slots" "stats results";
     row-gap: 1.75vh;
   }
@@ -291,12 +293,18 @@ button:disabled,
     padding-block: 1.8vh;
     min-width: 0;
   }
-  .board.done .stats {
-    padding-block: 4vh;
-    gap: 3vh;
+  /* Reserve both lines for the longer result heading and urgent timer. */
+  .board .stats :is(h2, strong) {
+    display: grid;
+    place-content: center;
+    height: 2em;
+    font-size: min(4.8vh, 2.7vw);
   }
-  .board.done .stats :is(h2, strong) {
-    font-size: min(2.1vw, 4vh);
+  .board .stats strong {
+    height: min(15.4vh, 8.8vw);
+  }
+  .board .stats .timer {
+    font-size: min(7.7vh, 4.4vw);
   }
   .board .stats {
     grid-area: stats;
@@ -359,6 +367,7 @@ button:disabled,
     min-width: 0;
   }
   .board:not(.done) .tile {
+    min-width: 0;
     width: min(8.1vw, 13vh);
     font-size: min(5.1vw, 8.5vh);
   }
@@ -426,6 +435,67 @@ button:disabled,
   }
   .slot {
     padding-inline: 1px;
+  }
+}
+@media (max-width: 780px) {
+  .board .stats {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .board .stats h2,
+  .board .stats strong {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .board .meter {
+    font-size: 14px;
+  }
+  .board .rack {
+    margin-block: 1.5vh;
+  }
+  .board .tile {
+    width: 9vw;
+    font-size: 5vw;
+  }
+  .board .tile.decoy small {
+    font-size: 6px;
+  }
+  .board .slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin-block: 1vh;
+  }
+  .board .slot {
+    padding: 0 1px;
+  }
+  .board .slot b {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .board .slot small {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .results {
+    gap: 6px;
+  }
+  .results .roster {
+    flex-basis: 100%;
+    gap: 2px 8px;
+  }
+  .results .member {
+    display: flex;
+    gap: 4px;
+    padding-block: 1px;
+    font-size: 12px;
+  }
+  .results .primary {
+    width: 100%;
+    font-size: 1rem;
+  }
+  .board .results {
+    padding: 12px;
+    margin-top: 1vh;
   }
 }
 @media (max-height: 520px) {

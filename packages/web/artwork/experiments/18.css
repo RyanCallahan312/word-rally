@@ -97,7 +97,18 @@ button.primary:enabled {
 .warning {
   color: #ffd284;
 }
+/* Keep the board's FLIP bounds fixed when the roster appears. */
+.room:has(> .board) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.room:has(> .board) header,
 .board {
+  width: 100%;
+}
+.board {
+  flex: auto;
   background: none;
   box-shadow: none;
   border: 0;
@@ -113,6 +124,13 @@ button.primary:enabled {
 .board .stats {
   width: 89%;
   margin: auto;
+}
+@media (min-width: 781px) {
+  .board .stats strong {
+    min-height: calc(clamp(2rem, 5.5vh, 4rem) + 6px);
+    display: grid;
+    place-content: center;
+  }
 }
 .stats h2 {
   font-size: min(4.8vh, 3vw);
@@ -188,9 +206,7 @@ button.primary:enabled {
   translate: 0 calc((4 * var(--offset) * var(--offset) - 1) * min(1vh, 0.8vw));
   rotate: calc(10deg * var(--offset));
   width: min(8vw, 12.8vh);
-}
-.board.done .tile {
-  width: min(7vw, 9vh);
+  font-size: min(6vw, 8.5vh);
 }
 .board .tile.decoy,
 .phone .tile.decoy:enabled,
@@ -210,15 +226,15 @@ button.primary:enabled {
   background: #160a48c9;
   color: #feffcd;
 }
-.slots {
+.board .slots {
   gap: 1.4vh 1vw;
   width: 95%;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
 }
-.slot,
-.done .slot {
+.board .slot {
+  padding: 1vh 6px;
   width: 23%;
   border-radius: 16px;
   background: #19134fe8;
@@ -244,12 +260,8 @@ button.primary:enabled {
     inset 0 0 0 1px #cbfffb,
     0 0 14px #3cebffd9;
 }
-.board.done .rack {
-  margin: 3vh auto 4.6vh;
-  gap: min(1vw, 12px);
-}
-.done .slots {
-  gap: 0.75vh 1vw;
+.board .slot b {
+  font-size: clamp(1.1rem, 3.8vh, 2.4rem);
 }
 .results {
   margin: 1.8vh 3% 0;
@@ -257,6 +269,16 @@ button.primary:enabled {
   padding: 1.4vh 1.6vw;
   border-radius: 24px;
   border: 2px solid #9186e7;
+}
+@media (min-width: 781px) and (max-height: 850px) {
+  .results {
+    margin-top: 1.5vh;
+    padding-block: 0.5vh;
+  }
+  .results .member {
+    padding-block: 0;
+    line-height: 1;
+  }
 }
 .phone .stats {
   padding: 10px 12px;
@@ -296,18 +318,72 @@ button.primary:enabled {
   }
 }
 @media (max-width: 780px) {
-  .board .slot small {
-    font-size: 12px;
+  .room:has(.board) header {
+    height: 58px;
   }
-  .board .slot {
-    width: 47%;
-  }
-  .stats h2 {
-    font-size: 1.1rem;
+  .board {
+    padding-block: 0;
   }
   .board .stats {
+    width: 96%;
     border-radius: 16px;
-    padding: 14px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .board .stats h2,
+  .board .stats strong {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .board .meter {
+    font-size: 14px;
+    row-gap: 8px;
+  }
+  .board .stats .timer.urgent {
+    padding-block: 0;
+  }
+  .board .rack {
+    margin: 2vh auto 3vh;
+  }
+  .board .slots {
+    display: grid;
+    margin-block: 1vh;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .board .slot {
+    width: auto;
+    padding: 1px;
+  }
+  .board .slot b {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .board .slot small {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .results {
+    padding-block: 4px;
+    margin-top: 1vh;
+    gap: 6px;
+  }
+  .results .roster {
+    flex-basis: 100%;
+    gap: 2px 8px;
+  }
+  .results .member {
+    display: flex;
+    gap: 4px;
+    padding-block: 1px;
+    font-size: 12px;
+  }
+  .results .primary {
+    width: 100%;
+    font-size: 1rem;
+  }
+  .results .member span {
+    font-size: 13px;
   }
   .board .tile {
     box-shadow:

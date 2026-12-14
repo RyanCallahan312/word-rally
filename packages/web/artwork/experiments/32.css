@@ -233,12 +233,7 @@ button:not(.link):enabled:hover {
   rotate: 13deg;
 }
 .home .card::after,
-.lobby .card::after,
-.board .meter::before,
-.board .meter::after,
-.slots::before,
-.slots::after,
-.results::before {
+.lobby .card::after {
   content: "";
   position: absolute;
   pointer-events: none;
@@ -359,7 +354,14 @@ header .link {
   rotate: -12deg;
   margin-top: -6vh;
 }
+/* Keep the board's FLIP bounds fixed when the roster appears. */
+.room:has(> .board) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 .board {
+  flex: auto;
   container-type: inline-size;
   background: none;
   border: none;
@@ -388,11 +390,8 @@ header .link {
     monospace;
   letter-spacing: -0.04em;
 }
-.board .meter {
-  position: relative;
-}
 @media (min-width: 841px) {
-  /* Keep the meter and both stickers pinned when the timer changes to a score. */
+  /* Keep the meter pinned when the timer changes to a score. */
   .board .stats {
     display: grid;
     grid-template-columns: 1fr 36% 1fr;
@@ -419,23 +418,6 @@ header .link {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-.board .meter::before,
-.board .meter::after {
-  width: min(6.8cqw, 10vh);
-  aspect-ratio: 1;
-  top: 50%;
-  translate: 0 -50%;
-  left: auto;
-  right: 108%;
-  background-image: var(--bolt);
-  rotate: 9deg;
-}
-.board .meter::after {
-  right: auto;
-  left: 108%;
-  background-image: var(--loud);
-  rotate: -12deg;
-}
 .track {
   clip-path: var(--tear);
   background: #514d48;
@@ -447,40 +429,80 @@ header .link {
     var(--ink) 11px 14px
   );
 }
+/* Each scrap is generated once its milestone is present in the board snapshot. */
 .board .rack {
-  --sticker: min(11cqw, 17vh);
   position: relative;
   margin: 3.6vh auto;
   gap: 1.1cqw;
 }
-.board .rack:where(:has(.tile:nth-child(8))) {
-  --sticker: min(9cqw, 13vh);
-}
 .board .rack::before,
-.board .rack::after {
-  content: "";
+.board .rack::after,
+.board .slots::before,
+.board .slots::after,
+.board .results::before {
   position: absolute;
-  left: 0;
+  pointer-events: none;
+  width: min(8.4cqw, 13vh);
+  aspect-ratio: 1.3;
   top: 50%;
   translate: 0 -50%;
-  width: var(--sticker);
-  aspect-ratio: 1.2;
-  pointer-events: none;
-  background: var(--eye) center/contain no-repeat;
-  rotate: -13deg;
+  background: var(--decal) center/contain no-repeat;
+  rotate: var(--tilt);
+  animation: slap 0.24s ease-out;
 }
-.board .rack::after {
-  left: auto;
-  right: 0;
-  background: var(--tape) center/contain no-repeat;
-  rotate: 12deg;
+.board:has(.slot.found) .rack::before {
+  content: "";
+  --decal: var(--eye);
+  --tilt: -11deg;
+  left: 2.5%;
 }
-:root[data-hit] .board .rack::before {
-  animation: blink 0.32s ease-out;
+.board:has(:nth-child(2 of .slot.found)) .rack::after {
+  content: "";
+  --decal: var(--tape);
+  --tilt: 9deg;
+  right: 2.5%;
 }
-:root[data-hit] .board .rack::after,
-:root[data-hit] .controller::after {
-  animation: shout 0.36s ease-out;
+.board .slots::before,
+.board .slots::after {
+  width: min(8cqw, 5.2vh);
+  top: calc(-3vh - 1.05rem);
+}
+.board:has(:nth-child(4 of .slot.found)) .slots::before {
+  content: "";
+  --decal: var(--pin);
+  --tilt: 12deg;
+  left: var(--inset, 20%);
+}
+.board:has(:nth-child(6 of .slot.found)) .slots::after {
+  content: "";
+  --decal: var(--loud);
+  --tilt: -9deg;
+  right: var(--inset, 20%);
+}
+.board.done .results::before {
+  content: "";
+  --decal: var(--mouth);
+  --tilt: -10deg;
+  left: 1%;
+  width: min(7cqw, 9vh);
+  animation-delay: 0.15s;
+  animation-fill-mode: backwards;
+}
+@keyframes slap {
+  from {
+    scale: 1.22;
+    rotate: calc(var(--tilt) * 1.5);
+    opacity: 0;
+  }
+  45% {
+    scale: 1;
+    rotate: calc(var(--tilt) * 0.75);
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    rotate: var(--tilt);
+  }
 }
 .slot:nth-child(3n + 2),
 .tile:nth-child(3n + 2) {
@@ -621,22 +643,8 @@ header .link {
   /* Two adjacent scraps can land at 112% on the same frame. */
   position: relative;
   gap: 1.8vh 3.4%;
-  margin: 2.5vh auto 0;
+  margin: 3vh auto 0;
   counter-reset: answer;
-}
-.slots::before,
-.slots::after {
-  left: 11%;
-  width: min(9cqw, 13vh);
-  top: auto;
-  bottom: calc(100% + 0.5vh);
-  rotate: 13deg;
-}
-.slots::after {
-  left: auto;
-  right: 11%;
-  background-image: var(--crown);
-  rotate: -14deg;
 }
 .slot,
 .done .slot {
@@ -684,51 +692,30 @@ header .link {
   background: var(--pink);
 }
 .slot.found::before {
-  content: "";
-  width: 100%;
-  aspect-ratio: 1;
-  background: var(--badge, var(--bolt)) center/contain no-repeat;
-  rotate: -11deg;
-}
-.slot:nth-child(4n + 2) {
-  --badge: var(--tape);
-}
-.slot:nth-child(4n + 3) {
-  --badge: var(--crown);
-}
-.slot:nth-child(4n) {
-  --badge: var(--loud);
-}
-.slot:nth-child(5n) {
-  --badge: var(--eye);
-}
-.slot:nth-child(7n) {
-  --badge: var(--mouth);
+  color: var(--ink);
 }
 .board:has(.slot:nth-child(13)) .rack {
-  margin-block: 2.4vh;
+  margin-top: 2.4vh;
 }
-.board:has(.slot:nth-child(13)) .slot {
-  min-height: 8vh;
-  padding-block: 0.4vh;
+@media (min-width: 781px) {
+  .room:has(.board) header {
+    height: max(70px, 10vh);
+  }
+  .board:has(.slot:nth-child(13)) .slot {
+    min-height: 8vh;
+    padding-block: 0.4vh;
+  }
+  .board:has(.slot:nth-child(13)) .slots {
+    row-gap: 1.3vh;
+  }
 }
-.board:has(.slot:nth-child(13)) .slots {
-  row-gap: 1.3vh;
+:root[data-flip] .board.done .results {
+  animation-name: post;
 }
 .results {
   position: relative;
-  margin-top: 2.4vh;
-  padding-left: min(9cqw, 12vh);
-  animation: post 0.28s ease-out;
-}
-.results::before {
-  background: var(--mouth) center/contain no-repeat;
-  left: 0;
-  top: 50%;
-  translate: 0 -50%;
-  width: min(8cqw, 10vh);
-  aspect-ratio: 1;
-  rotate: -10deg;
+  margin-top: 1.8vh;
+  padding-left: min(10cqw, 14vh);
 }
 .results .member {
   border-left: 4px solid var(--pink);
@@ -876,14 +863,6 @@ header .link {
   header .link {
     font-size: 0.84rem;
   }
-  .board .rack::before,
-  .board .rack::after,
-  .board .meter::before,
-  .board .meter::after,
-  .slots::before,
-  .slots::after {
-    display: none;
-  }
   .board .tile {
     font-size: 6.6vw;
   }
@@ -901,14 +880,75 @@ header .link {
   }
 }
 @media (max-width: 780px) {
+  .board:has(.slot:nth-child(13)) .rack {
+    margin-bottom: 2.4vh;
+  }
+  .board .stats {
+    gap: 6px;
+  }
+  .board .stats h2,
+  .board .stats strong {
+    font-size: 18px;
+  }
+  .board .stats strong {
+    line-height: 24px;
+  }
+  .board .stats .timer {
+    padding-block: 0;
+  }
+  .board .meter {
+    font-size: 15px;
+  }
+  .board .clue {
+    font-size: 13px;
+  }
+  .board .slots::before,
+  .board .slots::after {
+    top: calc(-3vh - 11px);
+    --inset: 7%;
+  }
   .board .slots {
-    column-gap: 7%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .board .slot {
+    padding: 1px;
   }
   .board .slot b {
-    font-size: max(1rem, 4vw);
+    font-size: 14px;
+    letter-spacing: 0;
   }
-  .slot small {
-    font-size: max(10px, 2.35vw);
+  .board .slot small {
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .board .results {
+    margin-top: 1vh;
+    padding-left: 0;
+  }
+  .board.done .results::before {
+    width: 11cqw;
+    top: auto;
+    bottom: 24px;
+    translate: 0 50%;
+  }
+  .results {
+    gap: 6px;
+  }
+  .results .roster {
+    flex-basis: 100%;
+    gap: 2px 8px;
+  }
+  .results .member {
+    display: flex;
+    gap: 4px;
+    padding: 1px 0 1px 5px;
+    font-size: 12px;
+  }
+  .results .primary {
+    font-size: 1rem;
+    width: 64%;
+    margin: auto;
   }
 }
 @media (max-height: 680px) {
@@ -995,23 +1035,5 @@ header .link {
   to {
     scale: 1;
     rotate: var(--tilt, 0deg);
-  }
-}
-@keyframes shout {
-  28% {
-    scale: 1.09;
-    transform: rotate(2deg);
-  }
-  64% {
-    scale: 1.02;
-    transform: rotate(-1deg);
-  }
-}
-@keyframes blink {
-  30% {
-    scale: 1.04 0.76;
-  }
-  65% {
-    scale: 1.02 1.04;
   }
 }
