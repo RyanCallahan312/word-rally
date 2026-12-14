@@ -146,8 +146,10 @@ button.primary:enabled {
   background: url("/assets/racers/orbit.svg") center/contain no-repeat;
   rotate: 12deg;
 }
-.board:not(.done) .rack {
-  margin: 5.8vh 0 3.8vh;
+.board .rack {
+  margin: 5.8vh auto 4.6vh;
+  width: fit-content;
+  max-width: 100%;
   gap: min(1.25vw, 16px);
   padding-inline: 1%;
 }
@@ -182,15 +184,13 @@ button.primary:enabled {
 }
 .board .tile {
   min-width: 0;
-  transition:
-    translate 0.35s,
-    rotate 0.35s;
-}
-.board:not(.done) .tile {
   --offset: calc((var(--n, 0) - var(--mid)) / var(--mid));
   translate: 0 calc((4 * var(--offset) * var(--offset) - 1) * min(1vh, 0.8vw));
   rotate: calc(10deg * var(--offset));
   width: min(8vw, 12.8vh);
+}
+.board.done .tile {
+  width: min(7vw, 9vh);
 }
 .board .tile.decoy,
 .phone .tile.decoy:enabled,
@@ -225,6 +225,10 @@ button.primary:enabled {
   border: 1px solid #958efa;
   box-shadow: inset 0 0 22px #746bfd52;
 }
+/* Keep the answer grid's row metrics fixed when the finder replaces the hint. */
+.board .slot small {
+  font-size: 0.76rem;
+}
 .slot:not(.found) b {
   color: #b5b6ff;
 }
@@ -233,12 +237,16 @@ button.primary:enabled {
   text-shadow: 0 1px 5px #20165a;
 }
 .slot.found {
+  animation: none;
   background: linear-gradient(125deg, #97fff4, #3debe1);
-  border: 2px solid #cbfffb;
-  box-shadow: 0 0 14px #3cebffd9;
+  border-color: #cbfffb;
+  box-shadow:
+    inset 0 0 0 1px #cbfffb,
+    0 0 14px #3cebffd9;
 }
-.done .rack {
-  margin: 3.4vh auto;
+.board.done .rack {
+  margin: 3vh auto 4.6vh;
+  gap: min(1vw, 12px);
 }
 .done .slots {
   gap: 0.75vh 1vw;
@@ -288,6 +296,9 @@ button.primary:enabled {
   }
 }
 @media (max-width: 780px) {
+  .board .slot small {
+    font-size: 12px;
+  }
   .board .slot {
     width: 47%;
   }

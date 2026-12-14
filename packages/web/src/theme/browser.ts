@@ -83,6 +83,160 @@ const coordinates = (win: Window) => {
   };
 };
 
+const layout = ".stats, .rack, .tile, .clue, .slots, .slot";
+const finish = { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+
+const scaleRatio = (first: number, last: number) =>
+  Math.max(0.5, Math.min(2, first / last));
+
+const invert = (first: DOMRect, last: DOMRect) => ({
+  x: first.left - last.left + (first.width - last.width) / 2,
+  y: first.top - last.top + (first.height - last.height) / 2,
+  sx: scaleRatio(first.width, last.width),
+  sy: scaleRatio(first.height, last.height),
+});
+
+const capture = (board: Element) =>
+  [board, ...board.querySelectorAll(layout)].map((node) => ({
+    node,
+    rect: node.getBoundingClientRect(),
+  }));
+
+const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
+  // Why: all final boxes must be read before animating any parent.
+  const boxes = first
+    .map(({ node, rect }) => ({
+      node,
+      start: rect,
+      end: node.getBoundingClientRect(),
+    }))
+    .filter(
+      ({ start, end }) => start.width && start.height && end.width && end.height
+    );
+
+  const results = board.querySelector(".results");
+  const slots = board.querySelector(".slots");
+  const animations: Animation[] = [];
+
+  for (const { node, start, end } of boxes) {
+    const delta = invert(start, end);
+    const parent = boxes.find((box) => box.node === node.parentElement);
+
+    if (parent) {
+      // Why: the parent already moves its children. Invert only the residual in local space.
+      const group = invert(parent.start, parent.end);
+      const from = invert(start, parent.start);
+      const to = invert(end, parent.end);
+      delta.x = from.x / group.sx - to.x;
+      delta.y = from.y / group.sy - to.y;
+      delta.sx /= group.sx;
+      delta.sy /= group.sy;
+    }
+
+    const { x, y, sx, sy } = delta;
+
+    // Why: keep the incoming roster below the moving last row, even on tall boards.
+    if (node === slots && results) {
+      const offset = y + ((sy - 1) * end.height) / 2;
+
+      if (offset > 0) {
+        animations.push(
+          results.animate(
+            [{ transform: `translateY(${offset}px)` }, { transform: "none" }],
+            { ...finish, composite: "add" }
+          )
+        );
+      }
+    }
+
+    if (
+      Math.max(Math.abs(x), Math.abs(y), Math.abs(sx - 1), Math.abs(sy - 1)) >
+      0.001
+    ) {
+      animations.push(
+        node.animate(
+          [
+            { translate: `${x}px ${y}px`, scale: `${sx} ${sy}` },
+            { translate: "none", scale: "none" },
+          ],
+          { ...finish, composite: "add" }
+        )
+      );
+    }
+  }
+
+  return animations;
+};
+
+// Why: the stylesheet scope covers even themes without a scene renderer.
+const watchBoard = (win: Window) => {
+  const doc = win.document;
+  const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
+  let frame: number | undefined;
+  let boxes: ReturnType<typeof capture> | undefined;
+  let animations: Animation[] = [];
+
+  const cancel = () => {
+    if (frame !== undefined) {
+      win.cancelAnimationFrame(frame);
+      frame = undefined;
+    }
+
+    for (const animation of animations) {
+      animation.cancel();
+    }
+
+    animations = [];
+    boxes = undefined;
+  };
+
+  const sample = () => {
+    frame = undefined;
+
+    if (boxes && !motion.matches) {
+      for (const box of boxes) {
+        box.rect = box.node.getBoundingClientRect();
+      }
+
+      frame = win.requestAnimationFrame(sample);
+    }
+  };
+
+  const update = () => {
+    const board = doc.querySelector(".board");
+
+    if (motion.matches || !board) {
+      cancel();
+    } else if (board.classList.contains("done")) {
+      if (boxes) {
+        animations = playFinish(board, boxes);
+        boxes = undefined;
+      }
+    } else if (frame === undefined) {
+      cancel();
+      boxes = capture(board);
+      frame = win.requestAnimationFrame(sample);
+    }
+  };
+
+  const changes = new MutationObserver(update);
+  changes.observe(doc.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["class"],
+  });
+  motion.addEventListener("change", update);
+  doc.documentElement.toggleAttribute("data-flip", true);
+  update();
+
+  return () => {
+    changes.disconnect();
+    motion.removeEventListener("change", update);
+    delete doc.documentElement.dataset["flip"];
+    cancel();
+  };
+};
+
 const animate = (win: Window, renderer?: Renderer) => {
   const doc = win.document;
   const root = doc.documentElement;
@@ -226,7 +380,12 @@ export const browserScreen = (win: Window) => ({
     sheet.href = `/theme-${theme}.css`;
     win.document.head.append(sheet);
 
-    return () => sheet.remove();
+    const stop = watchBoard(win);
+
+    return () => {
+      stop();
+      sheet.remove();
+    };
   },
   animate: () => animate(win),
   load: load.pipe(

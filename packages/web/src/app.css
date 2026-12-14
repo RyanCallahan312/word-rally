@@ -440,6 +440,50 @@ header span {
     transform: scale(1.03) rotate(-0.5deg);
   }
 }
+/* Classic and CSS-only surfaces interpolate layout. Numbered surfaces with
+   FLIP need the final geometry immediately, including across grid changes. */
+.board.done {
+  --finish-motion: 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    margin var(--finish-motion),
+    padding var(--finish-motion),
+    gap var(--finish-motion);
+}
+[data-flip] .board.done {
+  --finish-motion: 0s;
+}
+.board.done :is(.stats, .rack, .tile, .clue, .slots, .slot) {
+  transition:
+    margin var(--finish-motion),
+    padding var(--finish-motion),
+    width var(--finish-motion),
+    gap var(--finish-motion),
+    font-size var(--finish-motion),
+    transform var(--finish-motion);
+}
+.board.done :is(.stats h2, .stats strong, .slot b, .slot small) {
+  transition: font-size var(--finish-motion);
+}
+.board.done .results {
+  animation: results-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards;
+}
+/* Let Classic grow to the roster's intrinsic height, including wrapped rows. */
+:root:not([data-flip]) .board.done .results {
+  interpolate-size: allow-keywords;
+  transition:
+    height var(--finish-motion),
+    margin-top var(--finish-motion);
+  @starting-style {
+    height: 0;
+    margin-top: 0;
+  }
+}
+@keyframes results-enter {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
 .done {
   margin-top: 0;
 }

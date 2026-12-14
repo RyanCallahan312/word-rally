@@ -31,7 +31,7 @@ body:after {
   background: url("/art/05-van.svg") center/contain no-repeat;
   animation: road 0.9s steps(1, end) infinite;
   pointer-events: none;
-  transition: transform 1.2s ease-out;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 body:has(.board.done):after {
   transform: translateX(64vw);
@@ -350,6 +350,7 @@ button.primary:enabled {
 }
 .done .rack {
   margin: 2vh 0;
+  gap: 1.15vw;
 }
 .done .slot {
   padding-block: 0.42vh;

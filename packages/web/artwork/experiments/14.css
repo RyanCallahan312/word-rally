@@ -417,6 +417,9 @@ header .link {
 .done .rack::after {
   height: 12px;
   bottom: -5px;
+  transition:
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .done .slots {
   gap: 0.8vh 12px;

@@ -263,26 +263,42 @@ button:disabled,
 .board.done {
   margin-top: 0;
 }
-.done .stats {
-  padding: 2vh 2vw;
-}
+
 .results {
   padding: 20px 22px;
   margin-top: 1.5vh;
 }
 @media (min-width: 951px) {
-  .room:has(.board:not(.done)) {
+  .room:has(.board) {
     min-height: 100dvh;
     overflow-y: clip;
   }
-  .board:not(.done) {
+  .board {
     position: relative;
     display: grid;
     grid-template-columns: 22% 1fr;
     grid-template-areas: "stats rack" "stats clue" "stats slots";
     gap: 2.5vh 2.6vw;
   }
-  .board:not(.done) .stats {
+  .board.done {
+    margin-top: 2vh;
+    grid-template-areas: "stats rack" "stats clue" "stats slots" "stats results";
+    row-gap: 1.75vh;
+  }
+  .board.done .results {
+    grid-area: results;
+    margin-top: 0;
+    padding-block: 1.8vh;
+    min-width: 0;
+  }
+  .board.done .stats {
+    padding-block: 4vh;
+    gap: 3vh;
+  }
+  .board.done .stats :is(h2, strong) {
+    font-size: min(2.1vw, 4vh);
+  }
+  .board .stats {
     grid-area: stats;
     flex-direction: column;
     justify-content: center;
@@ -293,8 +309,8 @@ button:disabled,
     z-index: 1;
     rotate: -2deg;
   }
-  .board:not(.done)::before,
-  .board:not(.done)::after {
+  .board::before,
+  .board::after {
     content: "";
     grid-area: stats;
     position: absolute;
@@ -309,35 +325,35 @@ button:disabled,
     );
     border: 3px solid var(--ink);
   }
-  .board:not(.done)::before {
+  .board::before {
     left: 22%;
   }
-  .board:not(.done)::after {
+  .board::after {
     right: 22%;
   }
-  .board:not(.done) .stats::before {
+  .board .stats::before {
     content: "★ ★ ★";
     color: var(--cream);
     font-size: min(1.8vw, 3.5vh);
     letter-spacing: 0.14em;
   }
-  .board:not(.done) .stats .meter {
+  .board .stats .meter {
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     font-size: 0.95rem;
   }
-  .board:not(.done) .meter b {
+  .board .meter b {
     font: var(--display);
     font-size: min(2.5vw, 4.4vh);
     order: -1;
   }
-  .board:not(.done) .track {
+  .board .track {
     width: 90%;
     height: 22px;
   }
-  .board:not(.done) .rack {
+  .board .rack {
     grid-area: rack;
     margin: 0 0 1vh;
     min-width: 0;
@@ -346,7 +362,7 @@ button:disabled,
     width: min(8.1vw, 13vh);
     font-size: min(5.1vw, 8.5vh);
   }
-  .board:not(.done) .slots {
+  .board .slots {
     grid-area: slots;
     margin: 0;
     width: 100%;
@@ -354,7 +370,10 @@ button:disabled,
   .board:not(.done) .slot b {
     font-size: min(2.3vw, 3.65vh);
   }
-  .board:not(.done) .clue {
+  .board.done .slot b {
+    font-size: min(2vw, 3vh);
+  }
+  .board .clue {
     grid-area: clue;
   }
 }

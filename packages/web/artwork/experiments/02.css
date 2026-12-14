@@ -124,18 +124,33 @@ input::placeholder {
   color: var(--aqua);
   text-shadow: var(--ice);
 }
-.countdown h2,
-.countdown strong {
+.countdown h2 {
   background: var(--ink);
   border-radius: 999px;
-}
-.countdown h2 {
   padding: 0.35em 0.8em;
 }
 .countdown strong {
-  padding: 0.05em 0.25em 0.12em;
+  display: grid;
+  place-items: center;
+  flex: none;
+  aspect-ratio: 1;
+  width: clamp(110px, 20vh, 176px);
+  height: auto;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--aqua);
+  background: radial-gradient(circle, #35134f, #0b0929 72%);
+  box-shadow:
+    var(--ice),
+    inset 0 0 14px #40eafa80,
+    0 0 0 6px var(--ink),
+    0 0 0 8px var(--pink),
+    var(--neon);
+  font-size: clamp(45px, 8.2vh, 72px);
+  font-style: normal;
+  text-transform: none;
   color: #fff2fa;
-  -webkit-text-stroke: 3px var(--pink);
+  -webkit-text-stroke: 1.5px var(--pink);
   text-shadow:
     0 7px #ba1d7f,
     var(--neon);
@@ -319,6 +334,7 @@ input::placeholder {
 }
 .done .slots {
   margin: 1vh auto;
+  padding-block: 0.8vh;
 }
 .results,
 .personal {
@@ -396,7 +412,7 @@ input::placeholder {
 }
 @keyframes beat {
   36% {
-    transform: scale(1.065);
+    filter: brightness(1.25) drop-shadow(0 0 12px #ff28cb);
   }
 }
 @keyframes flash {

@@ -171,24 +171,17 @@ header .link:enabled:is(:hover, :active),
 }
 .board .stats {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
-  text-align: center;
-  justify-items: center;
-}
-.board .stats h2,
-.board .stats strong {
-  font: 1000 min(3.7vh, 2.2vw) Nunito;
-  color: var(--post);
-}
-.board:not(.done) .stats {
   --diameter: min(18.5vh, 13vw, 198px);
   grid-template-columns: var(--diameter) minmax(0, 1fr) var(--diameter);
   padding-inline: 4%;
+  text-align: center;
+  justify-items: center;
 }
-.board:not(.done) .stats :is(h2, strong) {
+.board .stats :is(h2, strong) {
   display: grid;
   place-content: center;
   background: var(--dial);
+  color: var(--post);
   width: 100%;
   height: var(--diameter);
   padding: 0 18% 5%;
@@ -362,15 +355,27 @@ header .link:enabled:is(:hover, :active),
     0 0 3px #c0ffb7;
   border: 2px solid #75da99;
 }
-.board.done {
-  margin-top: 5vh;
-  padding-block: 4vh;
+@media (min-width: 781px) {
+  .board.done .stats {
+    --diameter: min(15vh, 12vw, 160px);
+    transition: grid-template-columns var(--finish-motion);
+  }
+  .board.done .stats :is(h2, strong) {
+    transition:
+      height var(--finish-motion),
+      font-size var(--finish-motion);
+  }
 }
 .done .slot {
   padding-block: 1.2vh;
 }
 .done .rack {
-  margin-block: 2.5vh;
+  margin-block: 1.2vh;
+  padding-block: 1vh;
+}
+.board.done .tile {
+  width: min(7.5vw, 9vh);
+  font-size: min(4.4vw, 6vh, 54px);
 }
 .results {
   border-top: 1px solid #94734d;
@@ -414,12 +419,11 @@ header .link:enabled:is(:hover, :active),
   }
 }
 @media (max-width: 780px) {
-  .board .stats,
-  .board:not(.done) .stats {
+  .board .stats {
     display: flex;
     padding-inline: 0;
   }
-  .board:not(.done) .stats :is(h2, strong),
+  .board .stats :is(h2, strong),
   .board:not(.done) .stats .timer,
   .board:not(.done) .stats .timer.urgent {
     width: auto;

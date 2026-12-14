@@ -211,8 +211,10 @@ input,
   --n: 8;
 }
 .results {
-  animation: roll-in 0.55s var(--ease);
   padding: 1.25vh 0;
+}
+.board.done .member {
+  animation: none;
 }
 .controller .personal {
   background: var(--road);

@@ -1,4 +1,4 @@
-/* Bass Boost | Two vinyl decks flank a brilliant sampler with piano-key letters and a light-up equalizer. */
+/* Bass Boost | Two vinyl decks flank a brilliant sampler with piano-key letters and a segmented LED meter. */
 @import url("/art/pit.css");
 :root {
   --ink: #100c25;
@@ -169,10 +169,18 @@ button.secondary:enabled {
   mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px);
 }
 .board .rack {
-  gap: 6px;
-  background: #100c25;
-  border-radius: 10px;
-  padding: 32px 10px 16px;
+  --key-gap: clamp(2px, 0.4vw, 5px);
+  --key-width: min(9vw, 12vh, 106px);
+  gap: var(--key-gap);
+  background: #0c081b;
+  border: 2px solid #100a20;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 3px 5px #0009,
+    inset 0 -2px #34284d,
+    0 -2px #170e2b,
+    0 2px #705b91;
+  padding: 7px clamp(5px, 0.8vw, 10px) 12px;
   max-width: 100%;
   width: fit-content;
   margin: 2.3vh auto;
@@ -189,9 +197,13 @@ button.secondary:enabled {
     inset 0 -6px #e1dbe8,
     0 5px #998eb9;
 }
-.board .tile {
-  width: min(8.6vw, 13vh);
-  aspect-ratio: 0.88;
+.board .rack .tile,
+.board .rack:has(.tile:nth-child(8)) .tile {
+  width: var(--key-width);
+  min-width: 0;
+  aspect-ratio: 0.84;
+  font-size: min(5.6vw, 7.5vh, 60px);
+  border-radius: 3px 3px 6px 6px;
 }
 .board .tile.decoy {
   background: #ff98bb;
@@ -199,20 +211,28 @@ button.secondary:enabled {
     inset 0 -6px #df538d,
     0 5px #962954;
 }
-.board .tile:not(:first-child)::after {
+/* C through B: leave the E–F and B–C seams clear. */
+.board
+  .tile:is(
+    :nth-child(7n + 2),
+    :nth-child(7n + 3),
+    :nth-child(7n + 5),
+    :nth-child(7n + 6),
+    :nth-child(7n + 7)
+  )::after {
   content: "";
   position: absolute;
-  left: -14%;
-  top: -3%;
-  height: 34%;
-  width: 21%;
-  border-radius: 0 0 6px 6px;
-  background: linear-gradient(#100c25 40%, #352653);
-  box-shadow: 0 4px #100c25;
+  left: calc(var(--key-gap) / -2);
+  translate: -50% 0;
+  top: -1px;
+  height: 32%;
+  width: 29%;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(#100c25 12%, #352653 85%, #594775 86%);
+  box-shadow:
+    0 3px #100c25,
+    0 5px 3px #100c2533;
   z-index: 2;
-}
-.board .tile:nth-child(4n)::after {
-  display: none;
 }
 .clue {
   color: var(--accent);
@@ -259,38 +279,17 @@ button.secondary:enabled {
 .slot.found:nth-child(3n + 1)::after {
   color: #7c1e79;
 }
-/* Each key drives its own band, including on full nine-key racks. */
-.board .tile::before {
-  content: "";
-  position: absolute;
-  inset: -25px 4% auto;
-  height: 18px;
-  background: linear-gradient(#ff477e 20%, #ff7eb4 45%, #eaff59 46%);
-  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 9px);
-  transform-origin: bottom;
-  animation: beat 1.25s ease-in-out calc(-0.38s * var(--n, 0)) infinite;
-}
-.board .tile:nth-child(even)::before {
-  animation-duration: 0.93s;
-  height: 14px;
-  top: -21px;
-}
-.board .rack::after {
-  content: "";
-  position: absolute;
-  right: -8vw;
-  top: 50%;
-  translate: 0 -50%;
-  width: 7vw;
-  height: 7vw;
-  background: var(--cover);
-}
-.board .rack:has(.tile:nth-child(7))::after {
-  display: none;
-}
 .board.done .rack {
+  --key-width: min(7vw, 9vh, 86px);
   margin: 1.5vh auto 2vh;
-  padding-bottom: 9px;
+  padding-block: 5px 10px;
+  transition:
+    margin-block var(--finish-motion),
+    padding-block var(--finish-motion);
+}
+.board.done .rack .tile,
+.board.done .rack:has(.tile:nth-child(8)) .tile {
+  font-size: min(4vw, 5.6vh, 46px);
 }
 .done .slot {
   padding-block: 0.6vh;
@@ -331,20 +330,6 @@ button.secondary:enabled {
 .phone .feedback {
   color: var(--accent);
 }
-@keyframes beat {
-  0%,
-  48%,
-  100% {
-    scale: 1 0.55;
-  }
-  25%,
-  65% {
-    scale: 1 1;
-  }
-  80% {
-    scale: 1 0.78;
-  }
-}
 @keyframes sync {
   0% {
     translate: 0 5px;
@@ -358,9 +343,6 @@ button.secondary:enabled {
 @media (max-width: 980px) {
   .board {
     width: 95%;
-  }
-  .board .rack::after {
-    display: none;
   }
   .board .stats h2 {
     font-size: 1.15rem;

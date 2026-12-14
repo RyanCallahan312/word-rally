@@ -395,23 +395,33 @@ header span {
   .board {
     container-type: inline-size;
   }
-  .board:after {
+  /* Keep the car on the timing sheet as the podium enters beneath it. */
+  .board .slots {
+    --car: min(42.71vh, 31vw);
+    --lane: 2.5vh;
+    position: relative;
+    margin-bottom: calc(var(--car) * 295 / 840 + var(--lane) + 1.5vh);
+  }
+  .board .slots::after {
+    position: absolute;
+    top: 100%;
+    left: 0;
     content: "";
     display: block;
-    width: min(42.71vh, 31vw);
+    width: var(--car);
     aspect-ratio: 840/295;
-    margin-top: 2.5vh;
+    margin-top: var(--lane);
     background: url("/art/01-sprint.svg") center/contain no-repeat;
     transform: translate3d(
       calc((100cqw - 100%) * var(--solved, 0) / var(--total, 12)),
       0,
       0
     );
-    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.4, 1);
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .board:has(.slot:nth-child(13)):after {
-    width: min(24vh, 22vw);
-    margin-top: 1vh;
+  .board:has(.slot:nth-child(13)) .slots {
+    --car: min(24vh, 22vw);
+    --lane: 1vh;
   }
   /* The puzzle schema permits 6 to 16 answers. */
   .board:has(.slot:nth-child(6):last-child) {
