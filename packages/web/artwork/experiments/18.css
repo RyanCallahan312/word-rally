@@ -2,6 +2,7 @@
 @import url("/art/pit.css");
 :root {
   --scene: #161046 url("/art/18-orbit.svg") center center/cover;
+  --prize: url("/assets/racers/orbit.svg");
   --ink: #150e3a;
   --accent: #ffdf61;
   --win: #61faeb;
@@ -44,8 +45,17 @@ header span {
 .host-action {
   gap: 10px;
 }
-.secondary:enabled,
-.primary:enabled {
+button:disabled {
+  border: 0;
+  border-radius: 30px;
+  background: linear-gradient(#57518e, #3c3672);
+  color: #d4d0f5;
+  box-shadow:
+    inset 0 2px #ffffff35,
+    0 4px #252159;
+}
+button.secondary:enabled,
+button.primary:enabled {
   border: 0;
   box-shadow:
     inset 0 4px #fff6,
@@ -53,7 +63,7 @@ header span {
     0 8px 25px #70ffed42;
   border-radius: 30px;
 }
-.primary:enabled {
+button.primary:enabled {
   box-shadow:
     inset 0 5px #fff6,
     0 5px #ff8742,
@@ -111,6 +121,9 @@ header span {
 .meter {
   gap: 8px;
 }
+.board .meter {
+  row-gap: 15px;
+}
 .track {
   overflow: visible;
   height: 9px;
@@ -129,57 +142,64 @@ header span {
   height: 33px;
   width: 33px;
   right: -16px;
-  top: -13px;
+  top: -10px;
   background: url("/assets/racers/orbit.svg") center/contain no-repeat;
   rotate: 12deg;
 }
 .board:not(.done) .rack {
   margin: 5.8vh 0 3.8vh;
-  gap: 1.25vw;
+  gap: min(1.25vw, 16px);
+  padding-inline: 1%;
 }
 .board .tile,
-.phone .tile {
+.phone .tile,
+.phone .tile:enabled:is(:hover, :active) {
   background: linear-gradient(160deg, #fbffff 14%, #90ffff 50%, #65cef9 90%);
   box-shadow:
     inset 0 0 0 4px #ffffff80,
-    0 6px #0096dd,
-    0 11px #273d92,
-    0 15px 25px #4eeaff76;
+    0 6px var(--edge, #0096dd),
+    0 11px var(--base, #273d92),
+    0 15px 25px var(--glow, #4eeaff76);
   border: 2px solid white;
   color: #1c1762;
   border-radius: 30%;
 }
+/* The midpoint is half the last zero-based tile index from pit.css. */
+.board .rack {
+  --mid: 2;
+}
+.board .rack:has(:nth-child(6)) {
+  --mid: 2.5;
+}
+.board .rack:has(:nth-child(7)) {
+  --mid: 3;
+}
+.board .rack:has(:nth-child(8)) {
+  --mid: 3.5;
+}
+.board .rack:has(:nth-child(9)) {
+  --mid: 4;
+}
+.board .tile {
+  min-width: 0;
+  transition:
+    translate 0.35s,
+    rotate 0.35s;
+}
 .board:not(.done) .tile {
-  translate: 0 var(--rise, 0);
-  rotate: var(--tilt, 0deg);
+  --offset: calc((var(--n, 0) - var(--mid)) / var(--mid));
+  translate: 0 calc((4 * var(--offset) * var(--offset) - 1) * min(1vh, 0.8vw));
+  rotate: calc(10deg * var(--offset));
   width: min(8vw, 12.8vh);
 }
-.board:not(.done) .tile:first-child {
-  --rise: 2.9vh;
-  --tilt: -10deg;
-}
-.board:not(.done) .tile:nth-child(2) {
-  --rise: 0.2vh;
-  --tilt: -6deg;
-}
-.board:not(.done) .tile:nth-child(3) {
-  --rise: -1vh;
-  --tilt: -2deg;
-}
-.board:not(.done) .tile:nth-last-child(3) {
-  --rise: -1vh;
-  --tilt: 2deg;
-}
-.board:not(.done) .tile:nth-last-child(2) {
-  --rise: 0.2vh;
-  --tilt: 6deg;
-}
-.board:not(.done) .tile:last-child {
-  --rise: 2.9vh;
-  --tilt: 10deg;
-}
-.board .tile.decoy {
-  background: #ff9896;
+.board .tile.decoy,
+.phone .tile.decoy:enabled,
+.phone .tile.decoy:enabled:is(:hover, :active) {
+  --edge: #da3c59;
+  --base: #8c234c;
+  --glow: #ff638976;
+  background: linear-gradient(160deg, #fff2d6, #ff9b88 50%, #ff697d);
+  color: #511437;
 }
 .clue {
   display: inline-block;
@@ -207,6 +227,10 @@ header span {
 }
 .slot:not(.found) b {
   color: #b5b6ff;
+}
+.slot.found::after {
+  color: #fff79c;
+  text-shadow: 0 1px 5px #20165a;
 }
 .slot.found {
   background: linear-gradient(125deg, #97fff4, #3debe1);
@@ -246,10 +270,21 @@ header span {
   height: min(25vh, 230px);
   margin: 5vh auto 0;
 }
+.controller:has(.phone input:focus)::after {
+  display: none;
+}
+@media (max-height: 700px) {
+  .controller:has(.phone)::after {
+    display: none;
+  }
+}
 @keyframes float {
+  from {
+    rotate: -4deg;
+  }
   to {
     translate: 0 -10px;
-    rotate: 7deg;
+    rotate: 4deg;
   }
 }
 @media (max-width: 780px) {
@@ -264,6 +299,9 @@ header span {
     padding: 14px;
   }
   .board .tile {
-    box-shadow: 0 3px #0096dd;
+    box-shadow:
+      inset 0 2px #fff8,
+      0 3px var(--edge, #0096dd),
+      0 5px var(--base, #273d92);
   }
 }

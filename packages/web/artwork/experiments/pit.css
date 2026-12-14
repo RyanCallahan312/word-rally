@@ -1,4 +1,4 @@
-/* Shared layout and race cues for concepts 16 through 20. */
+/* Shared layout and race cues for Brass & Boost, Hyperdrive and Bass Boost. */
 :root {
   --accent: var(--yellow);
   --surface: var(--cream);
@@ -143,7 +143,7 @@ input,
   background: var(--fuel);
 }
 .countdown strong {
-  animation: ignite 0.82s var(--ease) 3;
+  animation: count-beat 1s ease-out 3;
 }
 .clue {
   font-size: 0.95rem;
@@ -161,10 +161,11 @@ input,
 .slot.found {
   background: var(--win);
   color: var(--letters);
-  animation: ignite 0.44s var(--ease);
+  animation: ignite 0.32s ease-out;
 }
 .slot.found::after {
   content: "✦";
+  opacity: 0;
   position: absolute;
   right: 6%;
   top: 12%;
@@ -248,7 +249,8 @@ input,
 .controller > .card:not(.phone) h2::before {
   content: "";
   display: block;
-  background: url("/assets/events/finish.svg") center/contain no-repeat;
+  background: var(--prize, url("/assets/events/finish.svg")) center/contain
+    no-repeat;
   height: 145px;
   margin-bottom: 15px;
 }
@@ -295,16 +297,26 @@ input,
     transform: perspective(350px) translateY(-32px) rotateX(-78deg) scale(0.7);
   }
 }
-@keyframes ignite {
-  0% {
-    opacity: 0.4;
-    scale: 0.7;
-  }
-  41% {
-    opacity: 1;
-    scale: 1.1;
-  }
+@keyframes count-beat {
+  0%,
   100% {
+    scale: 1;
+  }
+  12% {
+    scale: 1.04;
+  }
+  42% {
+    scale: 1;
+  }
+}
+@keyframes ignite {
+  from {
+    scale: 0.97;
+  }
+  45% {
+    scale: 1.03;
+  }
+  to {
     scale: 1;
   }
 }

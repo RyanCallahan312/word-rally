@@ -13,6 +13,9 @@ body,
   background: #151038 url("/art/02-twilight.svg") center/cover fixed;
   color: var(--cream);
 }
+.home {
+  perspective: 800px;
+}
 .room:not(.small) {
   max-width: 1030px;
 }
@@ -23,7 +26,9 @@ header b {
   text-transform: uppercase;
 }
 header span,
-.home > button.link {
+.home > button.link,
+.home > button.link:enabled:hover,
+.home > button.link:enabled:active {
   background: var(--ink);
   border: 2px solid var(--pink);
   box-shadow: var(--neon);
@@ -55,6 +60,13 @@ input {
   background: #efe2ff;
   box-shadow: 0 3px #a376e2;
 }
+button:disabled {
+  background: #39244f;
+  color: #ceb9db;
+  border-color: #745b91;
+  border-radius: 999px;
+  box-shadow: 0 2px #190e30;
+}
 button.primary:enabled {
   background: linear-gradient(#ffe2fa, #ff79d0 54%, #fd53ab 55%, #ff7eca);
   box-shadow:
@@ -64,7 +76,7 @@ button.primary:enabled {
   font-style: italic;
 }
 button.secondary:enabled,
-.alphabet button {
+.alphabet button:enabled {
   background: var(--aqua);
   box-shadow:
     0 3px #14adb9,
@@ -112,13 +124,22 @@ input::placeholder {
   color: var(--aqua);
   text-shadow: var(--ice);
 }
+.countdown h2,
 .countdown strong {
+  background: var(--ink);
+  border-radius: 999px;
+}
+.countdown h2 {
+  padding: 0.35em 0.8em;
+}
+.countdown strong {
+  padding: 0.05em 0.25em 0.12em;
   color: #fff2fa;
   -webkit-text-stroke: 3px var(--pink);
   text-shadow:
     0 7px #ba1d7f,
     var(--neon);
-  animation: flash 1s ease-out 3;
+  animation: beat 1s ease-out 3;
 }
 .board {
   background: none;
@@ -177,8 +198,8 @@ input::placeholder {
 .rack {
   perspective: 800px;
 }
-.tile,
-.phone .tile:enabled {
+.board .tile,
+.phone button.tile:enabled {
   border: 2px solid #f6fdff;
   color: #281047;
   background:
@@ -195,24 +216,51 @@ input::placeholder {
     0 9px #240967,
     0 0 22px #2df8fbae;
 }
-.tile.decoy {
-  background: var(--pink);
+.tile.decoy,
+.phone button.tile.decoy:enabled {
+  background: linear-gradient(#ffe1fb, #ff94e1 54%, #ff55ba 55%, #ff80cf);
+  box-shadow:
+    0 6px #b61984,
+    0 9px #420c62,
+    var(--neon);
 }
 .board .tile {
   animation: glide 0.5s ease-out both;
 }
-.board .tile:nth-child(2n) {
-  animation-delay: 0.09s;
+.board .tile:nth-child(1) {
+  animation-delay: 0ms;
 }
-.board .tile:nth-child(3n) {
-  animation-delay: 0.15s;
+.board .tile:nth-child(2) {
+  animation-delay: 35ms;
+}
+.board .tile:nth-child(3) {
+  animation-delay: 70ms;
+}
+.board .tile:nth-child(4) {
+  animation-delay: 105ms;
+}
+.board .tile:nth-child(5) {
+  animation-delay: 140ms;
+}
+.board .tile:nth-child(6) {
+  animation-delay: 175ms;
+}
+.board .tile:nth-child(7) {
+  animation-delay: 210ms;
+}
+.board .tile:nth-child(8) {
+  animation-delay: 245ms;
+}
+.board .tile:nth-child(9) {
+  animation-delay: 280ms;
 }
 .clue {
   display: inline-block;
   background: #250f4e;
   border: 2px solid #ffb3ea;
   color: white;
-  font: 1.1rem Rally;
+  font: var(--display);
+  font-size: 1.1rem;
   box-shadow: var(--neon);
   padding: 4px 18px;
   border-radius: 32px;
@@ -225,7 +273,7 @@ input::placeholder {
 }
 .slot {
   background: linear-gradient(#3c1b66eb, #1a103aee);
-  border: 1.5px solid #a780e1;
+  border: 2px solid #a780e1;
   color: #e3c5fc;
   box-shadow: 0 4px #180c3a;
   padding: 0.85vh 6px;
@@ -239,17 +287,17 @@ input::placeholder {
 }
 .slot.found {
   color: var(--aqua);
-  border: 2px solid var(--aqua);
-  text-shadow: var(--ice);
+  border-color: var(--aqua);
+  text-shadow: 0 0 5px #40eafa80;
   background: #120a35;
-  box-shadow: var(--ice);
+  box-shadow: 0 0 6px #40eafa80;
   animation: flash 0.46s ease-out;
 }
 .slot.found:nth-child(even) {
   color: #ff91df;
   border-color: var(--pink);
-  text-shadow: var(--neon);
-  box-shadow: 0 0 10px #fc43c481;
+  text-shadow: 0 0 5px #fc43c481;
+  box-shadow: 0 0 6px #fc43c481;
 }
 .slot.found small {
   color: white;
@@ -262,6 +310,7 @@ input::placeholder {
   inset: 0 auto auto 7%;
   font-size: 1rem;
   color: white;
+  opacity: 0;
   animation: sparkle 0.7s ease-out both;
 }
 .slot.found:after {
@@ -288,7 +337,7 @@ input::placeholder {
   background: #231046;
   box-shadow: none;
 }
-.phone .tools button {
+.phone .tools button:enabled {
   color: #faf2ff;
   background: #341a61;
   border-color: #ac78eb;
@@ -340,8 +389,14 @@ input::placeholder {
     transform: rotateX(-75deg) translateY(-25px);
     opacity: 0.1;
   }
-  70% {
+  65% {
+    opacity: 1;
     transform: rotateX(8deg) translateY(4px);
+  }
+}
+@keyframes beat {
+  36% {
+    transform: scale(1.065);
   }
 }
 @keyframes flash {
@@ -357,14 +412,14 @@ input::placeholder {
 @keyframes sparkle {
   from {
     opacity: 0;
-    transform: rotate(70deg) scale(0.15);
+    transform: translateY(0) rotate(70deg) scale(0.15);
   }
   42% {
     opacity: 1;
-    transform: rotate(150deg) scale(1.5);
+    transform: translateY(-8px) rotate(150deg) scale(1.5);
   }
   to {
     opacity: 0;
-    transform: translateY(-17px);
+    transform: translateY(-17px) rotate(220deg) scale(0);
   }
 }

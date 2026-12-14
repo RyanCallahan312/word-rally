@@ -43,9 +43,10 @@ body,
 .card {
   background: var(--panel);
   border: 1px solid #495757;
-  box-shadow: 0 15px 25px #0004;
+  box-shadow:
+    inset 0 4px 0 var(--yellow),
+    0 15px 25px #0004;
   border-radius: 12px;
-  border-top: 4px solid var(--yellow);
 }
 .home > button.link,
 .home > button.link:enabled:hover {
@@ -93,6 +94,13 @@ button.secondary:enabled:hover {
 button.secondary:enabled {
   background: var(--cream);
   border-color: var(--cream);
+}
+button:not(.link):enabled:hover {
+  box-shadow: 0 0 0 2px var(--aqua);
+}
+button:not(.link):enabled:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px #0005;
 }
 button:disabled {
   color: #a2afac;
@@ -230,11 +238,29 @@ header .link {
 .board .tile {
   animation: slide 0.36s ease-out both;
 }
-.board .tile:nth-child(even) {
-  animation-delay: 0.08s;
+.board .tile:nth-child(2) {
+  animation-delay: 30ms;
 }
-.board .tile:nth-child(3n) {
-  animation-delay: 0.15s;
+.board .tile:nth-child(3) {
+  animation-delay: 60ms;
+}
+.board .tile:nth-child(4) {
+  animation-delay: 90ms;
+}
+.board .tile:nth-child(5) {
+  animation-delay: 120ms;
+}
+.board .tile:nth-child(6) {
+  animation-delay: 150ms;
+}
+.board .tile:nth-child(7) {
+  animation-delay: 180ms;
+}
+.board .tile:nth-child(8) {
+  animation-delay: 210ms;
+}
+.board .tile:nth-child(9) {
+  animation-delay: 240ms;
 }
 .tile small {
   letter-spacing: 0;
@@ -326,6 +352,10 @@ header .link {
 .personal p {
   margin-top: 9px;
 }
+.phone .tile:enabled:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px #798481;
+}
 .phone .tile:disabled {
   border: 1px dashed #63726d;
   background: #0f1316;
@@ -383,8 +413,13 @@ header .link {
   .board .stats .timer {
     font-size: clamp(2.1rem, 6vw, 4.6rem);
   }
-  .board .timer.urgent {
-    font-size: clamp(1.4rem, 2.4vw, 2rem);
+  .board .stats .timer.urgent {
+    width: 4.1ch;
+    line-height: 1;
+  }
+  .board .stats .timer.urgent::first-line {
+    font-size: 0.42em;
+    letter-spacing: 0;
   }
   .board .rack {
     justify-content: start;
@@ -447,29 +482,30 @@ header .link {
   header b {
     font-size: 0.9rem;
   }
-  .small .controller:after {
-    content: "";
-    display: block;
-    margin-top: 4vh;
-    height: min(26vh, 230px);
-    background: url("/art/04-circuit.svg") center/contain no-repeat;
-  }
   .home:before {
     transform: none;
   }
 }
-@keyframes sweep {
-  0% {
-    background: var(--yellow);
-    transform: translateX(-5%);
+@media (max-width: 969px) and (min-height: 720px) {
+  .small .controller:not(:has(input:focus)):after {
+    content: "";
+    display: block;
+    margin-top: 4vh;
+    height: min(20dvh, 180px);
+    background: url("/art/04-circuit.svg") center/contain no-repeat;
   }
-  60% {
-    transform: translateX(2%);
+}
+@keyframes sweep {
+  from {
+    border-color: var(--yellow);
+    box-shadow:
+      inset 4px 0 var(--yellow),
+      0 0 12px #cefc3577;
   }
 }
 @keyframes slide {
   from {
-    transform: translateX(1em);
+    transform: translateX(5%);
     opacity: 0.25;
   }
 }

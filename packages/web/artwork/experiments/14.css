@@ -1,5 +1,6 @@
 /* Clubhouse | Maple blocks settle into a polished walnut tray on a stitched green baize table. */
 :root {
+  --display: 700 1.4rem/1 Georgia, "Times New Roman", serif;
   --ink: #32170d;
   --cream: #ffedc9;
   --yellow: #ffce71;
@@ -63,6 +64,23 @@ button:not(.link):enabled:active {
   box-shadow:
     inset 0 1px 3px #fff9,
     0 1px #6b3715;
+}
+button:disabled {
+  background: linear-gradient(#dfca98, #c4a66e);
+  color: #61452e;
+}
+:focus-visible,
+#room-settings button:focus-visible {
+  outline-color: #df922a;
+}
+.picker {
+  background: var(--cloth), #104d3f;
+  color: var(--cream);
+  border-color: #d7a765;
+}
+.alphabet button:enabled {
+  color: var(--ink);
+  background: var(--brass);
 }
 .primary:enabled {
   background: var(--brass);
@@ -164,18 +182,19 @@ header .link {
   outline: double min(1vw, 1.1vh) #784115;
   outline-offset: min(-2.5vw, -2.5vh);
   border-radius: 50%;
-  animation: coin 0.8333s 3;
+  animation: coin 1s ease-out 3;
 }
 @keyframes coin {
   0% {
-    transform: perspective(730px) rotateY(-67deg) scale(0.9);
+    scale: 1.06;
+    filter: brightness(1.2);
   }
-  44% {
-    transform: perspective(730px) rotateY(12deg) scale(1.02);
+  16% {
+    scale: 0.97;
   }
-  75%,
-  100% {
-    transform: none;
+  34% {
+    scale: 1;
+    filter: brightness(1);
   }
 }
 .board {
@@ -251,7 +270,8 @@ header .link {
     inset 0 2px #ffedbd80,
     0 3px #4c1e17;
 }
-.tile {
+.tile,
+.tile.decoy {
   color: #452117;
   text-shadow:
     0 1px 1px #fff,
@@ -271,6 +291,13 @@ header .link {
   font-size: min(5.45vw, 7.7vh);
   font-weight: 700;
 }
+.tile.decoy {
+  background:
+    url("/art/14-grain.svg") 0 0/205px 186px,
+    var(--leather);
+  color: var(--cream);
+  text-shadow: 0 2px #3d1008;
+}
 .tile small {
   font-size: 0.25em;
   right: 8%;
@@ -283,24 +310,49 @@ header .link {
   background-position: 85% 90%;
 }
 .board .tile {
-  animation: drop 0.47s ease-out backwards;
+  animation: drop 0.43s ease-in backwards;
 }
-.board .tile:nth-child(2n) {
-  animation-delay: 0.06s;
+.board .tile:nth-child(2) {
+  animation-delay: 35ms;
 }
-.board .tile:nth-child(3n) {
-  animation-delay: 0.11s;
+.board .tile:nth-child(3) {
+  animation-delay: 70ms;
+}
+.board .tile:nth-child(4) {
+  animation-delay: 105ms;
+}
+.board .tile:nth-child(5) {
+  animation-delay: 140ms;
+}
+.board .tile:nth-child(6) {
+  animation-delay: 175ms;
+}
+.board .tile:nth-child(7) {
+  animation-delay: 210ms;
+}
+.board .tile:nth-child(8) {
+  animation-delay: 245ms;
+}
+.board .tile:nth-child(9) {
+  animation-delay: 280ms;
 }
 @keyframes drop {
-  0% {
-    transform: translateY(-34%) rotate(-6deg);
+  from {
+    translate: 0 -34%;
     opacity: 0;
   }
-  53% {
-    transform: translateY(2%) rotate(1deg);
+  52% {
+    opacity: 1;
   }
-  70% {
-    transform: translateY(-5%) rotate(-1deg);
+  60% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  78% {
+    translate: 0 -4%;
+  }
+  to {
+    translate: 0 0;
   }
 }
 .clue {
@@ -335,7 +387,7 @@ header .link {
   font-size: clamp(1rem, 3.1vh, 1.8rem);
 }
 .slot small {
-  font-size: 0.79rem;
+  font-size: clamp(0.82rem, 1.95vh, 1.25rem);
 }
 .slot.found {
   border-color: #ffdda1;
@@ -349,10 +401,10 @@ header .link {
 }
 @keyframes deal {
   from {
-    transform: perspective(560px) rotateX(-95deg);
+    transform: translateY(-5%) scale(0.97);
   }
   65% {
-    transform: perspective(560px) rotateX(12deg);
+    transform: translateY(1%) scale(1.01);
   }
 }
 .done .rack {
@@ -377,12 +429,13 @@ header .link {
   font-size: 2.6vh;
 }
 .done .slot small {
-  font-size: 0.72rem;
+  font-size: clamp(0.8rem, 1.8vh, 1.16rem);
 }
 .results {
   margin-top: 2.3vh;
 }
 .results .member {
+  font-size: clamp(0.9rem, 2.15vh, 1.4rem);
   border-color: #ffeea850;
 }
 .results .primary {
@@ -390,6 +443,9 @@ header .link {
   font-size: 1.24rem;
 }
 .phone {
+  box-shadow:
+    0 5px #412011,
+    0 11px 20px #1e100aba;
   background: var(--cloth), #104d3f;
   border: 3px solid #d7a765;
   outline: 1px dashed #e5b56b;
@@ -438,6 +494,11 @@ header .link {
   }
   .board .tile {
     border-width: 1px;
+    box-shadow:
+      inset 0 2px #fff7da91,
+      inset 0 -2px #9f6836,
+      0 3px #934311,
+      0 4px #5d2b11;
   }
   .board .rack::after {
     height: 11px;

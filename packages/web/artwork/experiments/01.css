@@ -1,5 +1,6 @@
 /* Redline Relay | A race car cuts through red livery as each answer snaps onto the timing sheet. */
 :root {
+  --lean: skew(-4deg);
   --ink: #101126;
   --cream: #fff6df;
   --yellow: #ffdd42;
@@ -31,7 +32,7 @@ body:after {
   background: var(--checks);
   pointer-events: none;
 }
-button,
+button:not(:where(#room-settings *)),
 .card,
 input,
 header span,
@@ -39,20 +40,29 @@ header span,
 .home > button.link:enabled:hover {
   border-radius: 6px;
 }
-button,
+button:not(:where(#room-settings *)),
 .code,
-h2,
+h2:not(:where(#room-settings *)),
 header b,
 .timer {
-  font-style: italic;
   text-transform: uppercase;
 }
 .primary,
 .secondary {
-  transform: skew(-5deg);
+  transform: var(--lean);
   box-shadow: 4px 5px var(--ink);
 }
-.primary {
+.primary:enabled:hover,
+.secondary:enabled:hover,
+.phone .tile:enabled:hover {
+  transform: translateY(-2px) var(--lean);
+}
+.primary:enabled:active,
+.secondary:enabled:active,
+.phone .tile:enabled:active {
+  transform: translateY(3px) var(--lean);
+}
+.primary:enabled {
   background:
     linear-gradient(
       117deg,
@@ -118,7 +128,7 @@ header {
 }
 header b {
   position: relative;
-  transform: skew(-9deg);
+  transform: var(--lean);
   text-shadow: 2px 3px var(--ink);
   font-size: 1.7rem;
 }
@@ -133,7 +143,7 @@ header b:before {
 }
 header span {
   margin-left: auto;
-  transform: skew(-9deg);
+  transform: var(--lean);
   color: var(--yellow);
 }
 .lobby .team:has(.empty):before {
@@ -151,7 +161,7 @@ header span {
 .member .avatar {
   background: var(--yellow);
   border-radius: 5px;
-  transform: skew(-6deg);
+  transform: var(--lean);
   font-size: 0;
 }
 .member .avatar:after {
@@ -164,7 +174,7 @@ header span {
 }
 .invitation .code {
   padding-inline: 0.36em;
-  transform: skew(-7deg);
+  transform: var(--lean);
   background: var(--ink);
   color: var(--yellow);
 }
@@ -180,8 +190,7 @@ header span {
   animation: dash 0.8s cubic-bezier(0.1, 0.7, 0.3, 1);
 }
 .countdown strong {
-  font-style: italic;
-  animation: lift 1s ease-out 3;
+  animation: pulse 1s ease-in-out 3;
 }
 .board {
   margin: 0 auto;
@@ -195,7 +204,7 @@ header span {
   background: var(--ink);
   color: var(--cream);
   padding: 1.1vh 1.4vw;
-  transform: skew(-6deg);
+  transform: var(--lean);
   border-left: 8px solid var(--yellow);
   border-radius: 4px;
 }
@@ -225,15 +234,15 @@ header span {
   position: relative;
   isolation: isolate;
   margin: 3.4vh auto 3vh;
-  transform: skew(-6deg);
+  transform: var(--lean);
 }
 .board .rack:before {
   position: absolute;
   content: "";
   inset: 35% -1%;
-  background: var(--checks);
+  background: var(--ink);
   z-index: -1;
-  border-block: 3px solid var(--ink);
+  border-bottom: 2px solid var(--yellow);
 }
 .tile {
   color: var(--ink);
@@ -247,18 +256,39 @@ header span {
   background: var(--yellow);
 }
 .board .tile {
-  animation: dash 0.32s ease-out both;
+  animation: snap 0.32s ease-out both;
 }
-.board .tile:nth-child(2n) {
-  animation-delay: 0.055s;
+.board .tile:nth-child(1) {
+  animation-delay: 0ms;
 }
-.board .tile:nth-child(3n) {
-  animation-delay: 0.1s;
+.board .tile:nth-child(2) {
+  animation-delay: 30ms;
+}
+.board .tile:nth-child(3) {
+  animation-delay: 60ms;
+}
+.board .tile:nth-child(4) {
+  animation-delay: 90ms;
+}
+.board .tile:nth-child(5) {
+  animation-delay: 120ms;
+}
+.board .tile:nth-child(6) {
+  animation-delay: 150ms;
+}
+.board .tile:nth-child(7) {
+  animation-delay: 180ms;
+}
+.board .tile:nth-child(8) {
+  animation-delay: 210ms;
+}
+.board .tile:nth-child(9) {
+  animation-delay: 240ms;
 }
 .clue {
   display: inline-block;
   font: 1.08rem Rally;
-  transform: skew(-7deg);
+  transform: var(--lean);
   background: var(--ink);
   padding: 0.3em 1em;
   color: var(--cream);
@@ -267,7 +297,7 @@ header span {
 .slots {
   counter-reset: rank;
   gap: 1.2vh 12px;
-  transform: skew(-4deg);
+  transform: var(--lean);
 }
 .slot {
   counter-increment: rank;
@@ -328,9 +358,11 @@ header span {
   padding: 0.65em;
   transform: none;
 }
+.phone .tile {
+  transform: var(--lean);
+}
 .phone .tile:enabled {
   background: var(--yellow);
-  transform: skew(-3deg);
 }
 .phone .tile:disabled {
   box-shadow: inset 0 4px #b4a4a1;
@@ -341,7 +373,7 @@ header span {
   background: var(--ink);
   color: var(--cream);
   padding: 14px;
-  transform: skew(-4deg);
+  transform: var(--lean);
 }
 .personal b {
   font: 1.2rem Rally;
@@ -360,18 +392,28 @@ header span {
   .board:not(:has(.slot:nth-child(13))) {
     padding-top: 2vh;
   }
-  .board:not(:has(.slot:nth-child(13))):after {
+  .board {
+    container-type: inline-size;
+  }
+  .board:after {
     content: "";
     display: block;
-    height: min(15vh, 11vw);
+    width: min(42.71vh, 31vw);
+    aspect-ratio: 840/295;
     margin-top: 2.5vh;
-    background: url("/art/01-sprint.svg") var(--lap, 0%) center/contain
-      no-repeat;
-    transition: background-position 0.5s cubic-bezier(0.2, 0.7, 0.4, 1);
+    background: url("/art/01-sprint.svg") center/contain no-repeat;
+    transform: translate3d(
+      calc((100cqw - 100%) * var(--solved, 0) / var(--total, 12)),
+      0,
+      0
+    );
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  .board {
-    --lap: calc(100% * var(--solved, 0) / var(--total, 12));
+  .board:has(.slot:nth-child(13)):after {
+    width: min(24vh, 22vw);
+    margin-top: 1vh;
   }
+  /* The puzzle schema permits 6 to 16 answers. */
   .board:has(.slot:nth-child(6):last-child) {
     --total: 6;
   }
@@ -390,89 +432,73 @@ header span {
   .board:has(.slot:nth-child(11):last-child) {
     --total: 11;
   }
-  .board:has(.found) {
+  .board:has(.slot:nth-child(12):last-child) {
+    --total: 12;
+  }
+  .board:has(.slot:nth-child(13):last-child) {
+    --total: 13;
+  }
+  .board:has(.slot:nth-child(14):last-child) {
+    --total: 14;
+  }
+  .board:has(.slot:nth-child(15):last-child) {
+    --total: 15;
+  }
+  .board:has(.slot:nth-child(16):last-child) {
+    --total: 16;
+  }
+  .board:has(:nth-child(1 of .slot.found)) {
     --solved: 1;
   }
-  .board:has(.found ~ .found) {
+  .board:has(:nth-child(2 of .slot.found)) {
     --solved: 2;
   }
-  .board:has(.found ~ .found ~ .found) {
+  .board:has(:nth-child(3 of .slot.found)) {
     --solved: 3;
   }
-  .board:has(.found ~ .found ~ .found ~ .found) {
+  .board:has(:nth-child(4 of .slot.found)) {
     --solved: 4;
   }
-  .board:has(.found ~ .found ~ .found ~ .found ~ .found) {
+  .board:has(:nth-child(5 of .slot.found)) {
     --solved: 5;
   }
-  .board:has(.found ~ .found ~ .found ~ .found ~ .found ~ .found) {
+  .board:has(:nth-child(6 of .slot.found)) {
     --solved: 6;
   }
-  .board:has(.found ~ .found ~ .found ~ .found ~ .found ~ .found ~ .found) {
+  .board:has(:nth-child(7 of .slot.found)) {
     --solved: 7;
   }
-  .board:has(
-    .found ~ .found ~ .found ~ .found ~ .found ~ .found ~ .found ~ .found
-  ) {
+  .board:has(:nth-child(8 of .slot.found)) {
     --solved: 8;
   }
-  .board:has(
-    .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-  ) {
+  .board:has(:nth-child(9 of .slot.found)) {
     --solved: 9;
   }
-  .board:has(
-    .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-  ) {
+  .board:has(:nth-child(10 of .slot.found)) {
     --solved: 10;
   }
-  .board:has(
-    .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-  ) {
+  .board:has(:nth-child(11 of .slot.found)) {
     --solved: 11;
   }
-  .board:has(
-    .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-      ~ .found
-  ) {
+  .board:has(:nth-child(12 of .slot.found)) {
     --solved: 12;
+  }
+  .board:has(:nth-child(13 of .slot.found)) {
+    --solved: 13;
+  }
+  .board:has(:nth-child(14 of .slot.found)) {
+    --solved: 14;
+  }
+  .board:has(:nth-child(15 of .slot.found)) {
+    --solved: 15;
+  }
+  .board:has(:nth-child(16 of .slot.found)) {
+    --solved: 16;
+  }
+}
+@media (max-height: 680px) {
+  .small .controller:after {
+    display: none;
   }
 }
 @media (max-width: 780px) {
@@ -498,9 +524,19 @@ header span {
     font-size: 0.74rem;
   }
 }
+@keyframes pulse {
+  30% {
+    transform: scale(1.06);
+  }
+}
+@keyframes snap {
+  from {
+    transform: translateY(-8px);
+  }
+}
 @keyframes dash {
   from {
-    transform: translateX(-36%) skew(-10deg);
+    transform: translateX(-36%) var(--lean);
     opacity: 0.2;
   }
 }
@@ -514,7 +550,7 @@ header span {
 }
 @keyframes pass {
   from {
-    transform: translateX(-20px);
+    transform: translateX(-6px);
     background: var(--yellow);
   }
   50% {

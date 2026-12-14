@@ -3,6 +3,7 @@
   --ink: #391d32;
   --cream: #fff0c5;
   --yellow: #ffbe3f;
+  --pink: #ff956d;
   --aqua: #6be1bf;
   --line: 3px solid var(--ink);
 }
@@ -20,33 +21,34 @@ body,
   }
 }
 @keyframes ticket07 {
-  0% {
-    transform: rotateZ(12deg) scale(1.28);
-    opacity: 0;
+  35% {
+    transform: scale(1.06);
   }
-  45% {
-    transform: rotateZ(-3deg) scale(0.93);
+  70% {
+    transform: scale(0.98);
+  }
+}
+@keyframes pop07 {
+  0% {
+    scale: 0.9;
+  }
+  22% {
+    scale: 1.08;
+  }
+  48% {
+    scale: 1;
   }
 }
 @keyframes tumble07 {
-  0% {
-    rotate: -80deg;
-    translate: -42% 0;
+  from {
+    rotate: -9deg;
+    translate: -30% 0;
     opacity: 0;
   }
   65% {
-    rotate: 8deg;
+    rotate: 2deg;
     translate: 3% 0;
-  }
-}
-@keyframes glint07 {
-  0%,
-  35% {
-    background-position: 100% 0;
-  }
-  80%,
-  100% {
-    background-position: 0 0;
+    opacity: 1;
   }
 }
 .logo,
@@ -62,6 +64,7 @@ header {
   text-shadow: 0 2px var(--ink);
 }
 header b {
+  white-space: nowrap;
   font-size: 1.6rem;
   letter-spacing: 0.05em;
   transform: skew(-10deg);
@@ -71,8 +74,11 @@ header span {
   border: 2px solid var(--cream);
   letter-spacing: 0.18em;
 }
-header .link {
+header .room-actions,
+header > .link {
   margin-left: auto;
+}
+header .link {
   color: white;
   text-shadow: 0 2px var(--ink);
 }
@@ -101,19 +107,21 @@ header .link {
 .secondary {
   font-size: 0.95rem;
 }
-.primary:enabled {
-  background:
-    linear-gradient(
-        115deg,
-        transparent 39%,
-        #fff8 40% 42%,
-        transparent 43% 44%,
-        #fff9 45% 49%,
-        transparent 50%
-      )
-      100% 0 / 240% 100%,
-    var(--yellow);
-  animation: glint07 4.4s ease-in-out infinite;
+button:disabled,
+.phone .tile:disabled {
+  background: #ecd3a6;
+  color: #775236;
+}
+.picker {
+  background: var(--cream);
+  color: var(--ink);
+}
+.alphabet button:enabled {
+  background: var(--yellow);
+}
+:focus-visible,
+#room-settings button:focus-visible {
+  outline-color: #b73d22;
 }
 .invitation img,
 .avatar {
@@ -136,7 +144,7 @@ header .link {
   letter-spacing: 0.04em;
 }
 .countdown strong {
-  animation: tumble07 1s ease infinite;
+  animation: pop07 1s ease 3;
 }
 .code {
   line-height: 0.85;
@@ -186,7 +194,8 @@ header .link {
   margin: 0 auto;
   width: fit-content;
 }
-.tile {
+.tile,
+.tile.decoy {
   border-radius: 10%;
   background: linear-gradient(166deg, #fff9c9 50%, #ffe398 51%);
   box-shadow:
@@ -195,15 +204,36 @@ header .link {
     0 5px #b65328,
     0 9px var(--ink);
 }
+.tile.decoy {
+  background: linear-gradient(166deg, #ffb186 50%, var(--pink) 51%);
+}
 .board .tile {
   animation: tumble07 0.55s backwards;
   text-shadow: 0 0.04em #f5af50;
 }
-.board .tile:nth-child(even) {
-  animation-delay: 0.085s;
+.board .tile:nth-child(2) {
+  animation-delay: 35ms;
 }
-.board .tile:nth-child(3n) {
-  animation-delay: 0.17s;
+.board .tile:nth-child(3) {
+  animation-delay: 70ms;
+}
+.board .tile:nth-child(4) {
+  animation-delay: 105ms;
+}
+.board .tile:nth-child(5) {
+  animation-delay: 140ms;
+}
+.board .tile:nth-child(6) {
+  animation-delay: 175ms;
+}
+.board .tile:nth-child(7) {
+  animation-delay: 210ms;
+}
+.board .tile:nth-child(8) {
+  animation-delay: 245ms;
+}
+.board .tile:nth-child(9) {
+  animation-delay: 280ms;
 }
 .slot {
   border-radius: 6px;
@@ -217,6 +247,7 @@ header .link {
   color: #ffd79e;
 }
 .slot.found {
+  z-index: 2;
   animation: ticket07 0.36s ease-out;
   background: #ffdb6f;
   color: var(--ink);
@@ -236,11 +267,16 @@ header .link {
   padding: 2vh 2vw;
 }
 .results {
-  padding: 14px 18px;
+  padding: 20px 22px;
   margin-top: 1.5vh;
 }
 @media (min-width: 951px) {
+  .room:has(.board:not(.done)) {
+    min-height: 100dvh;
+    overflow-y: clip;
+  }
   .board:not(.done) {
+    position: relative;
     display: grid;
     grid-template-columns: 22% 1fr;
     grid-template-areas: "stats rack" "stats clue" "stats slots";
@@ -254,21 +290,30 @@ header .link {
     align-self: start;
     padding: 6vh 1.5vw;
     position: relative;
+    z-index: 1;
     rotate: -2deg;
   }
-  .board:not(.done) .stats::after {
+  .board:not(.done)::before,
+  .board:not(.done)::after {
     content: "";
+    grid-area: stats;
     position: absolute;
-    top: 100%;
-    left: 22%;
-    width: 10%;
-    height: 23vh;
-    z-index: -1;
-    background: #773631;
+    top: 10vh;
+    width: 11%;
+    height: 100dvh;
+    background: linear-gradient(
+      90deg,
+      #ad5936 12%,
+      #773631 12% 75%,
+      #56242a 75%
+    );
     border: 3px solid var(--ink);
-    box-shadow:
-      9vw 0 #773631,
-      9vw 0 0 3px var(--ink);
+  }
+  .board:not(.done)::before {
+    left: 22%;
+  }
+  .board:not(.done)::after {
+    right: 22%;
   }
   .board:not(.done) .stats::before {
     content: "★ ★ ★";
@@ -323,8 +368,13 @@ header .link {
     0 3px #c37928,
     0 6px var(--ink);
 }
+.phone .tile:enabled:active {
+  box-shadow:
+    inset 0 0 0 2px var(--cream),
+    0 1px #c37928,
+    0 3px var(--ink);
+}
 .personal {
-  rotate: -1.5deg;
   margin-top: 18px;
 }
 @media (max-width: 950px) {
@@ -335,7 +385,7 @@ header .link {
     padding: 16px;
   }
   .board .stats h2,
-  .board .stats strong {
+  .board .stats .timer {
     font-size: 1.25rem;
   }
   .board .clue {
@@ -345,7 +395,15 @@ header .link {
     box-shadow: 0 4px var(--ink);
   }
   header b {
-    font-size: 1.26rem;
+    font-size: clamp(0.92rem, 4.4vw, 1.26rem);
+    letter-spacing: 0;
+  }
+  header {
+    gap: 6px;
+  }
+  header span {
+    padding-inline: 0.45em;
+    letter-spacing: 0.08em;
   }
   .slot {
     padding-inline: 1px;

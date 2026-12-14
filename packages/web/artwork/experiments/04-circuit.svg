@@ -6,8 +6,10 @@
   <style>
    @media (prefers-reduced-motion:no-preference) {
     .ghost {animation:sprint 8s linear infinite}
+    .trail {animation-name:trail}
    }
    @keyframes sprint {to{stroke-dashoffset:-100}}
+   @keyframes trail {to{stroke-dashoffset:-94}}
   </style>
  </defs>
  <g fill="none" stroke-linecap="round">
@@ -16,7 +18,7 @@
   <use href="#track" stroke="#4c5851" stroke-width="19"/>
   <use href="#track" stroke="#232b2c" stroke-width="16"/>
   <use href="#track" stroke="#cdff38" stroke-width="4"/>
-  <use href="#track" stroke="#fff" stroke-width="5" stroke-dasharray="6 94" opacity=".8" class="ghost"/>
+  <use href="#track" stroke="#fff" stroke-width="5" stroke-dasharray="6 94" stroke-dashoffset="6" opacity=".8" class="ghost trail"/>
   <use href="#track" stroke="#fff" stroke-width="12" stroke-dasharray=".07 99.93" class="ghost"/>
   <use href="#track" stroke="#fff" stroke-width="21" stroke-dasharray=".05 99.95" opacity=".35" class="ghost"/>
   <path stroke="#808985" stroke-width="2" d="M96 214L96 195H120M101 230H306L322 246M178 130V100L190 88M330 94H349V119"/>
