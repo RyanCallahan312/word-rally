@@ -514,7 +514,7 @@ const simulate = async (
   });
   await page.mouse.move(0, 0);
   const cdp = await page.context().newCDPSession(page);
-  const webgl = hasSculpture(id) || id === "49" || id === "60";
+  const webgl = hasSculpture(id) || id === "49";
   await tick(page, 0);
 
   const play = async (i: number) => {

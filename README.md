@@ -2,7 +2,7 @@
 
 **Word Rally!** is a cooperative browser game for a shared screen and up to eight phones. Host a room, scan its QR code or enter the four letters, and find enough words to clear five levels. The host can play from a separate phone.
 
-Open **Settings** on the host display to choose from [25 room themes](packages/web/artwork/experiments/README.md), including Classic. Select **Anime** for five illustrated themes, **Story** for eight score-driven scenes, or **3D** for eleven dimensional designs. Story scenes change on the first score, at half the target, at the target and at 150% of the target. Each round starts a new scene. Each theme selection applies immediately to the display and all players, including anyone who joins later. Changing the theme keeps the clock running and preserves each player's draft. Select **Done** or press Escape to return to the game.
+Open **Settings** on the host display to choose from [24 room themes](packages/web/artwork/experiments/README.md), including Classic. Select **Anime** for five illustrated themes, **Story** for seven score-driven scenes, or **3D** for ten dimensional designs. Story scenes change on the first score, at half the target, at the target and at 150% of the target. Each round starts a new scene. Each theme selection applies immediately to the display and all players, including anyone who joins later. Changing the theme keeps the clock running and preserves each player's draft. Select **Done** or press Escape to return to the game.
 
 See the [multiplayer game plan](PLAN.md) for gameplay, direct Rivet connections, the architecture review, and the rollout checks. The commands below describe the current implementation.
 

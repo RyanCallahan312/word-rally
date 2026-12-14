@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
-  <defs>
-    <g id="lid">
-      <path fill="#ffe3a7" d="M481 207Q568 263 678 229Q575 280 481 207ZM533 234L486 227 520 241ZM570 246L534 249 561 253Z"/>
-    </g>
-  </defs>
-  <use href="#lid"/>
-  <use href="#lid" transform="translate(1440 0) scale(-1 1)"/>
-</svg>

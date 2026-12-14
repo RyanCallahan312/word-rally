@@ -32,7 +32,7 @@ export const present = Effect.fn("Theme.present")(function* present(
 ) {
   yield* own(() => screen.attach(theme));
 
-  if (hasSculpture(theme) || theme === "60") {
+  if (hasSculpture(theme)) {
     const create = yield* screen.load;
     yield* own(create ? () => create(Number(theme)) : screen.animate);
   } else if (

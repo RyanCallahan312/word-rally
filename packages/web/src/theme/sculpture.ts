@@ -2,7 +2,6 @@ import { Function, Result } from "effect";
 import { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
 import type { ThemeFrame } from "./frame.ts";
-import { createCat } from "./sculpture/cat60.ts";
 import { createGeometry } from "./sculpture/geometry.ts";
 import { modelFor } from "./sculpture/models.ts";
 import { createStage } from "./sculpture/stage.ts";
@@ -36,7 +35,7 @@ export const createSculpture = (id: number, doc: Document) => {
   const model = modelFor(id);
   const win = doc.defaultView;
 
-  if ((!model && id !== 60) || !win) {
+  if (!model || !win) {
     return plainTiles;
   }
 
@@ -89,11 +88,7 @@ export const createSculpture = (id: number, doc: Document) => {
     }
   };
 
-  const stage = Result.try(() =>
-    model
-      ? createStage(doc, scene, model, geometry)
-      : createCat(scene, geometry)
-  );
+  const stage = Result.try(() => createStage(doc, scene, model, geometry));
 
   if (Result.isFailure(stage)) {
     destroy();
@@ -104,43 +99,19 @@ export const createSculpture = (id: number, doc: Document) => {
   renderer.setClearColor(0, 0);
   canvas.addEventListener("webglcontextlost", destroy);
 
-  if (!model) {
-    canvas.style.position = "absolute";
-  }
-
   let width = 0;
   let height = 0;
 
   const ready = () =>
     !doc.querySelector(".picker") &&
-    (!model ||
-      (doc.fonts.check("32px Rally") && doc.fonts.check("800 16px Nunito")));
-
-  const viewport = () => {
-    if (model) {
-      return {
-        mount: root,
-        w: root.clientWidth || win.innerWidth,
-        h: win.innerHeight,
-        beat: 0,
-      };
-    }
-
-    // Why: The poster is cropped on phones and may be remounted between rounds.
-    const mount = doc.querySelector<HTMLElement>(".story-art");
-
-    return {
-      mount,
-      w: mount?.clientWidth,
-      h: mount?.clientHeight,
-      beat: Number(mount?.parentElement?.dataset["scene"] ?? 0),
-    };
-  };
+    doc.fonts.check("32px Rally") &&
+    doc.fonts.check("800 16px Nunito");
 
   const draw = (frame: ThemeFrame) => {
-    const { mount, w, h, beat } = viewport();
+    const w = root.clientWidth || win.innerWidth;
+    const h = win.innerHeight;
 
-    if (!mount || !w || !h || !ready() || !stage.success(frame, w, h, beat)) {
+    if (!w || !h || !ready() || !stage.success(frame, w, h)) {
       canvas.toggleAttribute("hidden", true);
       root.toggleAttribute("data-gl", false);
 
@@ -155,8 +126,8 @@ export const createSculpture = (id: number, doc: Document) => {
       configureCamera(camera, renderer, w, h, ratio);
     }
 
-    if (canvas.parentNode !== mount) {
-      mount.append(canvas);
+    if (canvas.parentNode !== root) {
+      root.append(canvas);
     }
 
     renderer.render(scene, camera);

@@ -1,12 +1,12 @@
 # Word Rally room themes
 
-The host can choose Classic or 24 numbered themes. IDs stay stable when a theme leaves the collection. A saved room using a retired theme reopens in Classic with its round and scores intact.
+The host can choose Classic or 23 numbered themes. IDs stay stable when a theme leaves the collection. A saved room using a retired theme reopens in Classic with its round and scores intact.
 
 ## Playing a theme
 
 Run `bun run dev`, host a game and open **Settings** on the shared screen. Choose a preview to update every browser in the room. Classic restores the original design. The room saves your choice across levels, replays and reconnects.
 
-The [web build](../../src/build.ts) bundles the artwork and shared styles into one stylesheet per numbered theme. The [selector](../../src/theme/picker.ts) displays [themes.webp](themes.webp), a five-column sheet of 256 × 144 previews in protocol order, starting with Classic. The browser loads the active theme and releases it on a switch or room exit.
+The [web build](../../src/build.ts) bundles the artwork and shared styles into one stylesheet per numbered theme. The [selector](../../src/theme/picker.ts) displays [themes.webp](themes.webp), a five-column sheet of 256 × 144 previews starting with Classic, with the final row reserved for Anime. The browser loads the active theme and releases it on a switch or room exit.
 
 ## 01–20
 
@@ -40,17 +40,16 @@ The [web build](../../src/build.ts) bundles the artwork and shared styles into o
 
 ## 41–60
 
-All three themes use dimensional letter tiles and score-driven scenes. The references below informed the compositions, textures and motion. All illustrations were drawn for Word Rally.
+Both themes use dimensional letter tiles and score-driven scenes. The references below informed the compositions, textures and motion. All illustrations were drawn for Word Rally.
 
 | Theme | Design | Research |
 | --- | --- | --- |
 | [41 · Moonrail](41.css) | A lantern-lit train crosses the lake with every new word. | [Shin-hanga · LACMA](https://collections.lacma.org/object/87651) |
 | [49 · Afterimage](49.css) | Twisted walls frame a vanishing-point clock while acid-green shutters snap into place. | [Op art · MoMA](https://www.moma.org/collection/terms/op-art) |
-| [60 · Midnight Matinée](60.css) | A watchful cat grins above a crooked town where each answer lights a new row of film. | [German Expressionism · BFI](https://www.bfi.org.uk/lists/10-great-german-expressionist-films) |
 
 ## Anime
 
-Select **Anime** in Settings for the five illustrated designs or **Story** to include the three themes from 41–60. The [room renderer](../../src/room/app.ts) derives the current scene from the [round score and target](../../src/theme/scene.ts). The host and phones see the opening at zero points, the first change on scoring, then a new scene at 50%, 100% and 150% of the goal. A big word can jump straight to a later scene. Each new round starts over. Reconnecting or switching themes restores the scene for the current score.
+Select **Anime** in Settings for the five illustrated designs or **Story** to include both themes from 41–60. The [room renderer](../../src/room/app.ts) derives the current scene from the [round score and target](../../src/theme/scene.ts). The host and phones see the opening at zero points, the first change on scoring, then a new scene at 50%, 100% and 150% of the goal. A big word can jump straight to a later scene. Each new round starts over. Reconnecting or switching themes restores the scene for the current score.
 
 Themes 61–65 each use a four-panel WebP storyboard with a first-score effect. Only the selected theme loads its full-size artwork. With reduced motion enabled, the scene changes still appear without animated transitions.
 
@@ -68,4 +67,3 @@ Themes 61–65 each use a four-panel WebP storyboard with a first-score effect. 
 | --- | --- |
 | [41 · Moonrail](41.css) | A lantern train crosses the lake as paper lights rise and fireworks bloom over the pagoda. |
 | [49 · Afterimage](49.css) | The tunnel around the clock opens into a spinning spectrum as points come in. |
-| [60 · Midnight Matinée](60.css) | The cat opens one eye, then the other as lightning strikes over the crooked town. |

@@ -558,7 +558,7 @@ const pulses = (id: ThemeData) =>
   id === "32" ||
   id === "33";
 
-const glThemes = new Set(["37", "40", "49", "60"]);
+const glThemes = new Set(["37", "40", "49"]);
 
 const measure = Effect.fn("ThemeQA.measure")(function* measure(
   page: Page,

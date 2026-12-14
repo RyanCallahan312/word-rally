@@ -291,7 +291,7 @@ it.live(
 
         expect(css, name).not.toMatch(/@import|\/art\/|\/assets\//u);
         expect(css.includes(".prism > i"), name).toBe(
-          ["22", "26", "27", "41", "49", "60", "61", "62", "65"].includes(id)
+          ["22", "26", "27", "41", "49", "61", "62", "65"].includes(id)
         );
       }
 

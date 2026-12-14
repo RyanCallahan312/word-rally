@@ -145,7 +145,7 @@ it("the picker keeps the original IDs and volume boundaries across retired theme
     "37",
     "40",
   ]);
-  assert.deepEqual(choices("41–60"), ["41", "49", "60"]);
+  assert.deepEqual(choices("41–60"), ["41", "49"]);
   assert.deepEqual(choices("Anime"), ["61", "62", "63", "64", "65"]);
   assert.deepEqual(choices("All"), Theme.literals);
   assert.deepEqual(
@@ -161,7 +161,7 @@ it("the picker keeps the original IDs and volume boundaries across retired theme
 });
 
 it("the Story and 3D filters include the retained designs across all volumes", () => {
-  assert.deepEqual(choices("Story"), ["41", "49", "60", ...choices("Anime")]);
+  assert.deepEqual(choices("Story"), ["41", "49", ...choices("Anime")]);
   assert.deepEqual(choices("3D"), [
     "22",
     "26",
@@ -170,7 +170,6 @@ it("the Story and 3D filters include the retained designs across all volumes", (
     "40",
     "41",
     "49",
-    "60",
     "61",
     "62",
     "65",

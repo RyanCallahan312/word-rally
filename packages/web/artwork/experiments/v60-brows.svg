@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900">
-  <defs>
-    <path id="brow" d="M445 152L530 165 508 148 617 182 586 160 698 212 692 228Q536 173 445 152ZM661 173L704 192 695 200Z"/>
-  </defs>
-  <use href="#brow"/>
-  <use href="#brow" transform="translate(1440 0) scale(-1 1)"/>
-</svg>

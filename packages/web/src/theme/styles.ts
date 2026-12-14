@@ -5,7 +5,7 @@ import { Schema } from "effect";
 export const [, ...numberedThemes] = Theme.literals;
 
 export const hasDepth = Schema.is(
-  Theme.pick(["22", "26", "27", "41", "49", "60", "61", "62", "65"])
+  Theme.pick(["22", "26", "27", "41", "49", "61", "62", "65"])
 );
 
 export const hasSculpture = Schema.is(Theme.pick(["37", "40"]));
@@ -23,7 +23,7 @@ export const Collection = Schema.Literals([
 export const dimensional = (id: typeof Theme.Type) =>
   hasDepth(id) || hasSculpture(id);
 
-const returning = Schema.is(Theme.pick(["41", "49", "60"]));
+const returning = Schema.is(Theme.pick(["41", "49"]));
 const anime = Schema.is(Theme.pick(["61", "62", "63", "64", "65"]));
 
 export const hasStory = (id: typeof Theme.Type) => returning(id) || anime(id);

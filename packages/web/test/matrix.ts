@@ -261,10 +261,10 @@ const run = Effect.fn("Browser.run")(function* run(
       for (const [collection, sample, count] of [
         ["01–20", "Ghost Circuit", 9],
         ["21–40", "Kraken Cove", 7],
-        ["41–60", "Midnight Matinée", 3],
+        ["41–60", "Afterimage", 2],
         ["Anime", "Cityfall", 5],
-        ["Story", "Moonrail", 8],
-        ["3D", "Safecracker", 11],
+        ["Story", "Moonrail", 7],
+        ["3D", "Safecracker", 10],
       ] as const) {
         yield* click(page, collection);
         yield* waitFor(

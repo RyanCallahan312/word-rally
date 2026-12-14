@@ -37,7 +37,6 @@ test("local theme requests accept only published filenames", () => {
     "theme-01.css",
     "theme-40.css",
     "theme-41.css",
-    "theme-60.css",
     "theme-61.css",
     "theme-65.css",
     "themes.webp",

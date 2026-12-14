@@ -206,7 +206,6 @@ it("accepts only the curated themes and preserves their original identifiers", (
     "40",
     "41",
     "49",
-    "60",
     "61",
     "62",
     "63",

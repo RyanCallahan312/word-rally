@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 1440 900" fill="none">
-  <defs>
-    <g id="eye">
-      <path fill="white" d="M484 193Q600 144 678 234Q538 287 484 193Z"/>
-    </g>
-  </defs>
-  <use href="#eye"/>
-  <use href="#eye" transform="translate(1440 0) scale(-1 1)"/>
-</svg>

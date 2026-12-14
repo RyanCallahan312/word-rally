@@ -21,7 +21,6 @@ const names = {
   "40": "Kraken Cove",
   "41": "Moonrail",
   "49": "Afterimage",
-  "60": "Midnight Matinée",
   "61": "Cityfall",
   "62": "Last Train Curse",
   "63": "Sunfox",
@@ -41,11 +40,16 @@ export const prism = (h: UI) =>
     .attr("aria-hidden", "true")
     .children(h.i(), h.i(), h.i(), h.i(), h.i());
 
-// Invariant: the preview sheet stays in protocol order, even when filtered.
+// Invariant: Anime occupies the last row of the preview sheet, even with gaps in earlier rows.
+const animePreviews: readonly ThemeData[] = choices("Anime");
+
 const sample = (id: ThemeData) => {
-  const index = Theme.literals.indexOf(id);
   const columns = 5;
-  const rows = Math.ceil(Theme.literals.length / columns);
+  const rows = 5;
+  const anime = animePreviews.indexOf(id);
+
+  const index =
+    anime === -1 ? Theme.literals.indexOf(id) : (rows - 1) * columns + anime;
 
   return {
     backgroundPosition: `${((index % columns) * 100) / (columns - 1)}% ${(Math.floor(index / columns) * 100) / (rows - 1)}%`,

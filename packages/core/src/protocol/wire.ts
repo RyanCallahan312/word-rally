@@ -78,7 +78,6 @@ export const Theme = Schema.Literals([
   "40",
   "41",
   "49",
-  "60",
   "61",
   "62",
   "63",
