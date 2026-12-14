@@ -179,9 +179,6 @@ header span {
   opacity: 1;
   translate: 0 3px;
 }
-.prism > i:nth-child(5) {
-  backface-visibility: hidden;
-}
 .rack .tile.decoy small {
   font-size: 0.2em;
 }
