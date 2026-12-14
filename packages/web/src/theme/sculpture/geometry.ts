@@ -1,17 +1,20 @@
 import { MutableHashMap, Option, Predicate } from "effect";
 import {
   CanvasTexture,
+  CatmullRomCurve3,
   Color,
   CylinderGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  OctahedronGeometry,
+  ExtrudeGeometry,
   PlaneGeometry,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  TubeGeometry,
+  Vector3,
 } from "three";
 import type { BufferGeometry, Object3D } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -35,6 +38,12 @@ export const place = <A extends Object3D>(
 
 export const group = (parent: Object3D, x = 0, y = 0, z = 0) =>
   place(parent, new Group(), x, y, z);
+
+export const curve = (...points: (readonly [number, number, number])[]) =>
+  new CatmullRomCurve3(points.map(([x, y, z]) => new Vector3(x, y, z)));
+
+// Invariant: The suckers and the tube rings use the same deformation along the arm.
+export const curl = (u: number) => 0.115 * u * Math.sin(7.5 * u);
 
 const cached = <A>(
   items: MutableHashMap.MutableHashMap<string, A>,
@@ -256,28 +265,81 @@ export const createGeometry = (doc: Document) => {
       0.8
     );
 
-  const gem = (
-    p: Object3D,
-    c: Finish,
-    x: number,
-    y: number,
-    z: number,
-    size: number
+  // Why: Taper each ring about its own centre so bends retain a circular cross-section.
+  const tube = (
+    parent: Object3D,
+    color: Finish,
+    path: CatmullRomCurve3,
+    radius: number,
+    tip = radius,
+    flexible = false
   ) => {
-    const crystal = mesh(
-      p,
-      cached(geometries, "gem", () => new OctahedronGeometry(0.5)),
-      c,
-      x,
-      y,
-      z,
-      0.9
-    );
+    const key = `tube:${path.points.map((point) => point.toArray().join(",")).join(";")}:${radius}:${tip}:${flexible}`;
 
-    crystal.scale.set(size, size * 1.65, size);
+    const buffer = cached(geometries, key, () => {
+      const segments = path.points.length * 6;
+      const sides = 12;
+      const tubeBuffer = new TubeGeometry(path, segments, radius, sides);
 
-    return crystal;
+      if (tip !== radius || flexible) {
+        const positions = tubeBuffer.getAttribute("position");
+        const vertex = new Vector3();
+        const bend = flexible ? positions.clone() : undefined;
+
+        for (let i = 0; i <= segments; i += 1) {
+          const u = i / segments;
+          const center = path.getPointAt(u);
+          const offset = curl(u);
+
+          for (let j = 0; j <= sides; j += 1) {
+            const index = i * (sides + 1) + j;
+            vertex
+              .fromBufferAttribute(positions, index)
+              .lerp(center, u * (1 - tip / radius));
+            positions.setXYZ(index, vertex.x, vertex.y, vertex.z);
+            bend?.setXYZ(index, vertex.x, vertex.y + offset, vertex.z);
+          }
+        }
+
+        tubeBuffer.computeVertexNormals();
+
+        if (bend) {
+          tubeBuffer.morphAttributes.position = [bend];
+        }
+      }
+
+      return tubeBuffer;
+    });
+
+    return mesh(parent, buffer, color, 0, 0, 0);
   };
+
+  const relief = (
+    parent: Object3D,
+    color: Finish,
+    outline: Parameters<ExtrudeGeometry["addShape"]>[0],
+    depth: number,
+    bevel: number
+  ) =>
+    mesh(
+      parent,
+      cached(
+        geometries,
+        `relief:${outline.uuid}:${depth}:${bevel}`,
+        () =>
+          new ExtrudeGeometry(outline, {
+            depth,
+            bevelSize: bevel,
+            bevelThickness: bevel,
+            bevelSegments: 3,
+          })
+      ),
+      color,
+      0,
+      0,
+      0,
+      0.32
+    );
 
   const badge = (
     parent: Object3D,
@@ -322,7 +384,7 @@ export const createGeometry = (doc: Document) => {
     MutableHashMap.clear(geometries);
   };
 
-  return { badge, ball, cone, dispose, gem, ring, round, tint };
+  return { badge, ball, cone, dispose, relief, ring, round, tint, tube };
 };
 
 export type Geometry = ReturnType<typeof createGeometry>;

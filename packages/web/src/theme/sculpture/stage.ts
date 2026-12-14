@@ -22,6 +22,7 @@ const view = (
   height,
   small: width < 600,
   ceiling: height / 2 - statsBottom - 6,
+  glide: frame.still ? 1 : 1 - Math.exp(-dt / 155),
   blend: frame.still ? 1 : 1 - Math.exp(-dt / 65),
   seconds: frame.still ? 0 : frame.t * 0.001,
   x: frame.still ? 0 : frame.x,
@@ -84,8 +85,27 @@ const makeTile = (
     const w = Math.min(rect.width, rect.height);
     const ox = rect.x + rect.width / 2 - width / 2;
     const oy = height / 2 - rect.y - rect.height / 2;
-    const chest = model.id === 40;
-    const pitch = chest ? 0.29 + 0.13 * y : 0.16 + 0.115 * y;
+
+    if (model.id === 40) {
+      const tide = still ? 0 : sin(seconds * 1.15 + index * 0.42);
+      const size = w * model.scale * (1 - 0.054 * k + 0.022 * pulse);
+      obj.position.set(
+        ox,
+        oy + w * (0.007 * tide - 0.037 * k + 0.014 * pulse),
+        0
+      );
+      obj.rotation.set(
+        0.135 + 0.018 * y - 0.052 * k,
+        -0.0002 * ox + 0.028 * x,
+        0.01 * tide
+      );
+      obj.scale.setScalar(size);
+      animate(seconds, energy, k);
+
+      return;
+    }
+
+    const pitch = 0.16 + 0.095 * y;
 
     const jump = still
       ? 0
@@ -101,15 +121,14 @@ const makeTile = (
       model.scale *
       (1 - 0.13 * k + 0.065 * hover + 0.05 * pulse - 0.25 * lift);
 
-    // Why: Reserve space for raised lids and ears below the live timer and score.
-    const crown = scale * (chest ? 0.68 + 0.39 * energy : 0.73);
+    const crown = scale * 0.73;
     obj.position.set(ox, Math.min(oy + jump, ceiling - crown), 0);
     obj.rotation.set(
       pitch - 0.17 * k + 0.105 * pulse,
       0.05 -
-        0.00049 * ox +
-        0.31 * x +
-        0.08 * sin(seconds + index) +
+        0.00028 * ox +
+        0.15 * x +
+        0.048 * sin(seconds + index) +
         lift * 1.85,
       (0.045 * sin(index + seconds * 1.5) + 0.14 * pulse) * (index % 2 ? -1 : 1)
     );
@@ -118,7 +137,7 @@ const makeTile = (
     animate(seconds, energy, k);
   };
 
-  return { obj, letter, points, move };
+  return { obj, letter, points, move, entered };
 };
 
 const createRack = (scene: Scene, model: Model, geometry: Geometry) => {
@@ -147,7 +166,14 @@ const createRack = (scene: Scene, model: Model, geometry: Geometry) => {
           scene.remove(figure.obj);
         }
 
-        figure = makeTile(scene, model, geometry, tile, index, t);
+        figure = makeTile(
+          scene,
+          model,
+          geometry,
+          tile,
+          index,
+          figure?.entered ?? t
+        );
         figures[index] = figure;
       }
 
@@ -190,7 +216,7 @@ const confetti = (scene: Scene, model: Model, { round }: Geometry) => {
 };
 
 const layout = (doc: Document, { small, width, height, tiles }: View) => {
-  if (small) {
+  if (small || doc.querySelector(".small .phone")) {
     const bottom =
       doc.querySelector(".personal")?.getBoundingClientRect().bottom ?? height;
 
@@ -198,7 +224,7 @@ const layout = (doc: Document, { small, width, height, tiles }: View) => {
 
     const size =
       tiles.length > 0 && bottom > 0
-        ? Math.min(width * 0.2, height * 0.09, space / 3.6)
+        ? Math.min(width * 0.22, height * 0.105, space / 3.35)
         : 0;
 
     return { size, left: 0, top: -bottom / 2 };
@@ -216,7 +242,7 @@ const layout = (doc: Document, { small, width, height, tiles }: View) => {
 
   const bounds = content?.getBoundingClientRect();
   const gutter = bounds ? Math.min(bounds.left, width - bounds.right) : 0;
-  const size = Math.min(width * 0.05, height * 0.17, (gutter - 12) * 0.28);
+  const size = Math.min(width * 0.092, height * 0.19, (gutter - 10) * 0.369);
   const left = (width - gutter) / 2;
 
   const top =
@@ -235,9 +261,9 @@ const scenery = (
   let elevation = 0;
 
   return (state: View) => {
-    const { x, y, seconds, small, blow, count, total } = state;
+    const { x, y, seconds, blow, count, total } = state;
     const { size, left, top } = layout(doc, state);
-    const filled = total > 0 ? Math.round((11 * count) / total) : 0;
+    const filled = total > 0 ? Math.min(1, count / total) : 0;
 
     if (size < 15) {
       for (const { body } of sides ?? []) {
@@ -248,11 +274,11 @@ const scenery = (
     }
 
     elevation =
-      small || !sides ? top : elevation + (top - elevation) * state.blend;
+      left === 0 || !sides ? top : elevation + (top - elevation) * state.glide;
     sides ??= createProps(scene, model, geometry);
 
     for (const { body, sign, animate } of sides) {
-      body.visible = !small || sign === -1;
+      body.visible = left > 0 || sign === -1;
 
       if (!body.visible) {
         continue;
@@ -261,16 +287,16 @@ const scenery = (
       const phase = sign === 1 ? 1 : 0;
       body.position.set(
         left * sign,
-        elevation + sin(seconds * 1.55 + phase) * size * 0.064,
+        elevation + sin(seconds * 1.55 + phase) * size * 0.035,
         0
       );
       body.scale.setScalar(
-        size * (model.id === 40 ? 0.79 : 1) * (1 + blow * 0.15)
+        size * (model.id === 40 ? 0.845 : 1) * (1 + blow * 0.024)
       );
       body.rotation.set(
-        0.13 + y * 0.26,
-        -sign * 0.32 + x * 0.44,
-        0.13 * sin(seconds + phase) + sign * 0.08
+        0.084 + y * 0.085,
+        left === 0 ? x * 0.13 : -sign * 0.185 + x * 0.12,
+        0.032 * sin(seconds + phase) + sign * 0.017
       );
       animate(seconds, blow, filled, state.blend);
     }
@@ -286,20 +312,22 @@ export const createStage = (
   geometry: Geometry
 ) => {
   const cove = model.id === 40;
-  scene.add(
-    new HemisphereLight(
-      0xff_fa_ff,
-      model.id === 37 ? 0xf3_84_9a : 0x87_82_bd,
-      1.7
-    )
-  );
-  place(scene, new DirectionalLight(0xff_f4_da, cove ? 1.65 : 2.35), -3, 6, 6);
-  place(scene, new DirectionalLight(0x81_ea_ff, cove ? 1.55 : 2.4), 3, 2, -2);
-  place(scene, new DirectionalLight(0xff_94_e8, 0.65), 1, -1, 2);
+
+  if (cove) {
+    scene.add(new HemisphereLight(0x99_e6_f4, 0x0c_52_61, 1.42));
+    place(scene, new DirectionalLight(0xff_cd_89, 2.74), -3, 5, 5);
+    place(scene, new DirectionalLight(0x4c_ff_e7, 3.6), 4, 2, -3);
+    place(scene, new DirectionalLight(0xff_b1_58, 0.72), 2, -1, 3);
+  } else {
+    scene.add(new HemisphereLight(0xff_fa_ff, 0xf3_84_9a, 1.7));
+    place(scene, new DirectionalLight(0xff_f4_da, 2.35), -3, 6, 6);
+    place(scene, new DirectionalLight(0x81_ea_ff, 2.4), 3, 2, -2);
+    place(scene, new DirectionalLight(0xff_94_e8, 0.65), 1, -1, 2);
+  }
 
   const highlight = place(
     scene,
-    new PointLight(0xff_ff_ee, cove ? 18_000 : 48_000),
+    new PointLight(cove ? 0xff_bd_55 : 0xff_ff_ee, cove ? 18_000 : 48_000),
     0,
     180,
     260
@@ -307,7 +335,7 @@ export const createStage = (
 
   const rack = createRack(scene, model, geometry);
   const decorate = scenery(doc, scene, model, geometry);
-  const celebrate = confetti(scene, model, geometry);
+  const celebrate = cove ? undefined : confetti(scene, model, geometry);
   let previous = 0;
 
   return (frame: ThemeFrame, width: number, height: number) => {
@@ -325,7 +353,7 @@ export const createStage = (
       return false;
     }
 
-    celebrate(state);
+    celebrate?.(state);
 
     return true;
   };

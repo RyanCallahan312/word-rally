@@ -1,4 +1,4 @@
-/* Stage layout for the five WebGL studies. The game controls also work without a GPU. */
+/* Stage layout for the WebGL studies. The game controls also work without a GPU. */
 :root {
   --ink: #131529;
   --rail: #17152d;
@@ -171,11 +171,11 @@ input {
   gap: 1vw;
 }
 .board .tile {
-  width: min(10.6vw, 19.3vh);
+  width: min(10.6vw, 19.3vh, calc(100% / var(--letters, 6)));
   aspect-ratio: 1;
 }
 .board.done .tile {
-  width: min(7vw, 11vh);
+  width: min(6.7vw, 10vh, 9.2%);
 }
 .board.done .rack {
   margin: 1.9vh auto;
@@ -358,5 +358,110 @@ input {
   }
   .phone .rack:has(.tile:nth-child(9):last-child) {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (height <= 740px) {
+  .small:has(.phone) {
+    padding-bottom: 10px;
+  }
+  .phone {
+    padding-block: 9px;
+  }
+  .phone .feedback {
+    margin-top: 10px;
+  }
+  .phone + .personal {
+    padding-block: 7px;
+    margin-top: 12px;
+  }
+}
+@media (height <= 520px) and (width >= 540px) {
+  .small:has(.phone) {
+    max-width: 660px;
+  }
+  .small:has(.phone) header {
+    height: 48px;
+  }
+  .card.phone {
+    padding-block: 5px;
+  }
+  .phone .stats {
+    padding-block: 3px;
+  }
+  .phone .feedback {
+    margin-top: 5px;
+  }
+  .phone .rack:has(.tile:nth-child(6):last-child),
+  .phone .rack:has(.tile:nth-child(9):last-child) {
+    grid-template-columns: repeat(var(--letters, 6), minmax(0, 1fr));
+    margin: 6px auto 12px;
+    --rack-gap: 5px;
+    --tile-size: 50px;
+  }
+  .phone .tools {
+    margin-top: 6px;
+  }
+  .phone + .personal {
+    padding-block: 5px;
+  }
+  .phone + .personal p {
+    display: inline;
+    margin-inline-start: 12px;
+  }
+}
+
+/* WebGL reads these interpolated boxes on each frame, including the decoy reveal. */
+.board {
+  --settle: 480ms cubic-bezier(0.22, 0.72, 0.27, 1);
+}
+.board .stats {
+  min-height: calc(clamp(2rem, 5.5vh, 4rem) + 3vh + 16px);
+}
+.board .rack {
+  transition:
+    margin var(--settle),
+    padding var(--settle);
+}
+.board .tile {
+  min-width: 0;
+  transition:
+    width var(--settle),
+    font-size var(--settle);
+}
+.board .slots {
+  transition: gap var(--settle);
+}
+.board .slot {
+  transition: padding var(--settle);
+}
+.board .slot b {
+  transition: font-size var(--settle);
+}
+.board.done .results {
+  animation: dock-results var(--settle) both;
+}
+@keyframes dock-results {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (width > 780px) {
+  .board {
+    width: 72vw;
+  }
+  .board .stats h2 {
+    font-size: min(2.55vw, 4.75vh, 40px);
+  }
+  .board.done .stats .meter {
+    flex: 1;
+    max-width: 44%;
+  }
+  .board .slot b {
+    font-size: min(2.55vw, 3.8vh, 40px);
+  }
+  .board.done .slot b {
+    font-size: min(2.3vw, 3vh, 34px);
   }
 }

@@ -1,7 +1,7 @@
 import type { Group } from "three";
 
 import type { Geometry } from "./geometry.ts";
-import { group } from "./geometry.ts";
+import { curve, group } from "./geometry.ts";
 
 const { sin } = Math;
 
@@ -20,7 +20,7 @@ type TileBuilder = (
 ) => (time: number, energy: number, selection: number) => void;
 
 const kitten: TileBuilder = (
-  { badge, ball, cone, round, tint },
+  { badge, ball, cone, round, tint, tube },
   root,
   palette,
   i,
@@ -50,16 +50,13 @@ const kitten: TileBuilder = (
   ball(p, dark, 0, 0.239, 0.341, 0.037, 0.025, 0.019);
   const tail = group(p, 0.29, -0.26, -0.24);
 
-  for (let j = 0; j < 9; j += 1) {
-    ball(
-      tail,
-      j > 5 ? 0xff_f2_ef : c,
-      0.123 * sin(j * 0.32),
-      j * 0.06,
-      0,
-      0.079
-    );
-  }
+  tube(
+    tail,
+    c,
+    curve([0, 0, 0], [0.117, 0.22, 0], [0.105, 0.38, 0], [0.062, 0.48, 0]),
+    0.079
+  );
+  ball(tail, 0xff_f2_ef, 0.062, 0.48, 0, 0.082);
 
   const label = badge(root, letter, value, 0.35, 0.77, "#542342", "#ff91b9");
   const period = 3.1 + 1.15 * sin(i * 2.4);
@@ -81,64 +78,61 @@ const kitten: TileBuilder = (
   };
 };
 
-const chest: TileBuilder = (
-  { badge, gem, round, tint },
-  p,
+const plank: TileBuilder = (
+  { badge, ball, round, tint },
+  root,
   palette,
   i,
   letter,
   value
 ) => {
-  const [wood, brown, dark, teal, gold] = palette;
-  round(p, brown, 0, -0.16, 0, 1, 0.58, 0.74, 0.065);
+  const [oak, grain, mahogany, , gold] = palette;
+  const brass = tint(i, 0xd4_87_38, 0xff_d7_60);
+  round(root, grain, 0, 0, 0, 1, 0.98, 0.39, 0.084);
 
-  for (let j = 0; j < 3; j += 1) {
+  for (const row of [-1, 0, 1]) {
     round(
-      p,
-      j % 2 ? wood : 0xba_63_27,
+      root,
+      row === 0 ? 0x86_42_29 : oak,
       0,
-      -0.36 + j * 0.19,
-      0,
-      0.966,
-      0.172,
-      0.78,
-      0.022
+      row * 0.311,
+      0.107,
+      0.986,
+      0.301,
+      0.261,
+      0.038
     );
+
+    for (const side of [-1, 1]) {
+      round(
+        root,
+        grain,
+        0.403 * side,
+        row * 0.311 + 0.055 * side,
+        0.238,
+        0.107,
+        0.009,
+        0.005,
+        0.002
+      );
+    }
   }
 
-  for (const x of [-0.37, 0.37]) {
-    round(p, gold, x, -0.16, 0, 0.088, 0.596, 0.825, 0.02, 0.38);
+  round(root, grain, 0, 0, 0.235, 0.767, 0.834, 0.074, 0.034);
+  round(root, brass.paint, 0, 0, 0.257, 0.72, 0.796, 0.058, 0.027);
+  round(root, mahogany, 0, 0, 0.281, 0.674, 0.747, 0.046, 0.021);
+
+  for (const x of [-0.418, 0.418]) {
+    for (const y of [-0.382, 0.382]) {
+      round(root, brass.paint, x, y, 0.047, 0.121, 0.213, 0.45, 0.025);
+      ball(root, gold, x, y, 0.271, 0.035, 0.035, 0.022);
+    }
   }
 
-  const lid = group(p, 0, 0.136, -0.352);
-  round(lid, wood, 0, 0.164, 0.352, 1, 0.345, 0.785, 0.122, 0.12);
+  badge(root, letter, value, 0.308, 0.881, "#ffed9e", "#7d2830");
 
-  for (const x of [-0.37, 0.37]) {
-    round(lid, gold, x, 0.17, 0.352, 0.1, 0.366, 0.8, 0.04, 0.32);
-  }
-
-  const plate = tint(i, dark, 0x65_5a_64);
-  round(p, plate.paint, 0, 0, 0.412, 0.636, 0.704, 0.105, 0.094);
-  badge(p, letter, value, 0.47, 0.77, "#fff6a1", "#08605c");
-  const loot = group(p);
-
-  for (let j = 0; j < 5; j += 1) {
-    gem(
-      loot,
-      j % 2 ? teal : gold,
-      (j - 2) * 0.139,
-      0.216 - 0.034 * Math.abs(j - 2),
-      0.117,
-      0.22
-    );
-  }
-
-  return (t, energy, k) => {
-    plate.fade(k);
-    const idle = 0.12 + 0.024 * sin(t * 1.2 + i);
-    const open = 0.68 * energy + 0.32 * k;
-    lid.rotation.x = -(idle + (1.15 - idle) * open);
-    loot.position.y = 0.24 * open;
+  return (_t, energy) => {
+    brass.fade(energy);
   };
 };
 
@@ -159,10 +153,10 @@ export const modelFor = (id: number) => {
     case 40: {
       return {
         id,
-        build: chest,
-        scale: 0.827,
+        build: plank,
+        scale: 0.9,
         palette: [
-          0xe6_a4_48, 0x77_32_29, 0x41_15_2a, 0x30_ff_de, 0xf9_e4_64,
+          0x9b_51_2e, 0x4c_22_1c, 0x3b_13_19, 0x30_ff_de, 0xff_cf_68,
           0xcb_57_31,
         ],
       } as const;

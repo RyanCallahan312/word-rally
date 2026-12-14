@@ -1,5 +1,5 @@
 import { Function, Result } from "effect";
-import { PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
 import type { ThemeFrame } from "./frame.ts";
 import { createGeometry } from "./sculpture/geometry.ts";
@@ -13,17 +13,18 @@ const plainTiles = {
 };
 
 const configureCamera = (
-  camera: PerspectiveCamera,
+  camera: OrthographicCamera,
   renderer: WebGLRenderer,
   width: number,
   height: number,
   pixelRatio: number
 ) => {
-  const small = width < 600;
-  const distance = small ? 730 : 1430;
-  camera.position.z = distance;
-  camera.fov = (360 / Math.PI) * Math.atan(height / (2 * distance));
-  camera.aspect = width / height;
+  // Why: Screen-space units stay aligned with the rack and the outermost props at every depth.
+  camera.left = -width / 2;
+  camera.right = width / 2;
+  camera.top = height / 2;
+  camera.bottom = -height / 2;
+  camera.position.z = 1430;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false);
@@ -65,7 +66,7 @@ export const createSculpture = (id: number, doc: Document) => {
 
   const renderer = setup.success;
   const scene = new Scene();
-  const camera = new PerspectiveCamera(45, 1, 1, 5000);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 5000);
   const geometry = createGeometry(doc);
   let active = true;
 

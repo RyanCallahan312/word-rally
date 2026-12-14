@@ -1,4 +1,4 @@
-/* Kraken Cove | Treasure chests crack open under your fingers while a pair of tiny krakens waves the haul aboard. */
+/* Kraken Cove | Brass-bound oak letters under the watch of two pirate captains. */
 @import url("/art/objects.css");
 :root {
   --paper: #ffe2a2;
@@ -18,29 +18,44 @@
 .card,
 .results,
 .controller .personal {
-  border: 4px double #fdb764;
-  background: linear-gradient(100deg, #642a32, #321824 62%, #522233);
+  --stud: radial-gradient(
+    circle,
+    #fff1a5 0 1px,
+    #e6ad50 2px,
+    #8a4828 4px,
+    #1d1321 5px,
+    transparent 6px
+  );
+  border: 4px double #e6ad50;
+  background:
+    var(--stud) left 5px top 5px / 12px 12px no-repeat,
+    var(--stud) right 5px top 5px / 12px 12px no-repeat,
+    var(--stud) left 5px bottom 5px / 12px 12px no-repeat,
+    var(--stud) right 5px bottom 5px / 12px 12px no-repeat,
+    repeating-linear-gradient(2deg, #2c11142b 0 2px, transparent 3px 8px),
+    linear-gradient(100deg, #693323, #321620 62%, #53272a);
+}
+.board .stats,
+.board .results {
+  padding-inline: max(25px, 2vw);
 }
 .board .rack {
   position: relative;
   isolation: isolate;
   gap: 0.35vw;
+  margin: 3.6vh auto 3vh;
 }
 .board .rack::before {
   position: absolute;
-  bottom: -2%;
-  width: 100%;
-  height: 40%;
+  inset: auto 0 0;
+  height: 21%;
   content: "";
   background:
-    repeating-linear-gradient(90deg, #4d1e20 0 4px, transparent 4px 113px),
-    linear-gradient(#f7ab56, #a4422a);
-  border: 3px solid #542020;
-  box-shadow:
-    inset 0 -9px #8c3222,
-    0 5px #39172b,
-    0 15px 0 #02273865;
-  transform: perspective(250px) rotateX(35deg);
+    repeating-linear-gradient(90deg, #411b20 0 3px, transparent 4px 113px),
+    linear-gradient(#b36b38, #653225 62%, #351820 64%);
+  border-block: 2px solid #cb8d43;
+  border-radius: 6px;
+  box-shadow: 0 6px 0 #05192188;
   z-index: -1;
 }
 :root:not([data-gl]) .rack .tile {
@@ -67,11 +82,19 @@
   letter-spacing: 0.03em;
   text-shadow: 2px 3px #1f122e;
 }
-.board .rack {
-  margin: 6.3vh auto 3.8vh;
-}
 .clue {
-  background: #052642bd;
+  background: linear-gradient(
+    110deg,
+    #ce9352,
+    #fff0b9 25%,
+    #efc982 78%,
+    #c88d4e
+  );
+  box-shadow:
+    inset 0 0 0 2px #97532e,
+    0 3px 0 #381921;
+  color: #401e1e;
+  text-shadow: none;
   padding: 3px 20px;
   display: inline-block;
   border-radius: 20px;
@@ -108,8 +131,6 @@
   right: 7%;
 }
 .board.done .rack {
-  width: fit-content;
-  max-width: 100%;
   margin: 2.4vh auto;
 }
 .track {
@@ -127,8 +148,8 @@
   background: #ffd293;
 }
 .phone .rack {
-  --rack-top: 24px;
-  --rack-row-gap: 15px;
+  --rack-top: 14px;
+  --rack-row-gap: 9px;
   background: linear-gradient(#e99847, #8f452d 35%, #55212a) bottom / 100% 9px
     no-repeat;
   border-radius: 6px;

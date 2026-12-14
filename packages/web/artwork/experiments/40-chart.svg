@@ -1,18 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
-<title>Kaia's map of the sunken reef</title>
-<defs>
-<radialGradient id="sea"><stop stop-color="#178d9f"/><stop offset="1" stop-color="#042b4a"/></radialGradient>
-<pattern id="waves" width="88" height="74" patternUnits="userSpaceOnUse"><path d="M0 24q22 16 44 0t44 0M0 52q22 16 44 0t44 0M0 60q22 16 44 0t44 0" fill="none" stroke="#7ce8da" opacity=".13" stroke-width="2"/></pattern>
-<g id="rose" fill="#ffc565" stroke="#ffd876"><circle r="178" fill="none" stroke-width="5"/><circle r="163" fill="none" stroke-width="8" stroke-dasharray="3 9"/><circle r="151" fill="none" stroke-width="2"/>
-<path id="point" d="M0-210 36-38 0 0-36-38Z"/><use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/>
-<path d="M-162-162 162 162M162-162-162 162" stroke-width="4"/></g>
-</defs>
-<path fill="url(#sea)" d="M0 0H1600V900H0Z"/><path fill="url(#waves)" d="M0 0H1600V900H0Z"/>
-<g fill="none" stroke="#fff58d" stroke-width="4" stroke-dasharray="14 18" opacity=".6">
-<path d="M-55 517Q364 594 249 312C42-182 543 728 3 783M1687 613Q1350 840 1400 371T1110 39"/></g>
-<use href="#rose" transform="translate(68 64) rotate(-24) scale(.78)" opacity=".23"/>
-<use href="#rose" transform="translate(1446 775) rotate(30) scale(.65)" opacity=".24"/>
-<path d="M-50 844Q380 699 711 829T1678 800L1690 1000H-80Z" fill="#081a37" opacity=".72"/>
-<path d="M-50 895Q560 763 850 844T1678 882" stroke="#208ca1" stroke-width="8" fill="none"/>
-<g fill="#ffd977"><path d="M69 612l18 39 39-18-22 34 27 30-43-10-18 39-2-44-36-10 37-17Z"/><circle cx="1452" cy="223" r="14"/><circle cx="1502" cy="168" r="6"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <title>Kaia's night passage to the sunken reef</title>
+  <defs>
+    <radialGradient id="sea" r="72%">
+      <stop stop-color="#105366"/>
+      <stop offset=".68" stop-color="#083746"/>
+      <stop offset="1" stop-color="#041b2c"/>
+    </radialGradient>
+    <pattern id="swell" width="174" height="106" patternUnits="userSpaceOnUse">
+      <path fill="none" stroke="#83d3c0" d="M12 26q16 1 24-7 11 9 24 0 11 9 25 6M21 31q9 1 15-4 12 7 24 0 8 6 16 4M111 82q11 0 17-7 10 9 22 4"/>
+    </pattern>
+    <g id="shelf" fill="none" stroke="#74cdbd">
+      <path id="isobath" d="M-60 265C80 194 82 262 185 195S223 79 366 94Q450 105 536-51"/>
+      <use href="#isobath" y="-7"/>
+      <use href="#isobath" y="-18"/>
+      <use href="#isobath" y="-34"/>
+      <use href="#isobath" y="-53"/>
+      <use href="#isobath" y="-82"/>
+      <use href="#isobath" y="-120"/>
+    </g>
+    <g id="needle" stroke-linejoin="round">
+      <path fill="#09303d" d="M-19-22 0-112 19-22 0 0Z"/>
+      <path fill="#d7b674" d="M0-112 19-22 0 0Z"/>
+      <path d="M-14-23 0-95M-14-22 0-7"/>
+    </g>
+    <g id="quarter">
+      <use href="#needle" transform="rotate(22.5) scale(.44 .57)"/>
+      <use href="#needle" transform="rotate(67.5) scale(.44 .57)"/>
+      <use href="#needle" transform="rotate(45) scale(.72 .79)"/>
+    </g>
+    <g id="spoke" fill="#082934">
+      <path d="M-9-12V-33Q-4-39-7-49Q-11-69-5-79L-10-95V-122Q-4-126-6-132Q-14-162 0-164Q14-162 6-132Q4-126 10-122V-95L5-79Q11-69 7-49Q4-39 9-33V-12Z"/>
+      <path d="M-10-34H10M-8-40H8M-7-78H7M-7-82H7M-11-123H11M-8-129H8M-3-134Q-9-157 0-161M-3-45Q-7-68-2-75"/>
+    </g>
+    <path id="strand" d="M-4-118Q3-116 4-108"/>
+    <g id="braid">
+      <use href="#strand" transform="rotate(0)"/>
+      <use href="#strand" transform="rotate(5)"/>
+      <use href="#strand" transform="rotate(10)"/>
+      <use href="#strand" transform="rotate(15)"/>
+      <use href="#strand" transform="rotate(20)"/>
+      <use href="#strand" transform="rotate(25)"/>
+      <use href="#strand" transform="rotate(30)"/>
+      <use href="#strand" transform="rotate(35)"/>
+      <use href="#strand" transform="rotate(40)"/>
+    </g>
+    <g id="canvas" fill="#092e3a">
+      <path d="M-39 1Q0-6 39 1Q22 21 38 43Q0 32-38 43Q-55 21-39 1Z"/>
+      <path d="M-35 3Q-49 21-35 39M-29 2Q-42 21-29 37M-21 0Q-33 20-21 36M10 0Q-1 19 9 35M29 2Q15 19 27 37M-48 1Q0-7 48 1" fill="none"/>
+    </g>
+  </defs>
+  <path fill="url(#sea)" d="M0 0H1600V900H0Z"/>
+  <path fill="url(#swell)" opacity=".083" d="M0 0H1600V900H0Z"/>
+  <g opacity=".16">
+    <use href="#shelf"/>
+    <use href="#shelf" transform="translate(1600 0) scale(-1.22 1.32)"/>
+    <use href="#shelf" transform="translate(0 900) scale(1.28 -1.1)"/>
+    <use href="#shelf" transform="translate(1600 900) scale(-1 -1)"/>
+  </g>
+  <g fill="none" stroke="#84c8b7" opacity=".115">
+    <path d="M0 150H1600M181 0V900M0 69L1600 782M31 0L931 900M0 331L331 0M0 754H1600M1424 0V900M670 0L1570 900M0 185L1600 825M0 754L1600 62"/>
+    <circle cx="181" cy="150" r="198"/>
+    <circle cx="1424" cy="754" r="209"/>
+  </g>
+  <g fill="none" stroke="#ddbc80" stroke-linecap="round">
+    <g transform="translate(181 150)" opacity=".57">
+      <circle r="101"/>
+      <circle r="96" stroke-width="7" stroke-dasharray="1.2 3.827"/>
+      <circle r="90"/>
+      <circle r="83" stroke-width="4" stroke-dasharray="10.865 10.865"/>
+      <circle r="79"/>
+      <circle r="59" stroke="#8dd4bf"/>
+      <use href="#quarter" transform="rotate(0)"/>
+      <use href="#quarter" transform="rotate(90)"/>
+      <use href="#quarter" transform="rotate(180)"/>
+      <use href="#quarter" transform="rotate(270)"/>
+      <use href="#needle" transform="rotate(0)"/>
+      <use href="#needle" transform="rotate(90)"/>
+      <use href="#needle" transform="rotate(180)"/>
+      <use href="#needle" transform="rotate(270)"/>
+      <circle r="12" fill="#092f3c" stroke-width="2"/>
+      <circle r="6" fill="#d7b674"/>
+      <path stroke-width="1.8" stroke-linejoin="round" d="M-7-119V-135L7-119V-135M132-8H121V8H132M121 0H129M5 121C-4 115-10 125 0 127S5 139-6 134M-137-8L-133 8-128-4-123 8-119-8"/>
+    </g>
+    <g opacity=".58">
+      <path stroke-dasharray="1 10" stroke-width="3" d="M224 792C376 821 396 708 312 724S338 885 561 882M1172-8C1179 116 1282 140 1317 90S1220 50 1291 152S1460 135 1508 76"/>
+      <circle cx="1291" cy="152" r="6" fill="#0a3140"/>
+      <circle cx="312" cy="724" r="6" fill="#0a3140"/>
+      <path fill="#d9ac68" transform="translate(1508 76)" d="M-13-15L0-5 14-20 5-2 19 10 1 3-15 18-5 0Z"/>
+    </g>
+    <g transform="translate(1424 754) rotate(16)" opacity=".46" stroke-width="1.6">
+      <use href="#spoke" transform="rotate(0)"/>
+      <use href="#spoke" transform="rotate(45)"/>
+      <use href="#spoke" transform="rotate(90)"/>
+      <use href="#spoke" transform="rotate(135)"/>
+      <use href="#spoke" transform="rotate(180)"/>
+      <use href="#spoke" transform="rotate(225)"/>
+      <use href="#spoke" transform="rotate(270)"/>
+      <use href="#spoke" transform="rotate(315)"/>
+      <circle r="104" stroke="#062531" stroke-width="30"/>
+      <circle r="90"/>
+      <circle r="95" stroke-width="3"/>
+      <circle r="102" stroke-width="4" stroke-dasharray="1 79.11"/>
+      <circle r="107"/>
+      <circle r="119"/>
+      <use href="#braid" transform="rotate(0)"/>
+      <use href="#braid" transform="rotate(45)"/>
+      <use href="#braid" transform="rotate(90)"/>
+      <use href="#braid" transform="rotate(135)"/>
+      <use href="#braid" transform="rotate(180)"/>
+      <use href="#braid" transform="rotate(225)"/>
+      <use href="#braid" transform="rotate(270)"/>
+      <use href="#braid" transform="rotate(315)"/>
+      <circle r="27" fill="#092d38"/>
+      <circle r="22" stroke-width="3"/>
+      <circle r="15" stroke="#99cfb8"/>
+      <path d="M-9 0L-5-8H5L9 0 5 8H-5Z" fill="#caa267"/>
+    </g>
+    <g transform="translate(156 795)" opacity=".51" stroke-linejoin="round" stroke-width="1.45">
+      <path d="M-111-76L-54-29 0-175 65-34 127-66M-61-36L-6-154 73-32M-78-47L0-166 48-132 108-53M0-8V-187M48-15V-141M-58-18V-126"/>
+      <path fill="#c29e63" d="M0-186C-14-197-31-175-54-184Q-41-166-17-176L0-176Z"/>
+      <use href="#canvas" transform="translate(-58 -109) scale(.49 .7)"/>
+      <use href="#canvas" transform="translate(-58 -75) scale(.67 .75)"/>
+      <use href="#canvas" transform="translate(51 -119) scale(.5 .72)"/>
+      <use href="#canvas" transform="translate(55 -83) scale(.71 .97)"/>
+      <use href="#canvas" transform="translate(0 -153) scale(.52 .69)"/>
+      <use href="#canvas" transform="translate(0 -119) scale(.81 .86)"/>
+      <use href="#canvas" transform="translate(0 -77) scale(1 .99)"/>
+      <path fill="#082d39" d="M-93-53L-53-44-47-33Q37-18 99-48Q84-31 59-5Q0 4-69-5L-83-29Z"/>
+      <path d="M-86-43L-60-37-55-27Q19-11 89-37M-76-20Q0-2 76-24M-71-12Q0 3 66-15"/>
+      <path stroke-width="4" stroke-dasharray="2 9" d="M-69-25Q0-9 78-30"/>
+      <path stroke="#92d4c3" d="M-129 0Q-109 6-90-2T-49 0T-8 0T33 0T74 0T115 0M-110 8Q-98 12-84 6T-46 9T-5 8T36 8T77 8T121 7M-76 19Q-59 13-43 18T-8 18T27 18T63 18"/>
+    </g>
+  </g>
 </svg>
