@@ -134,7 +134,74 @@
     transform: rotate(1turn);
   }
 }
+/* Two staggered flights of light expand from the same vanishing point. */
+.story-art > i:nth-child(6) {
+  --flight: 5s;
+  --trail: 3%;
+  inset: 0;
+  background: none;
+  animation: none;
+  opacity: 0.6;
+}
+.story-art > i:nth-child(6)::before,
+.story-art > i:nth-child(6)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    transparent 0 3deg,
+    #fff 3.25deg 3.68deg,
+    transparent 3.95deg 9deg,
+    #68edff 9.2deg 9.85deg,
+    transparent 10.2deg 17deg
+  );
+  mask-image: radial-gradient(
+    ellipse,
+    transparent 21%,
+    #000 calc(21% + var(--trail)),
+    transparent calc(22% + var(--trail)),
+    transparent 39%,
+    #000 calc(39% + var(--trail)),
+    transparent calc(40% + var(--trail))
+  );
+  animation: flight65 var(--flight) cubic-bezier(0.4, 0, 0.8, 0.6) infinite;
+}
+.story-art > i:nth-child(6)::after {
+  rotate: 6deg;
+  animation-delay: calc(var(--flight) * -0.5);
+}
+@keyframes flight65 {
+  from {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  30%,
+  74% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(3.7);
+    opacity: 0;
+  }
+}
+.room[data-scene="2"] .story-art i:nth-child(6) {
+  --flight: 1.65s;
+  --trail: 10%;
+  opacity: 0.8;
+}
 .room[data-scene="3"] .story-art i:nth-child(6) {
+  --flight: 0.9s;
+  --trail: 16%;
+  opacity: 0.95;
+  filter: drop-shadow(0 0 3px #39cdff);
+}
+.room[data-scene="4"] .story-art i:nth-child(6) {
+  --flight: 9s;
+  --trail: 1%;
+  opacity: 0.45;
+}
+.room[data-scene="3"] .story-art i:nth-child(5) {
+  mix-blend-mode: screen;
   inset: -12%;
   background: radial-gradient(
     ellipse,
@@ -152,7 +219,7 @@
   }
   to {
     scale: 1.16;
-    opacity: 0.82;
+    opacity: 0.58;
   }
 }
 .room .rack .tile {
@@ -180,25 +247,27 @@
   color: var(--blot);
 }
 
+.story-art > i:nth-child(-n + 3) {
+  --camera-cycle: camera61 var(--pan-time, 9s) ease-out forwards;
+  --pan: scale(1.09);
+}
+.story-art > i:nth-child(-n + 2)::after {
+  animation: none;
+  translate: none;
+}
 .story-art > i:nth-child(1) {
   --lead-origin: 27% 69%;
   --lead-time: 2.2s;
   --lead-move: translate3d(0.5%, 0.55%, 0) rotate(-0.95deg) scale(1.017);
-  --accent-time: 5s;
-  --accent-move: translate3d(-1.35%, 1.6%, 0) rotate(1.2deg);
-  --lead-tremor: tremor61 0.43s;
 }
 .story-art > i:nth-child(2) {
-  --pan: translate3d(-0.8%, 0.6%, 0) scale(1.06);
+  --pan-time: 6s;
   --lead-origin: 52% 56%;
   --lead-time: 2.4s;
   --lead-move: translate3d(1.45%, -1.2%, 0) rotate(-1.8deg) scale(1.025);
-  --accent-origin: 80% 29%;
-  --accent-time: 6.5s;
-  --accent-move: rotate(6deg) scale(1.08);
 }
 .story-art > i:nth-child(3) {
-  --pan-time: 1.45s;
+  --pan-time: 4s;
   --pan: scale(1.1);
   --lead-origin: 52% 45%;
   --lead-time: 1.1s;
@@ -218,4 +287,66 @@
 }
 .story-art > i:nth-child(-n + 4)::before {
   z-index: 1;
+}
+
+@media (max-width: 800px) {
+  .room:not(.small):has(.board) {
+    height: 100dvh;
+    padding-bottom: 7px;
+  }
+  .room:has(.board) header {
+    height: 48px;
+    flex: none;
+  }
+  .room:not(.small):has(.board) .story-art {
+    flex: none;
+    max-width: 42svh;
+    margin: 0 auto 6px;
+  }
+  .board {
+    display: grid;
+    min-height: 0;
+    grid-template-rows: auto auto auto minmax(46px, 1fr) auto;
+    flex: 1;
+    gap: 5px;
+  }
+  .board .stats {
+    padding: 3px 10px;
+    font-size: 15px;
+    gap: 2px;
+  }
+  .board .meter {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .board .rack {
+    margin: 2px 0 4px;
+  }
+  .board .rack .tile {
+    width: min(11.5%, 6svh);
+  }
+  .board .slots {
+    overflow-y: auto;
+    align-content: start;
+    margin: 0;
+  }
+  .room .results {
+    gap: 6px;
+  }
+  .results .roster {
+    flex-basis: 100%;
+    gap: 4px;
+  }
+  .room .results .member {
+    padding: 3px 6px;
+    font-size: 14px;
+  }
+  .results .member small {
+    font-size: 12px;
+  }
+  .room .results .primary {
+    flex: 1;
+    min-height: 40px;
+    font-size: 1rem;
+  }
 }

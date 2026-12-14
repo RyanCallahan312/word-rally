@@ -134,12 +134,15 @@
   }
 }
 .story-art > i:nth-child(3) {
-  --pan-time: 1.8s;
-  --pan: scale(1.075);
+  --camera-cycle: none;
+  --kick: none;
   --lead-origin: 22% 91%;
   --lead-cycle: recoil62 2.8s ease-out infinite;
   --accent-origin: 68% 45%;
   --accent-cycle: shatter62 2.8s ease-out infinite;
+}
+.story-art > i:nth-child(3)::after {
+  translate: none;
 }
 @keyframes recoil62 {
   12% {
@@ -156,19 +159,19 @@
   }
 }
 @keyframes shatter62 {
-  12% {
-    transform: scale(0.98);
+  12%,
+  56% {
+    transform: none;
+    filter: none;
   }
   17%,
   23% {
-    transform: translate(2%, -1%) scale(1.08);
+    transform: translate(0.3%, -0.15%) rotate(0.35deg);
     filter: drop-shadow(0 0 8px #eb96ff);
   }
   20% {
-    transform: translate(1%, 0) scale(1.07);
-  }
-  48% {
-    transform: translate(4%, -3%) rotate(6deg) scale(1.18);
+    transform: translate(0.1%, -0.05%) rotate(0.12deg);
+    filter: drop-shadow(0 0 3px #eb96ff);
   }
 }
 .room:is([data-scene="2"], [data-scene="3"]) .story-art::after {
