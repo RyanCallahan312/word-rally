@@ -358,6 +358,10 @@ const inspect = ({ state, size, count }: Frame) => {
     return {
       ...text(node),
       letter: node.textContent,
+      diameter: Math.min(node.offsetWidth, node.offsetHeight),
+      illustration: getComputedStyle(node).backgroundImage.startsWith("url(")
+        ? getComputedStyle(node).backgroundPosition
+        : undefined,
       paddingTop: rect.y - row.y,
       paddingBottom: row.y + row.height - rect.y - rect.height,
     };
@@ -491,8 +495,9 @@ const linear = (v: number) =>
 const luminance = ([r = 0, g = 0, b = 0]: number[]) =>
   linear(r) * 0.2126 + linear(g) * 0.7152 + linear(b) * 0.0722;
 
-const optical = (image: PNG, rect: Rect, avatar: boolean) => {
+const optical = (image: PNG, rect: Rect | Metrics["avatars"][number]) => {
   const { x, y, width, height, color } = rect;
+  const avatar = "diameter" in rect;
   const fg = (color.match(/\d+/gu) ?? []).map(Number);
 
   const pixel = (i: number, j: number) => {
@@ -501,7 +506,8 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
     return [...image.data.subarray(offset, offset + 3)];
   };
 
-  // A two-digit badge can put ink at a single background sample point.
+  // Sample the interior: a rotated border can enter the bounding box,
+  // and a narrow button can have text at a single background sample point.
   const samples: number[] = [];
   let left = width;
   let right = 0;
@@ -512,7 +518,7 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
     for (let i = 0; i < width; i += 1) {
       if (
         Math.hypot(i - width / 2, j - height / 2) >
-        Math.min(width, height) * 0.39
+        (avatar ? rect.diameter : Math.min(width, height)) * 0.39
       ) {
         continue;
       }
@@ -523,9 +529,7 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
         continue;
       }
 
-      if (avatar) {
-        samples.push(luminance(rgb));
-      }
+      samples.push(luminance(rgb));
 
       if (rgb.every((v, k) => Math.abs(v - (fg[k] ?? 0)) < 65)) {
         left = Math.min(left, i);
@@ -536,9 +540,23 @@ const optical = (image: PNG, rect: Rect, avatar: boolean) => {
     }
   }
 
-  const median = samples.toSorted((x1, x2) => x1 - x2)[
-    Math.floor(samples.length / 2)
-  ];
+  const sorted = samples.toSorted((x1, x2) => x1 - x2);
+
+  // Vans and racers replace the initial with a centered illustration.
+  // Measure the rendered art's light and dark regions instead of transparent ink.
+  if (avatar && rect.illustration && fg[3] === 0) {
+    const dark = sorted[Math.floor(sorted.length * 0.05)] ?? 0;
+    const light = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+
+    return {
+      contrast: (light + 0.05) / (dark + 0.05),
+      ink: light > dark && rect.illustration === "50% 50%",
+      dx: null,
+      dy: null,
+    };
+  }
+
+  const median = sorted[Math.floor(samples.length / 2)];
 
   const a = luminance(fg) + 0.05;
   const b = (median ?? luminance(pixel(5, height / 2))) + 0.05;
@@ -693,11 +711,11 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
   });
 
   const image = PNG.sync.read(buffer);
-  const avatars = m.avatars.map((r) => ({ ...r, ...optical(image, r, true) }));
+  const avatars = m.avatars.map((r) => ({ ...r, ...optical(image, r) }));
 
   const headers = m.headers.map((r) => ({
     ...r,
-    contrast: optical(image, r, false).contrast,
+    contrast: optical(image, r).contrast,
   }));
 
   const expectedHeaders = phone ? 1 : 2;
@@ -729,7 +747,12 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
     }
 
     if (
-      avatars.some((r) => !r.ink || Math.abs(r.dx) > 2 || Math.abs(r.dy) > 2)
+      avatars.some(
+        (r) =>
+          !r.ink ||
+          (r.dx !== null && Math.abs(r.dx) > 2) ||
+          (r.dy !== null && Math.abs(r.dy) > 2)
+      )
     ) {
       failures.push("ink");
     }
