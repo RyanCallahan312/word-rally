@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,6 +59,13 @@ class MutationFailed extends Schema.TaggedError<
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
+const scopeConcurrency = scopes.length > 1 ? 2 : 1;
+
+const workerConcurrency = Math.max(
+  4,
+  Math.min(16, Math.floor(availableParallelism() / scopeConcurrency))
+);
+
 const run = Effect.fn("Mutation.run")(function* run(scope: typeof Scope.Type) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
@@ -80,7 +88,9 @@ const run = Effect.fn("Mutation.run")(function* run(scope: typeof Scope.Type) {
 
   const contents = yield* encode({
     ...config,
+    concurrency: workerConcurrency,
     mutate,
+    tempDirName: paths.join(directory, "stryker"),
     incrementalFile: `.cache/mutations-${scope.replace("/", "-")}.json`,
     htmlReporter: { fileName: `${folder}/index.html` },
     jsonReporter: { fileName: `${folder}/report.json` },
@@ -106,6 +116,9 @@ BunRuntime.runMain(
   Effect.gen(function* main() {
     const fs = yield* FileSystem.FileSystem;
     yield* fs.makeDirectory(".cache", { recursive: true });
-    yield* Effect.forEach(scopes, run, { concurrency: 1, discard: true });
+    yield* Effect.forEach(scopes, run, {
+      concurrency: scopeConcurrency,
+      discard: true,
+    });
   }).pipe(Effect.provide(BunServices.layer))
 );

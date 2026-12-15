@@ -28,10 +28,11 @@
     "dist",
     "coverage"
   ],
+  "incremental": true,
   "tempDirName": ".cache/stryker",
-  "concurrency": 8,
+  "concurrency": 12,
   "timeoutMS": 30000,
-  "maxTestRunnerReuse": 25,
+  "maxTestRunnerReuse": 200,
   "reporters": ["clear-text", "html", "json"],
   "htmlReporter": { "fileName": "coverage/mutation/index.html" },
   "jsonReporter": { "fileName": "coverage/mutation/report.json" },

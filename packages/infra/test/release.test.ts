@@ -112,6 +112,8 @@ it.live(
     }).pipe(Effect.provide(services))
 );
 
+const buildStep = [["--cwd", "../..", "build"]];
+
 const offline = [
   ["--cwd", "../..", "build", "--force"],
   ["--cwd", "../..", "check"],
@@ -159,7 +161,7 @@ const alchemy = (verb: string, stage: string) => [
 
 layer(services)((test) => {
   test.effect(
-    "deploy requires a verified build and a plan for the same stage",
+    "deploy builds, validates artifacts, plans and deploys without running the full verification suite",
     () =>
       Effect.gen(function* deploy() {
         for (const args of [
@@ -174,7 +176,7 @@ layer(services)((test) => {
           const { calls, checks } = rehearsal();
           yield* runRelease(release, checks, noDocker);
           expect(calls).toEqual([
-            ...offline,
+            ...buildStep,
             alchemy("plan", release.target.stage),
             alchemy("deploy", release.target.stage),
           ]);
@@ -186,7 +188,7 @@ layer(services)((test) => {
     Effect.gen(function* stop() {
       const release = yield* resolveRelease(["deploy", "production"]);
 
-      const beforePublish = [...offline, alchemy("plan", "production")];
+      const beforePublish = [...buildStep, alchemy("plan", "production")];
 
       const failure = new CommandError({ command: "bun", message: "fixture" });
 
@@ -204,47 +206,52 @@ layer(services)((test) => {
       }
 
       for (const field of ["source", "build"] as const) {
-        for (const after of [2, 3, 4, 5]) {
-          const { checks, inputs, calls } = rehearsal((count) =>
-            Effect.sync(() => {
-              if (count === after) {
-                inputs[field] = "edited";
-              }
-            })
-          );
+        const { checks, inputs, calls } = rehearsal((count) =>
+          Effect.sync(() => {
+            if (count === 2) {
+              inputs[field] = "edited";
+            }
+          })
+        );
 
-          const drift = yield* Effect.flip(
-            runRelease(release, checks, noDocker)
-          );
+        const drift = yield* Effect.flip(runRelease(release, checks, noDocker));
 
-          expect(drift).toBeInstanceOf(VerificationError);
-          expect(calls).toEqual(beforePublish.slice(0, after));
-        }
+        expect(drift).toBeInstanceOf(VerificationError);
+        expect(calls).toEqual(beforePublish);
       }
     })
   );
 
   test.effect(
-    "local verification never calls Alchemy and cannot authorize a later deploy",
+    "local verification runs every offline check and rejects input drift between steps",
     () =>
-      Effect.gen(function* noReuse() {
-        const { calls, checks, inputs } = rehearsal();
+      Effect.gen(function* verifyAll() {
+        const { calls, checks } = rehearsal();
         yield* verify(checks);
         expect(calls).toEqual(offline);
-        inputs.source = "new";
-        const release = yield* resolveRelease(["deploy", "staging"]);
-        yield* runRelease(release, checks, noDocker);
-        expect(calls.slice(offline.length, 2 * offline.length)).toEqual(
-          offline
-        );
+
+        for (const field of ["source", "build"] as const) {
+          for (const after of [2, 3, 4]) {
+            const state = rehearsal((count) =>
+              Effect.sync(() => {
+                if (count === after) {
+                  state.inputs[field] = "edited";
+                }
+              })
+            );
+
+            const drift = yield* Effect.flip(verify(state.checks));
+            expect(drift).toBeInstanceOf(VerificationError);
+            expect(state.calls).toEqual(offline.slice(0, after));
+          }
+        }
       })
   );
 
   test.effect(
-    "interrupting the browser suite cannot leave a release pending",
+    "interrupting the browser suite stops verification before mutation testing",
     () =>
       Effect.gen(function* interrupt() {
-        const release = yield* resolveRelease(["deploy", "staging"]);
         const started = yield* Deferred.make<undefined>();
 
         const { calls, checks } = rehearsal((count) =>
@@ -255,9 +262,7 @@ layer(services)((test) => {
             : Effect.void
         );
 
-        const fiber = yield* runRelease(release, checks, noDocker).pipe(
-          Effect.forkChild
-        );
+        const fiber = yield* verify(checks).pipe(Effect.forkChild);
 
         yield* Deferred.await(started);
         yield* Fiber.interrupt(fiber);

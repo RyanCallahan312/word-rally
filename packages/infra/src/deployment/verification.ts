@@ -175,14 +175,16 @@ export const workspace = {
   stack,
 };
 
-export const verify = Effect.fn("Verification.verify")(function* verify({
-  source,
-  build,
-  run,
-  stack: exercise,
-}: typeof workspace = workspace) {
+export const prepare = Effect.fn("Verification.prepare")(function* prepare(
+  { source, build, run }: typeof workspace = workspace,
+  force = false
+) {
   const revision = yield* source;
-  yield* run(["--cwd", root, "build", "--force"]);
+
+  yield* run(
+    force ? ["--cwd", root, "build", "--force"] : ["--cwd", root, "build"]
+  );
+
   const output = yield* build;
 
   const unchanged = Effect.gen(function* unchanged() {
@@ -193,6 +195,15 @@ export const verify = Effect.fn("Verification.verify")(function* verify({
       });
     }
   });
+
+  return { unchanged };
+});
+
+export const verify = Effect.fn("Verification.verify")(function* verify(
+  checks: typeof workspace = workspace
+) {
+  const { run, stack: exercise } = checks;
+  const { unchanged } = yield* prepare(checks, true);
 
   yield* run(["--cwd", root, "check"], { TURBO_FORCE: "true" });
   yield* unchanged;

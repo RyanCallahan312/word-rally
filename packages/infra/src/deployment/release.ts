@@ -3,7 +3,7 @@ import { Console, Effect, Layer, Redacted, Schema } from "effect";
 import { Digest } from "effect/crypto";
 
 import { PermanentStage, previewStage, targetFor } from "#deployment/target";
-import { verify, workspace } from "#deployment/verification";
+import { prepare, verify, workspace } from "#deployment/verification";
 import { dockerEnvironment, readCommand, runScript } from "#platform/platform";
 
 const Action = Schema.Literals(["plan", "deploy", "smoke"]);
@@ -104,7 +104,7 @@ export const runRelease = Effect.fn("Release.run")(function* runRelease(
   ];
 
   if (isDeploy(action)) {
-    const { unchanged } = yield* verify(checks);
+    const { unchanged } = yield* prepare(checks);
 
     const overrides = Schema.is(Schema.Literal("win32"))(process.platform)
       ? yield* docker()

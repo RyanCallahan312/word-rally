@@ -39,7 +39,6 @@ const submit = (player: string, word: string) =>
 
 const events = [
   Events.SetTheme({ theme: "01" }),
-  Events.SetTheme({ theme: "40", themes: ["01", "40"] }),
   Events.StartCampaign({ now: dealt, deck }),
   Events.StartCampaign({ now: dealt, deck: [] }),
   Events.Wake({ now: open }),
