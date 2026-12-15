@@ -3,10 +3,10 @@ import * as Alchemist from "alchemy/Alchemist";
 import { Console, Effect, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
-import { isAccessLogin } from "../cloudflare/cloudflare.ts";
-import { GameRoom, probeRoom, RoomConnection } from "../rooms/rooms.ts";
-import type { Target } from "./target.ts";
-import { stackName, targetFor } from "./target.ts";
+import { isAccessLogin } from "#cloudflare/cloudflare";
+import type { Target } from "#deployment/target";
+import { stackName, targetFor } from "#deployment/target";
+import { GameRoom, probeRoom, RoomConnection } from "#rooms/rooms";
 
 const Deployment = Schema.Struct({
   status: Schema.Literals(["created", "updated", "replaced"]),
@@ -84,7 +84,7 @@ export const verifyGateway = Effect.fn("Smoke.verifyGateway")(
   Effect.timeout("30 seconds"),
   (effect, target) =>
     Effect.mapError(effect, (cause) =>
-      cause instanceof SmokeError
+      Schema.is(SmokeError)(cause)
         ? cause
         : new SmokeError({
             cause: Redacted.make(cause),

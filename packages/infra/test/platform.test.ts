@@ -156,14 +156,21 @@ layer(BunServices.layer)((test) => {
           { DOCKER_HOST: "tcp://localhost" },
           { DOCKER_CONTEXT: "active" },
         ]) {
-          const result = yield* dockerEnvironment(() =>
-            Effect.die("Unexpected command")
-          ).pipe(
+          const commands: string[][] = [];
+
+          const result = yield* dockerEnvironment((command, args) => {
+            commands.push([command, ...args]);
+
+            return Effect.fail(
+              new CommandError({ command, message: "Unexpected command" })
+            );
+          }).pipe(
             Effect.provide(
               ConfigProvider.layer(ConfigProvider.fromUnknown(settings))
             )
           );
 
+          expect(commands).toEqual([]);
           expect(result).toEqual({});
         }
       })

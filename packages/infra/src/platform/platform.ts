@@ -1,7 +1,7 @@
-export { readCommand, runScript } from "./command.ts";
+export { readCommand, runScript } from "#platform/command";
 
-export { siteAssets } from "./assets.ts";
+export { siteAssets } from "#platform/assets";
 
-export { dockerEnvironment } from "./docker.ts";
+export { dockerEnvironment } from "#platform/docker";
 
-export { container, Podman } from "./podman.ts";
+export { container, Podman } from "#platform/podman";

@@ -4,8 +4,8 @@ import * as zones from "@distilled.cloud/cloudflare/zones";
 import { Effect, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
-import type { Target } from "../deployment/target.ts";
-import { zoneName } from "../deployment/target.ts";
+import type { Target } from "#deployment/target";
+import { zoneName } from "#deployment/target";
 
 const Binding = Schema.Struct({
   hostname: Schema.NonEmptyString,
@@ -38,7 +38,7 @@ export class HostnameError extends Schema.TaggedError<
 }) {
   static wrap(message: string) {
     return (cause: unknown) =>
-      cause instanceof HostnameError
+      Schema.is(HostnameError)(cause)
         ? cause
         : new HostnameError({ message, cause: Redacted.make(cause) });
   }

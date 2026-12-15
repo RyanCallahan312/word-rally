@@ -291,12 +291,24 @@ it.live(
   "refuses a conflicting hostname before resolving engine credentials",
   () =>
     Effect.gen(function* rejectConflict() {
+      const lookups: string[] = [];
+
       const failure = yield* deploymentStack(
-        () => Effect.die("Unexpected Rivet lookup"),
+        (_auth, cluster) => {
+          lookups.push(cluster);
+
+          return Effect.succeed({
+            cluster,
+            slug: "unexpected",
+            domain: "unexpected.invalid",
+            status: { state: "ready" },
+          });
+        },
         () =>
           Effect.fail(new HostnameError({ message: "Domain already in use" }))
       ).pipe(Effect.flip);
 
+      expect(lookups).toEqual([]);
       expect(failure.message).toContain("Domain already in use");
     }).pipe(
       Effect.provideService(Stage, "staging"),

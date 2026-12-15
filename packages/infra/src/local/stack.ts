@@ -4,14 +4,14 @@ import { Stack } from "alchemy";
 import { adopt } from "alchemy/AdoptPolicy";
 import * as Alchemist from "alchemy/Alchemist";
 import * as Output from "alchemy/Output";
-import { RpcCallError } from "alchemy/Rpc";
+import type { RpcCallError } from "alchemy/Rpc";
 import { Stage } from "alchemy/Stage";
 import { inMemoryState } from "alchemy/State";
-import { ConfigProvider, Effect, Schedule, Schema } from "effect";
+import { ConfigProvider, Effect, Predicate, Schedule, Schema } from "effect";
 
-import { stackName } from "../deployment/target.ts";
-import { GameRoom, poolName, probeRoom } from "../rooms/rooms.ts";
-import type { Local } from "./session.ts";
+import { stackName } from "#deployment/target";
+import type { Local } from "#local/session";
+import { GameRoom, poolName, probeRoom } from "#rooms/rooms";
 
 export const namespace = "word-rally";
 
@@ -78,12 +78,14 @@ export const probe = (connection: Local, roomCode: string) =>
 // Compat: Alchemy wraps a transport failure in a second fetch RPC error.
 type ProbeFailure = Effect.Error<ReturnType<typeof probe>> | RpcCallError;
 
-const isFetch = Schema.is(Schema.Literal("fetch"));
+const isFetchRpcError = Schema.is(
+  Schema.TaggedStruct("RpcCallError", { method: Schema.Literal("fetch") })
+);
 
 const transient = (error: ProbeFailure) =>
-  error instanceof RpcCallError &&
+  Predicate.isTagged(error, "RpcCallError") &&
   (error.status === undefined
-    ? error.cause instanceof RpcCallError && isFetch(error.cause.method)
+    ? isFetchRpcError(error.cause)
     : [408, 429, 502, 503, 504].includes(error.status));
 
 export const waitForRoom = <A, E extends ProbeFailure, R>(

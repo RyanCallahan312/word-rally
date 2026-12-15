@@ -356,7 +356,18 @@ it.effect(
       const url = "https://staging-wordrally.devryan.io";
       const health = new Request(`${url}/health`);
       const ping = Effect.succeed({ roomCode: "PING" });
-      const root = yield* serve(new Request(url), Effect.die("unexpected RPC"));
+      let probed = false;
+
+      const root = yield* serve(
+        new Request(url),
+        Effect.suspend(() => {
+          probed = true;
+
+          return Effect.fail("unexpected RPC");
+        })
+      );
+
+      expect(probed).toBe(false);
       const missing = yield* serve(new Request(`${url}/admin`), ping);
       const post = yield* serve(new Request(health, { method: "POST" }), ping);
       const ready = yield* serve(health, ping);

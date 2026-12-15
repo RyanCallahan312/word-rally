@@ -24,8 +24,8 @@ import {
   HttpServerResponse,
 } from "effect/http";
 
-import { proof } from "../rooms/broker.ts";
-import type { GameRoom } from "../rooms/rooms.ts";
+import { proof } from "#rooms/broker";
+import type { GameRoom } from "#rooms/rooms";
 
 export const Bindings = Schema.Struct({
   RIVET_ENDPOINT: Schema.NonEmptyString,

@@ -30,6 +30,18 @@ const runtimeImport = (statement: Statement) => {
   }
 };
 
+const resolveLocal = (from: string, specifier: string) => {
+  if (specifier.startsWith("#")) {
+    const target = specifier.slice(1);
+
+    return target.endsWith(".ts") ? target : `${target}.ts`;
+  }
+
+  if (specifier.startsWith(".")) {
+    return path.posix.join(path.posix.dirname(from), specifier);
+  }
+};
+
 const checkBoundary = (from: string, to: string) => {
   const [owner] = from.split("/");
   const [dependency] = to.split("/");
@@ -82,8 +94,9 @@ const checkGraph = async ({ program }: Project) => {
         assert.match(specifier, /^effect(?:\/|$)/u);
       }
 
-      if (specifier.startsWith(".")) {
-        const to = path.posix.join(path.posix.dirname(from), specifier);
+      const to = resolveLocal(from, specifier);
+
+      if (to !== undefined) {
         checkBoundary(from, to);
         dependencies.push(to);
       }

@@ -1,6 +1,6 @@
 import { Config, Effect, Redacted, Schema } from "effect";
 
-import { readCommand } from "./command.ts";
+import { readCommand } from "#platform/command";
 
 export class DockerUnavailable extends Schema.TaggedError<
   DockerUnavailable,

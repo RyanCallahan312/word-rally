@@ -1,7 +1,7 @@
 import type { SnapshotData } from "@word-rally/core/protocol";
 import { Schema } from "effect";
 
-import type { UI } from "../room/model.ts";
+import type { UI } from "#room/model";
 
 export const Scene = Schema.Struct({
   beat: Schema.Literals([0, 1, 2, 3, 4]),

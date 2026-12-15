@@ -5,12 +5,12 @@ import { Theme } from "@word-rally/core/protocol";
 import { Config, Console, Effect, Layer, Option, Schema } from "effect";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { Bindings, handle } from "../cloudflare/gateway.ts";
-import { siteAssets } from "../platform/platform.ts";
-import { GameRoom, poolName } from "../rooms/rooms.ts";
-import { LocalError } from "./session.ts";
-import type { Local } from "./session.ts";
-import { namespace } from "./stack.ts";
+import { Bindings, handle } from "#cloudflare/gateway";
+import { LocalError } from "#local/session";
+import type { Local } from "#local/session";
+import { namespace } from "#local/stack";
+import { siteAssets } from "#platform/platform";
+import { GameRoom, poolName } from "#rooms/rooms";
 
 const privateAddress = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u;
 const virtual = /(?:virtual|vEthernet|docker|vmware|wsl|tailscale|utun)/iu;

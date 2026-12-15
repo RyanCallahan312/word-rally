@@ -32,9 +32,9 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { hash, proof } from "./broker.ts";
-import { journal, play } from "./play.ts";
-import type { RoomStorage } from "./play.ts";
+import { hash, proof } from "#rooms/broker";
+import { journal, play } from "#rooms/play";
+import type { RoomStorage } from "#rooms/play";
 import {
   Room,
   alarmFor,
@@ -43,8 +43,8 @@ import {
   expired,
   reconcile,
   reserve,
-} from "./seats.ts";
-import type { RoomData } from "./seats.ts";
+} from "#rooms/seats";
+import type { RoomData } from "#rooms/seats";
 
 const cryptoLayer = Layer.merge(
   Digest.layerWebCrypto,
@@ -217,8 +217,11 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
       const live = [
         ...peers.flatMap((peer) => socketId(peer) ?? []),
         ...(yield* Ref.get(attached)),
-        ...(operation && "command" in operation ? [operation.socket] : []),
       ];
+
+      if (operation && "command" in operation) {
+        live.push(operation.socket);
+      }
 
       const write = Effect.gen(function* write() {
         const raw = yield* storage.get("room");
@@ -439,4 +442,4 @@ export const actor = Effect.gen(function* actor() {
   });
 
   return { ...handlers, fetch };
-});
+}).pipe(Effect.withSpan("Rooms.actor"));

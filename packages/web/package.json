@@ -2,6 +2,9 @@
   "name": "word-rally-web",
   "private": true,
   "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
   "scripts": {
     "build": "bun run src/build.ts",
     "test": "vitest run",

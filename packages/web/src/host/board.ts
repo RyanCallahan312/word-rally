@@ -13,17 +13,10 @@ import { Url } from "effect/http";
 import { Button, Progress } from "effect/ui/kit";
 import qr from "qrcode-generator";
 
-import {
-  Msg,
-  canAct,
-  final,
-  finished,
-  remaining,
-  waiting,
-} from "../room/model.ts";
-import type { State, UI } from "../room/model.ts";
-import { prism } from "../theme/picker.ts";
-import { hasDepth } from "../theme/styles.ts";
+import { Msg, canAct, final, finished, remaining, waiting } from "#room/model";
+import type { State, UI } from "#room/model";
+import { prism } from "#theme/picker";
+import { hasDepth } from "#theme/styles";
 
 const qrImage = (url: URL) =>
   Result.try(() => {

@@ -1,7 +1,7 @@
 import { connect } from "@alchemy.run/rivet/Node";
 import { Effect, Redacted, Schema } from "effect";
 
-import GameRoom, { RoomInfo } from "./game-room.ts";
+import GameRoom, { RoomInfo } from "#rooms/game-room";
 
 export const RoomConnection = Schema.Struct({
   endpoint: Schema.NonEmptyString,

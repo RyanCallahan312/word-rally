@@ -1,7 +1,7 @@
 import { Button, Input } from "effect/ui/kit";
 
-import { Msg } from "../room/model.ts";
-import type { State, UI } from "../room/model.ts";
+import { Msg } from "#room/model";
+import type { State, UI } from "#room/model";
 
 const logo = (h: UI) =>
   h.h1.class("logo").children(

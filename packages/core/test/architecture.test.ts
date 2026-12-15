@@ -123,7 +123,7 @@ const resolvedEdges = async (
 
             if (targetFile === undefined) {
               assert.ok(
-                !/^\.\.?\//u.test(specifier),
+                !/^\.\.?\//u.test(specifier) && !specifier.startsWith("#"),
                 `Cannot resolve ${specifier} in ${source.fileName}`
               );
 
@@ -188,7 +188,10 @@ const eagerCycles = (edges: readonly Edge[]): readonly string[] => {
         continue;
       }
 
-      for (const next of [...(adjacency.get(tail) ?? [])].toSorted()) {
+      const neighbors = adjacency.get(tail);
+      const ordered = neighbors ? [...neighbors].toSorted() : [];
+
+      for (const next of ordered) {
         if (next === start) {
           const cycle = [...currentPath, start];
 

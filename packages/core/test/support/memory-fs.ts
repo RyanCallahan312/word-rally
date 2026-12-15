@@ -1,4 +1,5 @@
 import {
+  ByteSize,
   Effect,
   FileSystem,
   Layer,
@@ -61,8 +62,7 @@ const infoOf = (
   mtime: Option.some(new Date(mtime)),
   nlink: Option.some(1n),
   rdev: Option.none(),
-  // SAFETY: FileSystem.File.Info["size"] is a branded bigint representing non-negative byte count.
-  size: BigInt(size) as FileSystem.File.Info["size"],
+  size: ByteSize.bytes(size),
   type,
   uid: Option.none(),
 });

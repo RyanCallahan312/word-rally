@@ -1,10 +1,10 @@
-import { Array as Arr, Effect } from "effect";
+import { Array as Arr, Effect, Schema } from "effect";
 
-import type { createSculpture } from "./sculpture.ts";
-import { createShader49 } from "./shader49.ts";
-import type { Numbered } from "./surface.ts";
+import type * as Sculpture from "#theme/sculpture";
+import { createShader49 } from "#theme/shader49";
+import type { Numbered } from "#theme/surface";
 
-type Renderer = ReturnType<typeof createSculpture>;
+type Renderer = ReturnType<typeof Sculpture.createSculpture>;
 
 const set = (node: HTMLElement, name: string, value: string | number) => {
   const text = String(value);
@@ -32,14 +32,15 @@ const coordinates = (win: Window) => {
   let y = 0;
   let hovered: HTMLElement | null = null;
 
+  const isElement = Schema.is(Schema.instanceOf(Element));
+
   const listen = (request: () => void) => {
     const move = (event: PointerEvent) => {
       targetX = (2 * event.clientX) / win.innerWidth - 1;
       targetY = (2 * event.clientY) / win.innerHeight - 1;
-      hovered =
-        event.target instanceof Element
-          ? event.target.closest<HTMLElement>(".tile")
-          : null;
+      hovered = isElement(event.target)
+        ? event.target.closest<HTMLElement>(".tile")
+        : null;
       request();
     };
 
@@ -595,8 +596,7 @@ const animate = (
 };
 
 // Why: this optional module ships separately so Classic and the CSS themes never download Three.js.
-const fetchModule = (path: string): Promise<typeof import("./sculpture.ts")> =>
-  import(path);
+const fetchModule = (path: string): Promise<typeof Sculpture> => import(path);
 
 const load = Effect.tryPromise({
   try: () => fetchModule("/sculpture.js"),

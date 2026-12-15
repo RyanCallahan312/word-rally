@@ -7,8 +7,8 @@ import {
   pipe,
 } from "effect";
 
-import { AnswerWord } from "./schema.ts";
-import type { WordEntryData } from "./schema.ts";
+import { AnswerWord } from "#schema";
+import type { WordEntryData } from "#schema";
 
 const isAnswerWord = Schema.is(AnswerWord);
 const alphabetSize = 26;

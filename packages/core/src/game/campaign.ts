@@ -13,12 +13,7 @@ import {
 } from "effect";
 import type { Predicate, Types } from "effect";
 
-import { Command, Receipt, Snapshot, Theme } from "../protocol/wire.ts";
-import type { CommandData, PlayerData } from "../protocol/wire.ts";
-import { Puzzle, project } from "../puzzle/rack.ts";
-import type { PuzzleData } from "../puzzle/rack.ts";
-import { points } from "../scoring/points.ts";
-import { Campaign, Events } from "./lifecycle.ts";
+import { Campaign, Events } from "#game/lifecycle";
 import {
   Round,
   Standings,
@@ -32,7 +27,12 @@ import {
   standings as currentStandings,
   validBoard,
   validCredit,
-} from "./round.ts";
+} from "#game/round";
+import { Command, Receipt, Snapshot, Theme } from "#protocol/wire";
+import type { CommandData, PlayerData } from "#protocol/wire";
+import { Puzzle, project } from "#puzzle/rack";
+import type { PuzzleData } from "#puzzle/rack";
+import { points } from "#scoring/points";
 
 // Compat: v1 saved rooms used every theme from 01 through 80. Only stored
 // IDs may fall back to Classic. Commands and snapshots use Theme directly.
@@ -210,11 +210,13 @@ const plan = (
     Effect.map(({ next, emittedEvents }): Decision => {
       const [reply] = emittedEvents;
 
+      const reward = reply
+        ? Struct.pick(reply, Struct.keys(credit))
+        : award("Round closed");
+
       return {
+        ...reward,
         state: stored(next),
-        ...(reply
-          ? Struct.pick(reply, Struct.keys(credit))
-          : award("Round closed")),
       };
     })
   );

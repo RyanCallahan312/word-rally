@@ -1,7 +1,7 @@
 import { Array as Arr, Order, pipe } from "effect";
 
-import { CatalogSummary } from "./schema.ts";
-import type { CandidateSpecData, CatalogSummaryData } from "./schema.ts";
+import { CatalogSummary } from "#schema";
+import type { CandidateSpecData, CatalogSummaryData } from "#schema";
 
 const formatHidden = (hidden: readonly number[]): string =>
   `[${hidden.join(", ")}]`;

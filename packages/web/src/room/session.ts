@@ -30,12 +30,12 @@ import { KeyValueStore } from "effect/persistence";
 import { Socket } from "effect/socket";
 import { Command, Query, UiSchema } from "effect/ui";
 
-import { Entry, Offline, Seat, request, unavailable } from "./admission.ts";
-import type { RequestData } from "./admission.ts";
-import { Events, Link, Signal, connection } from "./connection.ts";
-import type { Input } from "./connection.ts";
+import { Entry, Offline, Seat, request, unavailable } from "#room/admission";
+import type { RequestData } from "#room/admission";
+import { Events, Link, Signal, connection } from "#room/connection";
+import type { Input } from "#room/connection";
 
-export { Signal } from "./connection.ts";
+export { Signal } from "#room/connection";
 
 const sessionKey = "word-rally.room.v1";
 const playing = Schema.is(Phase.pick(["Playing"]));
@@ -69,12 +69,12 @@ const latest = (
 const connectionFailure = (
   failure: Offline | Socket.SocketError | Schema.SchemaError
 ) => {
-  if (failure instanceof Offline) {
+  if (Schema.is(Offline)(failure)) {
     return failure;
   }
 
   return Socket.isSocketError(failure) &&
-    failure.reason instanceof Socket.SocketCloseError &&
+    Schema.is(Socket.SocketCloseError)(failure.reason) &&
     failure.reason.code === 4001
     ? new Offline({ reason: "Seat opened elsewhere", retryable: false })
     : unavailable(true);
@@ -341,8 +341,10 @@ class Session extends Context.Service<
   Session,
   Effect.Success<ReturnType<typeof make>>
 >()("web/Session") {
+  static readonly make = make;
+
   static readonly layer = (origin: string) =>
-    Layer.effect(Session, make(origin));
+    Layer.effect(this, this.make(origin));
 }
 
 export const canResume = (code: string) =>

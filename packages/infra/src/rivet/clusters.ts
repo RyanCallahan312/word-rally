@@ -7,7 +7,7 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-import { targetFor } from "../deployment/target.ts";
+import { targetFor } from "#deployment/target";
 
 // Safety: Persist only cluster metadata. Cloud responses may contain an admin token.
 export const ClusterTarget = Schema.Struct({
@@ -278,5 +278,7 @@ export class RivetClusters extends Context.Service<
   RivetClusters,
   Effect.Success<typeof make>
 >()("word-rally-infra/RivetClusters") {
-  static readonly layer = Layer.effect(RivetClusters, make);
+  static readonly make = make;
+
+  static readonly layer = Layer.effect(this, this.make);
 }

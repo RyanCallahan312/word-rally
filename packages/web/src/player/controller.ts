@@ -10,12 +10,12 @@ import {
   progress,
   resultTitle,
   roster,
-} from "../host/board.ts";
-import { Msg, canSubmit, finished } from "../room/model.ts";
-import type { State, UI } from "../room/model.ts";
-import { prism } from "../theme/picker.ts";
-import { hasDepth } from "../theme/styles.ts";
-import { isPicked, word } from "./draft.ts";
+} from "#host/board";
+import { isPicked, word } from "#player/draft";
+import { Msg, canSubmit, finished } from "#room/model";
+import type { State, UI } from "#room/model";
+import { prism } from "#theme/picker";
+import { hasDepth } from "#theme/styles";
 
 export const Field = Html.ref("guess", "input");
 

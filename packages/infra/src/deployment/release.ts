@@ -2,13 +2,9 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, Layer, Redacted, Schema } from "effect";
 import { Digest } from "effect/crypto";
 
-import {
-  dockerEnvironment,
-  readCommand,
-  runScript,
-} from "../platform/platform.ts";
-import { PermanentStage, previewStage, targetFor } from "./target.ts";
-import { verify, workspace } from "./verification.ts";
+import { PermanentStage, previewStage, targetFor } from "#deployment/target";
+import { verify, workspace } from "#deployment/verification";
+import { dockerEnvironment, readCommand, runScript } from "#platform/platform";
 
 const Action = Schema.Literals(["plan", "deploy", "smoke"]);
 const isDeploy = Schema.is(Action.pick(["deploy"]));

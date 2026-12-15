@@ -1,11 +1,11 @@
 import { DirectionalLight, HemisphereLight, PointLight } from "three";
 import type { Scene } from "three";
 
-import type { ThemeFrame } from "../frame.ts";
-import type { Geometry } from "./geometry.ts";
-import { group, place } from "./geometry.ts";
-import type { Model } from "./models.ts";
-import { createProps } from "./props.ts";
+import type { ThemeFrame } from "#theme/frame";
+import type { Geometry } from "#theme/sculpture/geometry";
+import { group, place } from "#theme/sculpture/geometry";
+import type { Model } from "#theme/sculpture/models";
+import { createProps } from "#theme/sculpture/props";
 
 const { sin } = Math;
 

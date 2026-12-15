@@ -1,4 +1,4 @@
-import { MutableHashMap, Option, Predicate } from "effect";
+import { MutableHashMap, Option, Predicate, Schema } from "effect";
 import {
   CanvasTexture,
   CatmullRomCurve3,
@@ -457,8 +457,10 @@ export const createGeometry = (doc: Document) => {
     return plane;
   };
 
+  const isTexture = Schema.is(Schema.instanceOf(Texture));
+
   const dispose = () => {
-    if (lighting?.value instanceof Texture) {
+    if (isTexture(lighting?.value)) {
       lighting.value.dispose();
     }
 

@@ -3,7 +3,7 @@ import * as RivetCloud from "@alchemy.run/rivet/Cloud";
 import { ALCHEMY_PHASE } from "alchemy/Phase";
 import { Effect, Layer, Schema } from "effect";
 
-import { actor } from "./actor.ts";
+import { actor } from "#rooms/actor";
 
 export const RoomInfo = Schema.Struct({ roomCode: Schema.NonEmptyString });
 export const poolName = "game-rooms";

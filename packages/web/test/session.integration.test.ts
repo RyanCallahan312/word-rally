@@ -35,16 +35,12 @@ import {
   Fiber,
   Layer,
   Option,
+  Predicate,
   Result,
   Schema,
   Stream,
 } from "effect";
-import {
-  HttpBody,
-  HttpClient,
-  HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 import { Socket } from "effect/socket";
 import { TestClock } from "effect/testing";
@@ -157,7 +153,7 @@ const room = (...responses: readonly (typeof AdmissionResponse.Type)[]) => {
   const http = HttpClient.make((request, url) =>
     Effect.gen(function* admit() {
       assert.equal(request.method, "POST");
-      assert.ok(request.body instanceof HttpBody.Uint8Array);
+      assert.ok(Predicate.isTagged(request.body, "Uint8Array"));
       const body = new TextDecoder().decode(request.body.body);
       const reply = responses[admissions.length];
       assert.ok(reply, "Unexpected admission request");
@@ -1248,7 +1244,7 @@ it.effect(
             Effect.flatMap((seen) =>
               seen
                 ? Deferred.succeed(fault, undefined).pipe(
-                    Effect.andThen(Effect.die(defect))
+                    Effect.andThen(Effect.fail(defect).pipe(Effect.orDie))
                   )
                 : clock.currentTimeMillis
             )

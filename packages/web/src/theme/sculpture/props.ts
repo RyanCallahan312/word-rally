@@ -1,10 +1,10 @@
 import * as Three from "three";
 import type { Group, Scene } from "three";
 
-import type { ThemeFrame } from "../frame.ts";
-import type { Geometry } from "./geometry.ts";
-import { curl, curve, group } from "./geometry.ts";
-import type { Model } from "./models.ts";
+import type { ThemeFrame } from "#theme/frame";
+import type { Geometry } from "#theme/sculpture/geometry";
+import { curl, curve, group } from "#theme/sculpture/geometry";
+import type { Model } from "#theme/sculpture/models";
 
 const { sin, cos, PI } = Math;
 const cream = 0xff_f3_d9;

@@ -1,9 +1,9 @@
 import { Effect, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { Bindings, handle, rooms } from "./admission.ts";
+import { Bindings, handle, rooms } from "#cloudflare/admission";
 
-export { Bindings, handle } from "./admission.ts";
+export { Bindings, handle } from "#cloudflare/admission";
 
 const headers = { "cache-control": "no-store" };
 const isGet = Schema.is(Schema.Literal("GET"));

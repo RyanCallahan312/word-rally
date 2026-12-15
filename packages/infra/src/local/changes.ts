@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Stream } from "effect";
 
-import { LocalError } from "./session.ts";
+import { LocalError } from "#local/session";
 
 const sources = [
   "src",

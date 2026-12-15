@@ -11,7 +11,7 @@ import { Schema } from "effect";
 import type { Effect, Stream } from "effect";
 import { UiSchema } from "effect/ui";
 
-import { Offline, unavailable } from "./admission.ts";
+import { Offline, unavailable } from "#room/admission";
 
 export const Signal = UiSchema.TaggedEnum({
   Board: {

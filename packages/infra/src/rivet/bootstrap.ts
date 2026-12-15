@@ -6,8 +6,8 @@ import { localState } from "alchemy/State";
 import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import type { ClusterTarget } from "./clusters.ts";
-import { ClusterError, production, RivetClusters } from "./clusters.ts";
+import type { ClusterTarget } from "#rivet/clusters";
+import { ClusterError, production, RivetClusters } from "#rivet/clusters";
 
 const login = Effect.gen(function* loginToRivet() {
   const device = yield* Cloud.startDeviceSignIn;

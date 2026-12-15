@@ -2,7 +2,7 @@ import type { Redacted } from "effect";
 import { Context, Effect, Layer, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
-import { readOutput } from "./command.ts";
+import { readOutput } from "#platform/command";
 
 const Operation = Schema.Literals([
   "build",
@@ -56,7 +56,9 @@ export class Podman extends Context.Service<
   Podman,
   Effect.Success<typeof make>
 >()("word-rally-infra/Podman") {
-  static readonly layer = Layer.effect(Podman, make);
+  static readonly make = make;
+
+  static readonly layer = Layer.effect(this, this.make);
 }
 
 // Safety: A failed create can leave another session holding the requested name.

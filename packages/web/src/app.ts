@@ -7,11 +7,11 @@ import { Socket } from "effect/socket";
 import { Query } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 
-import { Game } from "./room/app.ts";
-import { normalizeCode } from "./room/model.ts";
-import { canResume, services } from "./room/session.ts";
-import { browserScreen } from "./theme/browser.ts";
-import { Screen } from "./theme/surface.ts";
+import { Game } from "#room/app";
+import { normalizeCode } from "#room/model";
+import { canResume, services } from "#room/session";
+import { browserScreen } from "#theme/browser";
+import { Screen } from "#theme/surface";
 
 const { origin, href } = window.location;
 

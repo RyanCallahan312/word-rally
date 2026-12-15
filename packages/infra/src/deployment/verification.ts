@@ -8,7 +8,7 @@ import {
 } from "effect";
 import { Digest } from "effect/crypto";
 
-import { readCommand, runScript, siteAssets } from "../platform/platform.ts";
+import { readCommand, runScript, siteAssets } from "#platform/platform";
 
 export class VerificationError extends Schema.TaggedError<
   VerificationError,
@@ -92,7 +92,10 @@ export const sourceRevision = Effect.gen(function* sourceRevision() {
   );
 
   return yield* fingerprint([...files, ...configurations.flat()], head);
-}).pipe(Effect.mapError(unreadable));
+}).pipe(
+  Effect.mapError(unreadable),
+  Effect.withSpan("Verification.sourceRevision")
+);
 
 export const buildRevision = Effect.gen(function* buildRevision() {
   const fs = yield* FileSystem.FileSystem;
@@ -146,14 +149,15 @@ export const buildRevision = Effect.gen(function* buildRevision() {
   ]);
 }).pipe(
   Effect.mapError((cause) =>
-    cause instanceof VerificationError ? cause : unreadable(cause)
-  )
+    Schema.is(VerificationError)(cause) ? cause : unreadable(cause)
+  ),
+  Effect.withSpan("Verification.buildRevision")
 );
 
 // Why: Import the real actor and web fixtures only after rebuilding the package exports.
 const stack = Effect.gen(function* stack() {
   const local = yield* Effect.tryPromise({
-    try: () => import("../local/local.ts"),
+    try: () => import("#local/local"),
     catch: (cause) =>
       new VerificationError({
         message: "Cannot load the Word Rally local stack.",

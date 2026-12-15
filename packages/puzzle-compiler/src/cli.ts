@@ -12,18 +12,18 @@ import {
 } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import { emitCatalogSource, summarizePuzzles } from "./emit.ts";
-import { applyReview, chunkCandidates, formatReviewPrompt } from "./review.ts";
+import { emitCatalogSource, summarizePuzzles } from "#emit";
+import { applyReview, chunkCandidates, formatReviewPrompt } from "#review";
 import {
   CandidateManifest,
   InvalidCompiledPuzzleError,
   PositiveInt,
   QuotaShortfallError,
   WorkspacePaths,
-} from "./schema.ts";
-import type { CatalogSummaryData } from "./schema.ts";
-import { generateCandidates, toCorePuzzle } from "./solver.ts";
-import { PuzzleWorkspace } from "./workspace.ts";
+} from "#schema";
+import type { CatalogSummaryData } from "#schema";
+import { generateCandidates, toCorePuzzle } from "#solver";
+import { PuzzleWorkspace } from "#workspace";
 
 const perLevelFlag = Flag.Int("per-level").pipe(
   Flag.withSchema(PositiveInt),

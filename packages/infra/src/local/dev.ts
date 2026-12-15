@@ -11,20 +11,15 @@ import {
 } from "effect";
 import { SecureRandom } from "effect/crypto";
 
-import gateway from "../cloudflare/gateway.ts";
-import { stackName } from "../deployment/target.ts";
-import {
-  container,
-  Podman,
-  readCommand,
-  runScript,
-} from "../platform/platform.ts";
-import { GameRoom, poolName } from "../rooms/rooms.ts";
-import { changes } from "./changes.ts";
-import { verifyGame } from "./integration.ts";
-import { devEndpoint, Local, LocalError, publishSession } from "./session.ts";
-import { site } from "./site.ts";
-import { bundle, namespace, prepare, probe, waitForRoom } from "./stack.ts";
+import gateway from "#cloudflare/gateway";
+import { stackName } from "#deployment/target";
+import { changes } from "#local/changes";
+import { verifyGame } from "#local/integration";
+import { devEndpoint, Local, LocalError, publishSession } from "#local/session";
+import { site } from "#local/site";
+import { bundle, namespace, prepare, probe, waitForRoom } from "#local/stack";
+import { container, Podman, readCommand, runScript } from "#platform/platform";
+import { GameRoom, poolName } from "#rooms/rooms";
 
 const environment = process.env;
 const Mode = Schema.Literals(["dev", "lan", "test", "verify"]);

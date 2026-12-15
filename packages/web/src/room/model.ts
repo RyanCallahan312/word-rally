@@ -24,9 +24,9 @@ import {
 import { UiSchema, UiStruct } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { Draft, fresh } from "../player/draft.ts";
-import { Entry } from "./admission.ts";
-import { Sent, Signal } from "./session.ts";
+import { Draft, fresh } from "#player/draft";
+import { Entry } from "#room/admission";
+import { Sent, Signal } from "#room/session";
 
 const Pending = Command.cases.SubmitGuess.mapFields(
   Struct.pick(["id", "word"])

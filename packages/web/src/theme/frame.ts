@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
-const ElementNode = Schema.declare<HTMLElement>(
-  (value): value is HTMLElement => value instanceof HTMLElement
+const ElementNode = Schema.declare<HTMLElement>((value): value is HTMLElement =>
+  Schema.is(Schema.instanceOf(HTMLElement))(value)
 );
 
 export const Frame = Schema.Struct({

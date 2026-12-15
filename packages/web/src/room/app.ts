@@ -6,15 +6,11 @@ import { Subscription, UiStruct } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Button } from "effect/ui/kit";
 
-import { home } from "../home/home.ts";
-import { display } from "../host/board.ts";
-import { Field, phone } from "../player/controller.ts";
-import { shuffle, tap, typeWord, word } from "../player/draft.ts";
-import type { DraftData } from "../player/draft.ts";
-import { settings } from "../theme/picker.ts";
-import { scene, stage } from "../theme/scene.ts";
-import { hasStory } from "../theme/styles.ts";
-import { themeSubscription } from "../theme/surface.ts";
+import { home } from "#home/home";
+import { display } from "#host/board";
+import { Field, phone } from "#player/controller";
+import { shuffle, tap, typeWord, word } from "#player/draft";
+import type { DraftData } from "#player/draft";
 import {
   Model,
   Msg,
@@ -29,8 +25,12 @@ import {
   playing,
   receive,
   settleCommand,
-} from "./model.ts";
-import { Frames, Send } from "./session.ts";
+} from "#room/model";
+import { Frames, Send } from "#room/session";
+import { settings } from "#theme/picker";
+import { scene, stage } from "#theme/scene";
+import { hasStory } from "#theme/styles";
+import { themeSubscription } from "#theme/surface";
 
 const tick = Subscription.make(
   "clock",

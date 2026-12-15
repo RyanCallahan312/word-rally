@@ -1,8 +1,6 @@
 import { Machine } from "@typeonce/effect-machine";
 import { Array as Arr, DateTime, Schema, Struct, pipe } from "effect";
 
-import { Command, Nickname } from "../protocol/wire.ts";
-import { reveal } from "../puzzle/rack.ts";
 import {
   Round,
   Standings,
@@ -18,7 +16,9 @@ import {
   round,
   selectTheme,
   standings,
-} from "./round.ts";
+} from "#game/round";
+import { Command, Nickname } from "#protocol/wire";
+import { reveal } from "#puzzle/rack";
 
 const Root = Machine.state({
   schema: Standings,

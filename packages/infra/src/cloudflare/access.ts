@@ -1,7 +1,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Config, Effect, Redacted, Schema } from "effect";
 
-import type { Target } from "../deployment/target.ts";
+import type { Target } from "#deployment/target";
 
 const Email = Schema.String.check(
   Schema.isPattern(/^[^@\s,;*]+@[^@\s,;*]+\.[^@\s,;*]+$/u)

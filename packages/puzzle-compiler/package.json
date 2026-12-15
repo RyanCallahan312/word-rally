@@ -3,6 +3,13 @@
   "private": true,
   "description": "Offline algorithmic puzzle generator and LLM quality-review compiler for Word Rally.",
   "type": "module",
+  "imports": {
+    "#*": {
+      "types": "./src/*.ts",
+      "bun": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
   "exports": {
     "./schema": "./dist/schema.js",
     "./lexicon": "./dist/lexicon.js",

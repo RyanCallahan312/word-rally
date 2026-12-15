@@ -38,6 +38,18 @@ const runtimeImport = (statement: Statement) => {
   }
 };
 
+const resolveLocal = (from: string, specifier: string) => {
+  if (specifier.startsWith("#")) {
+    const target = specifier.slice(1);
+
+    return target.endsWith(".ts") ? target : `${target}.ts`;
+  }
+
+  if (specifier.startsWith(".")) {
+    return path.posix.join(path.posix.dirname(from), specifier);
+  }
+};
+
 const checkBoundary = (from: string, specifier: string, to?: string) => {
   if (from === "schema.ts") {
     assert.ok(
@@ -94,12 +106,11 @@ const checkGraph = async ({ program }: Project) => {
         continue;
       }
 
-      if (specifier.startsWith(".")) {
-        const to = path.posix.join(path.posix.dirname(from), specifier);
-        checkBoundary(from, specifier, to);
+      const to = resolveLocal(from, specifier);
+      checkBoundary(from, specifier, to);
+
+      if (to !== undefined) {
         dependencies.push(to);
-      } else {
-        checkBoundary(from, specifier);
       }
     }
 

@@ -37,7 +37,7 @@ import {
 } from "effect/http";
 import { Socket } from "effect/socket";
 
-import { LocalError } from "./session.ts";
+import { LocalError } from "#local/session";
 
 const failed = (message: string) => new LocalError({ message });
 

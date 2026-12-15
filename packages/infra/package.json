@@ -2,6 +2,9 @@
   "name": "word-rally-infra",
   "private": true,
   "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
   "scripts": {
     "dev": "bun run src/local/dev.ts",
     "dev:room": "bun run src/local/room.ts",

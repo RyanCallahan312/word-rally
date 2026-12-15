@@ -8,7 +8,7 @@ import {
   Schema,
 } from "effect";
 
-import { buildIndex, parseDenylist, parseWordList } from "./lexicon.ts";
+import { buildIndex, parseDenylist, parseWordList } from "#lexicon";
 import {
   CandidateManifestJson,
   InvalidManifestError,
@@ -16,12 +16,12 @@ import {
   ReviewFile,
   ReviewFileJson,
   WorkspaceIoError,
-} from "./schema.ts";
+} from "#schema";
 import type {
   CandidateManifestData,
   ReviewFileData,
   WorkspacePathsData,
-} from "./schema.ts";
+} from "#schema";
 
 const make = Effect.fnUntraced(function* makeWorkspace(
   paths: WorkspacePathsData
@@ -289,6 +289,8 @@ export class PuzzleWorkspace extends Context.Service<
   PuzzleWorkspace,
   Effect.Success<ReturnType<typeof make>>
 >()("puzzle-compiler/PuzzleWorkspace") {
+  static readonly make = make;
+
   static readonly layer = (paths: WorkspacePathsData) =>
-    Layer.effect(PuzzleWorkspace, make(paths));
+    Layer.effect(this, this.make(paths));
 }

@@ -11,7 +11,7 @@ import {
   messageJson,
 } from "@word-rally/core/protocol";
 import type { ThemeData } from "@word-rally/core/protocol";
-import { Deferred, Effect, MutableList, Schema } from "effect";
+import { Deferred, Effect, MutableList, Predicate, Schema } from "effect";
 import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import { PNG } from "pngjs";
 
@@ -245,7 +245,8 @@ const project = (
         points: scored && i === 0 ? 5 : 0,
         finds: scored && i === 0 ? 1 : 0,
       })),
-    tiles: [...(size === 9 ? "PICTUREXZ" : "CARTES")]
+    tiles: (size === 9 ? "PICTUREXZ" : "CARTES")
+      .split("")
       .slice(0, size)
       .map((face, id) => ({ face, id, value: 1, decoy: done && id >= 7 })),
     slots: size
@@ -453,6 +454,12 @@ const inspect = ({ state, size, count }: Frame) => {
     })
   );
 
+  const geometryKeys = ["stats", "rack", "tile", phone ? "compose" : "slots"];
+
+  if (art) {
+    geometryKeys.push("story-art");
+  }
+
   return {
     horizontalPx: Math.max(0, root.scrollWidth - root.clientWidth),
     verticalPx: Math.max(0, root.scrollHeight - root.clientHeight),
@@ -465,13 +472,7 @@ const inspect = ({ state, size, count }: Frame) => {
     geometry:
       size && !(phone && state.startsWith("results"))
         ? Object.fromEntries(
-            [
-              "stats",
-              "rack",
-              "tile",
-              phone ? "compose" : "slots",
-              ...(art ? ["story-art"] : []),
-            ].map((key) => [key, box(one(`.${key}`))])
+            geometryKeys.map((key) => [key, box(one(`.${key}`))])
           )
         : null,
 
@@ -646,7 +647,7 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
 
         return true;
       } catch (error) {
-        if (error instanceof Error && error.name === "TimeoutError") {
+        if (Predicate.isError(error) && error.name === "TimeoutError") {
           return false;
         }
 

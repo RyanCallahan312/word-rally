@@ -268,7 +268,7 @@ const tap = (frame: Frame, selector: string) =>
     .locator(selector)
     .first()
     .evaluate((el) => {
-      if (el instanceof HTMLButtonElement && el.disabled) {
+      if ("disabled" in el && el.disabled === true) {
         throw new Error(`disabled ${el.textContent}`);
       }
 
@@ -296,7 +296,7 @@ const tap = (frame: Frame, selector: string) =>
         );
       }
 
-      if (el instanceof HTMLElement) {
+      if ("click" in el) {
         el.click();
       }
     });
@@ -312,9 +312,8 @@ const verifyGL = async (frame: Frame, id: Numbered) => {
     await frame
       .locator(selector)
       .first()
-      .evaluate((el) => {
-        const gl =
-          el instanceof HTMLCanvasElement ? el.getContext("webgl2") : null;
+      .evaluate((el: HTMLCanvasElement) => {
+        const gl = el.getContext("webgl2");
 
         return (
           gl &&
@@ -377,11 +376,13 @@ const simulate = async (
     const { animate: original } = Element.prototype;
     Element.prototype.animate = function animate(...args) {
       const animation = original.apply(this, args);
+      const { effect } = animation;
 
       if (
-        args[1] instanceof Object &&
-        args[1].duration === 460 &&
-        args[1].composite === "add"
+        effect &&
+        "composite" in effect &&
+        effect.composite === "add" &&
+        effect.getTiming().duration === 460
       ) {
         animation.pause();
         animation.currentTime = 0;

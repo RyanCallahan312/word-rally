@@ -44,14 +44,18 @@ export const createLogCapture = () => {
 
   const memoryLogger = Logger.make(({ cause, logLevel, message }) => {
     const parts: unknown[] = Array.isArray(message) ? message : [message];
+
+    const formatted = parts.map((part) =>
+      Predicate.isString(part) ? part : inspect(part, { depth: 8 })
+    );
+
+    if (cause.reasons.length > 0) {
+      formatted.push(Cause.pretty(cause));
+    }
+
     recorded.push({
       level: logLevel,
-      text: [
-        ...parts.map((part) =>
-          Predicate.isString(part) ? part : inspect(part, { depth: 8 })
-        ),
-        ...(cause.reasons.length > 0 ? [Cause.pretty(cause)] : []),
-      ].join(" "),
+      text: formatted.join(" "),
     });
   });
 

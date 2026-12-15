@@ -4,14 +4,14 @@ import { Resource } from "alchemy/Resource";
 import { Effect, Layer, Schedule, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { targetFor } from "../deployment/target.ts";
-import type { Owner } from "./clusters.ts";
+import { targetFor } from "#deployment/target";
+import type { Owner } from "#rivet/clusters";
 import {
   ClusterError,
   Identity,
   RivetClusters,
   verifyOwner,
-} from "./clusters.ts";
+} from "#rivet/clusters";
 
 type ManagedCluster = Resource<
   "WordRally.FreeCluster",

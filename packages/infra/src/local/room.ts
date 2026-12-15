@@ -1,8 +1,8 @@
 import { BunFileSystem, BunRuntime } from "@effect/platform-bun";
 import { Console, Effect, Schema } from "effect";
 
-import { LocalError, readSession } from "./session.ts";
-import { probe } from "./stack.ts";
+import { LocalError, readSession } from "#local/session";
+import { probe } from "#local/stack";
 
 const code = Bun.argv.at(2)?.toUpperCase();
 

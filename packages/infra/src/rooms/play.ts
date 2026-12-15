@@ -20,9 +20,9 @@ import {
 } from "effect";
 import type { Digest } from "effect/crypto";
 
-import { hash } from "./broker.ts";
-import { Room, charge, depart, idle, resetRoster } from "./seats.ts";
-import type { Member, RoomData } from "./seats.ts";
+import { hash } from "#rooms/broker";
+import { Room, charge, depart, idle, resetRoster } from "#rooms/seats";
+import type { Member, RoomData } from "#rooms/seats";
 
 const alphabet: readonly string[] = Arr.fromIterable(
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ"

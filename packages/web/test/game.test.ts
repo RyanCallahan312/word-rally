@@ -39,12 +39,14 @@ const board = (revision = 1) =>
       revision,
       decoys: 0,
       players: [{ name: "June", points: 0, finds: 0, online: true }],
-      tiles: [...(revision === 1 ? "T?AMSRE" : "TEAMSRE")].map((face, id) => ({
-        face,
-        id,
-        value: id === 1 && revision === 1 ? null : 1,
-        decoy: false,
-      })),
+      tiles: (revision === 1 ? "T?AMSRE" : "TEAMSRE")
+        .split("")
+        .map((face, id) => ({
+          face,
+          id,
+          value: id === 1 && revision === 1 ? null : 1,
+          decoy: false,
+        })),
       slots: [],
     }),
   });

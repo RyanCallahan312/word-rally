@@ -3,9 +3,9 @@ import type { ThemeData, ThemePoolData } from "@word-rally/core/protocol";
 import { Array as Arr } from "effect";
 import { Button } from "effect/ui/kit";
 
-import { Msg } from "../room/model.ts";
-import type { UI } from "../room/model.ts";
-import { dimensional, isAnime } from "./styles.ts";
+import { Msg } from "#room/model";
+import type { UI } from "#room/model";
+import { dimensional, isAnime } from "#theme/styles";
 
 const names = {
   "14": "Parlor Table",

@@ -12,14 +12,14 @@ import {
   pipe,
 } from "effect";
 
-import { findSubWords, letterCounts } from "./lexicon.ts";
-import type { IndexedWord, LexiconIndex } from "./lexicon.ts";
-import { CandidateSpec } from "./schema.ts";
+import { findSubWords, letterCounts } from "#lexicon";
+import type { IndexedWord, LexiconIndex } from "#lexicon";
+import { CandidateSpec } from "#schema";
 import type {
   CandidateSpecData,
   LevelPlanData,
   SolveOptionsData,
-} from "./schema.ts";
+} from "#schema";
 
 const alphabet = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 

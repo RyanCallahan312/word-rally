@@ -1,7 +1,7 @@
 import type { Group } from "three";
 
-import type { Geometry } from "./geometry.ts";
-import { curve, group } from "./geometry.ts";
+import type { Geometry } from "#theme/sculpture/geometry";
+import { curve, group } from "#theme/sculpture/geometry";
 
 const { sin } = Math;
 

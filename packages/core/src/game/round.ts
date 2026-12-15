@@ -16,16 +16,16 @@ import {
   Receipt,
   Snapshot,
   Theme,
-} from "../protocol/wire.ts";
+} from "#protocol/wire";
 import type {
   PlayerData,
   OutcomeData,
   ThemeData,
   ThemePoolData,
-} from "../protocol/wire.ts";
-import { Puzzle, RoundPuzzle, matchTiles, reveal } from "../puzzle/rack.ts";
-import type { PuzzleData } from "../puzzle/rack.ts";
-import { points, target } from "../scoring/points.ts";
+} from "#protocol/wire";
+import { Puzzle, RoundPuzzle, matchTiles, reveal } from "#puzzle/rack";
+import type { PuzzleData } from "#puzzle/rack";
+import { points, target } from "#scoring/points";
 
 const Discovery = Schema.Struct({
   word: RoundPuzzle.fields.answers.value,

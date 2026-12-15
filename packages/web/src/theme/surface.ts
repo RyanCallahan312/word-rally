@@ -3,8 +3,13 @@ import { Context, Effect, Stream, Schema } from "effect";
 import type { Scope } from "effect";
 import { Subscription } from "effect/ui";
 
-import type { browserScreen } from "./browser.ts";
-import { hasDepth, hasStory, hasSculpture, numberedThemes } from "./styles.ts";
+import type { browserScreen } from "#theme/browser";
+import {
+  hasDepth,
+  hasStory,
+  hasSculpture,
+  numberedThemes,
+} from "#theme/styles";
 
 const isNumbered = Schema.is(Schema.Literals(numberedThemes));
 

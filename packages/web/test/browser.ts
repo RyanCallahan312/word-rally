@@ -45,7 +45,7 @@ export const localOrigin = Effect.gen(function* localOrigin() {
   assert.equal(target.protocol, "http:");
 
   return target;
-});
+}).pipe(Effect.withSpan("Browser.localOrigin"));
 
 export const click = (page: Page, name: string) =>
   playwright(() => page.getByRole("button", { name }).click());

@@ -1,10 +1,10 @@
 import { Function, Result } from "effect";
 import { OrthographicCamera, Scene, WebGLRenderer } from "three";
 
-import type { ThemeFrame } from "./frame.ts";
-import { createGeometry } from "./sculpture/geometry.ts";
-import { modelFor } from "./sculpture/models.ts";
-import { createStage } from "./sculpture/stage.ts";
+import type { ThemeFrame } from "#theme/frame";
+import { createGeometry } from "#theme/sculpture/geometry";
+import { modelFor } from "#theme/sculpture/models";
+import { createStage } from "#theme/sculpture/stage";
 
 const plainTiles = {
   active: false,

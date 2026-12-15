@@ -39,6 +39,11 @@ type Handlers = Effect.Success<ReturnType<typeof makeActor>>;
 
 type Peer = Parameters<Handlers["webSocketMessage"]>[0];
 
+class SimulatedTransactionFailure extends Schema.TaggedError<
+  SimulatedTransactionFailure,
+  { readonly brand: unique symbol }
+>()("SimulatedTransactionFailure", {}) {}
+
 const database = () => {
   let rows = new Map<string, unknown>();
   let alarm: number | null = null;
@@ -85,7 +90,9 @@ const database = () => {
 
             abort = false;
 
-            return Effect.die("simulated transaction failure");
+            return Effect.fail(new SimulatedTransactionFailure()).pipe(
+              Effect.orDie
+            );
           }),
           Effect.onError(() =>
             Effect.sync(() => {

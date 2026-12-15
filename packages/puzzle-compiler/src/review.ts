@@ -1,15 +1,15 @@
 import { Array as Arr, Option, Order } from "effect";
 
-import { sortedBag } from "./lexicon.ts";
-import { CandidateSpec, ReviewOutcome, ReviewVerdict } from "./schema.ts";
+import { sortedBag } from "#lexicon";
+import { CandidateSpec, ReviewOutcome, ReviewVerdict } from "#schema";
 import type {
   ApplyReviewOptionsData,
   CandidateSpecData,
   LevelPlanData,
   ReviewFileData,
   ReviewOutcomeData,
-} from "./schema.ts";
-import { canCollideAtRuntime, defaultPlan, toCorePuzzle } from "./solver.ts";
+} from "#schema";
+import { canCollideAtRuntime, defaultPlan, toCorePuzzle } from "#solver";
 
 const applyTrim = (
   candidate: CandidateSpecData,
@@ -113,7 +113,8 @@ const orderWithLeadDeck = (
   const rest: CandidateSpecData[] = [];
 
   for (const levelPlan of plan) {
-    const items = [...(pickedByLevel.get(levelPlan.level) ?? [])];
+    const levelItems = pickedByLevel.get(levelPlan.level);
+    const items = levelItems ? [...levelItems] : [];
 
     const leadIndex =
       levelPlan.level === 1

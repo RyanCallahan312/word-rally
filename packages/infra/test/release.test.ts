@@ -1,7 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { it, layer } from "@effect/vitest";
 import { Theme } from "@word-rally/core/protocol";
-import { Deferred, Effect, Fiber, FileSystem, Layer } from "effect";
+import { Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from "effect";
 import { Digest } from "effect/crypto";
 import { expect } from "vitest";
 
@@ -18,16 +18,25 @@ import {
 } from "../src/deployment/verification.ts";
 import type { workspace } from "../src/deployment/verification.ts";
 import { CommandError } from "../src/platform/command.ts";
+import { DockerUnavailable } from "../src/platform/docker.ts";
 
 const services = Layer.merge(BunServices.layer, Digest.layerWebCrypto);
 
-const unexpected = () => Effect.die("Unexpected command");
+const unexpectedVerification = () =>
+  Effect.fail(new VerificationError({ message: "Unexpected verification" }));
+
+const unexpectedDocker = () =>
+  Effect.fail(
+    new DockerUnavailable({ cause: Redacted.make("Unexpected docker probe") })
+  );
 
 layer(services)((test) => {
   test.effect(
     "rejects invalid release targets before running any command",
     () =>
       Effect.gen(function* rejectInvalid() {
+        const commands: string[][] = [];
+
         for (const args of [
           ["destroy", "production"],
           ["destroy", "staging", "main"],
@@ -39,9 +48,19 @@ layer(services)((test) => {
           ["smoke", "prod"],
         ]) {
           expect(
-            yield* Effect.flip(resolveRelease(args, unexpected))
+            yield* Effect.flip(
+              resolveRelease(args, (command, argv) => {
+                commands.push([command, ...argv]);
+
+                return Effect.fail(
+                  new CommandError({ command, message: "Unexpected command" })
+                );
+              })
+            )
           ).toBeInstanceOf(ReleaseError);
         }
+
+        expect(commands).toEqual([]);
       })
   );
 
@@ -261,8 +280,12 @@ layer(services)((test) => {
 
         yield* runRelease(
           release,
-          { ...checks, source: unexpected(), build: unexpected() },
-          unexpected
+          {
+            ...checks,
+            source: unexpectedVerification(),
+            build: unexpectedVerification(),
+          },
+          unexpectedDocker
         );
       }
 

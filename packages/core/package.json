@@ -10,6 +10,13 @@
   ],
   "type": "module",
   "sideEffects": false,
+  "imports": {
+    "#*": {
+      "types": "./src/*.ts",
+      "bun": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
   "exports": {
     "./game": "./dist/game/campaign.js",
     "./puzzle": "./dist/puzzle/rack.js",

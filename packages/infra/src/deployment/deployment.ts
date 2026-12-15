@@ -4,17 +4,17 @@ import type * as RivetCloud from "@alchemy.run/rivet/Cloud";
 import { Stack } from "alchemy";
 import { Stage } from "alchemy/Stage";
 import { localState } from "alchemy/State";
-import { Config, ConfigProvider, Effect, Layer } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Predicate } from "effect";
 
 import {
   checkHostname,
   cloudflare,
   gatewayDomain,
-} from "../cloudflare/cloudflare.ts";
-import { checkCluster, controlPlane, rivet } from "../rivet/rivet.ts";
-import { GameRoom, poolName } from "../rooms/rooms.ts";
-import type { Target } from "./target.ts";
-import { stackName, targetFor } from "./target.ts";
+} from "#cloudflare/cloudflare";
+import type { Target } from "#deployment/target";
+import { stackName, targetFor } from "#deployment/target";
+import { checkCluster, controlPlane, rivet } from "#rivet/rivet";
+import { GameRoom, poolName } from "#rooms/rooms";
 
 const providers = rivet.pipe(Layer.provideMerge(cloudflare));
 
@@ -70,7 +70,7 @@ export const deploymentStack = (
     }).pipe(
       // Compat: Alchemy only accepts ConfigError during stack compilation.
       Effect.mapError((cause) =>
-        cause instanceof Config.ConfigError
+        Predicate.isTagged(cause, "ConfigError")
           ? cause
           : new Config.ConfigError(
               new ConfigProvider.SourceError({ message: cause.message, cause })

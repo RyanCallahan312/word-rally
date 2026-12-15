@@ -1,3 +1,3 @@
-export { default as GameRoom, poolName } from "./game-room.ts";
+export { default as GameRoom, poolName } from "#rooms/game-room";
 
-export { probeRoom, RoomConnection } from "./probe.ts";
+export { probeRoom, RoomConnection } from "#rooms/probe";

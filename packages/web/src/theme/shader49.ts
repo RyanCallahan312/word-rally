@@ -1,4 +1,4 @@
-import type { ThemeFrame } from "./frame.ts";
+import type { ThemeFrame } from "#theme/frame";
 
 // Why: A single oversized triangle covers the panel without a diagonal seam or vertex buffers.
 const vertex = `#version 300 es

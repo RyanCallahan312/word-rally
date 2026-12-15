@@ -10,8 +10,8 @@ import {
   pipe,
 } from "effect";
 
-import { Letter } from "../protocol/wire.ts";
-import { points } from "../scoring/points.ts";
+import { Letter } from "#protocol/wire";
+import { points } from "#scoring/points";
 
 export const Difficulty = Schema.Struct({
   minSize: Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 9 })),

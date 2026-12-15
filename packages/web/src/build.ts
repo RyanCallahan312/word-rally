@@ -12,7 +12,7 @@ import {
 } from "effect";
 import { Base64 } from "effect/encoding";
 
-import { hasDepth, numberedThemes } from "./theme/styles.ts";
+import { hasDepth, numberedThemes } from "#theme/styles";
 
 class BuildError extends Schema.TaggedError<
   BuildError,

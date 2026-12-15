@@ -2,9 +2,9 @@ import * as Rivet from "@alchemy.run/rivet";
 import * as RivetCloud from "@alchemy.run/rivet/Cloud";
 import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 
-import type { Target } from "../deployment/target.ts";
-import { ClusterError, RivetClusters } from "./clusters.ts";
-import { clusterProvider, FreeCluster } from "./free-cluster.ts";
+import type { Target } from "#deployment/target";
+import { ClusterError, RivetClusters } from "#rivet/clusters";
+import { clusterProvider, FreeCluster } from "#rivet/free-cluster";
 
 export const rivet = clusterProvider.pipe(
   Layer.provideMerge(Rivet.providers())
@@ -95,8 +95,7 @@ export const controlPlane = (
   target: Target,
   getCluster: typeof RivetCloud.getCluster
 ) =>
-  Layer.effect(
-    Rivet.Cluster,
+  Layer.unwrap(
     Effect.gen(function* connectCluster() {
       const cluster = yield* resolveCluster(target, getCluster);
 
@@ -105,7 +104,10 @@ export const controlPlane = (
         token: cluster.token,
       });
 
-      return { ...cluster, namespace: space.name };
+      return Layer.succeed(Rivet.Cluster, {
+        ...cluster,
+        namespace: space.name,
+      });
     })
   );
 
