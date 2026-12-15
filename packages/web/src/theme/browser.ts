@@ -1,7 +1,7 @@
 import { Array as Arr, Effect, Schema } from "effect";
 
 import type * as Sculpture from "#theme/sculpture";
-import { createShader49 } from "#theme/shader49";
+import type * as Shader49 from "#theme/shader49";
 import type { Numbered } from "#theme/surface";
 
 type Renderer = ReturnType<typeof Sculpture.createSculpture>;
@@ -352,7 +352,8 @@ const watchBoard = (win: Window) => {
       }
     }
 
-    if (boxes || start) {
+    // Why: Poll each frame only during the countdown handoff; steady play refreshes on mutations/resize.
+    if (start) {
       frame = win.requestAnimationFrame(sample);
     }
   };
@@ -428,6 +429,8 @@ const watchBoard = (win: Window) => {
 
     if (!start && boxes?.[0]?.node !== board) {
       enter(room, board);
+    } else if (boxes) {
+      frame ??= win.requestAnimationFrame(sample);
     }
   };
 
@@ -476,21 +479,40 @@ const animate = (
   let hit = -10_000;
   let press = -10_000;
   let token: number | undefined;
+  let dirty = true;
+  let count = 0;
+  let total = 0;
+  let picked = 0;
+  let guess = 0;
+  let tiles: readonly HTMLElement[] = [];
+  let slots: readonly HTMLElement[] = [];
 
   const pointer = coordinates(win);
 
-  const draw = (t: number) => {
-    token = undefined;
+  const syncDom = () => {
+    dirty = false;
     const room = doc.querySelector<HTMLElement>(".room");
-    const count = Number(room?.dataset["found"] ?? 0);
-    const total = Number(room?.dataset["total"] ?? 0);
-    const tiles = enumerate(doc, ".rack .tile");
-    const slots = enumerate(doc, ".slots .slot");
-    const picked = Arr.countBy(tiles, (tile) => tile.matches(":disabled"));
-
-    const guess =
+    count = Number(room?.dataset["found"] ?? 0);
+    total = Number(room?.dataset["total"] ?? 0);
+    tiles = enumerate(doc, ".rack .tile");
+    slots = enumerate(doc, ".slots .slot");
+    picked = Arr.countBy(tiles, (tile) => tile.matches(":disabled"));
+    guess =
       doc.querySelector<HTMLInputElement>(".compose input")?.value.length ??
       picked;
+  };
+
+  const draw = (t: number) => {
+    token = undefined;
+
+    if (dirty) {
+      syncDom();
+      set(root, "--found", count);
+      set(root, "--picked", picked);
+      set(root, "--progress", total ? count / total : 0);
+      set(root, "--letters", tiles.length);
+      set(root, "--guess", guess);
+    }
 
     if (count > lastCount) {
       if (Object.hasOwn(root.dataset, "hit")) {
@@ -512,11 +534,6 @@ const animate = (
     const { x, y, focus, moving } = pointer.read(tiles, still, t);
     set(root, "--mx", x.toFixed(3));
     set(root, "--my", y.toFixed(3));
-    set(root, "--found", count);
-    set(root, "--picked", picked);
-    set(root, "--progress", total ? count / total : 0);
-    set(root, "--letters", tiles.length);
-    set(root, "--guess", guess);
     const hitting = root.toggleAttribute("data-hit", !still && t - hit < 460);
 
     const pressing = root.toggleAttribute(
@@ -547,23 +564,28 @@ const animate = (
     token ??= win.requestAnimationFrame(draw);
   };
 
+  const invalidate = () => {
+    dirty = true;
+    request();
+  };
+
   const renderer = create?.(request);
   const close = pointer.listen(request);
 
   // Why: CSS-only themes sleep between input, board changes and short animation bursts.
-  const changes = new MutationObserver(request);
+  const changes = new MutationObserver(invalidate);
   changes.observe(doc.body, {
     subtree: true,
     childList: true,
     attributeFilter: ["data-found", "data-total", "disabled"],
   });
-  doc.addEventListener("input", request);
+  doc.addEventListener("input", invalidate);
   motion.addEventListener("change", request);
-  request();
+  invalidate();
 
   return () => {
     changes.disconnect();
-    doc.removeEventListener("input", request);
+    doc.removeEventListener("input", invalidate);
     motion.removeEventListener("change", request);
 
     if (token !== undefined) {
@@ -603,9 +625,72 @@ const load = Effect.tryPromise({
   catch: () => "Renderer unavailable" as const,
 });
 
+let shader49Module: Promise<typeof Shader49> | undefined;
+
+const loadShader49 = async (): Promise<typeof Shader49> => {
+  try {
+    shader49Module ??= import("#theme/shader49");
+
+    return await shader49Module;
+  } catch (error) {
+    shader49Module = undefined;
+    throw error;
+  }
+};
+
+export const preloadShader49 = async () => {
+  try {
+    await loadShader49();
+  } catch {
+    // Why: Preload is speculative; activation retries on demand.
+  }
+};
+
+const createAsyncShader49 = (win: Window, request: () => void): Renderer => {
+  let inner: Renderer | undefined;
+  let disposed = false;
+
+  const mount = async () => {
+    try {
+      const { createShader49 } = await loadShader49();
+
+      if (disposed) {
+        return;
+      }
+
+      inner = createShader49(win, request);
+      request();
+    } catch {
+      // Why: Optional WebGL backdrop degrades to CSS when unavailable.
+    }
+  };
+
+  void mount();
+
+  return {
+    get active() {
+      return inner?.active ?? false;
+    },
+    render: (frame) => {
+      inner?.render(frame);
+    },
+    destroy: () => {
+      disposed = true;
+      inner?.destroy();
+      inner = undefined;
+    },
+  };
+};
+
 export const browserScreen = (win: Window) => {
   const watch = watchBoard(win);
   let current: Numbered | undefined;
+  let retiring: HTMLLinkElement | undefined;
+
+  const dropRetiring = () => {
+    retiring?.remove();
+    retiring = undefined;
+  };
 
   return {
     attach: (theme: Numbered) => {
@@ -613,20 +698,40 @@ export const browserScreen = (win: Window) => {
       const sheet = win.document.createElement("link");
       sheet.rel = "stylesheet";
       sheet.href = `/theme-${theme}.css`;
+
+      const settle = () => {
+        sheet.removeEventListener("load", settle);
+        sheet.removeEventListener("error", settle);
+        dropRetiring();
+      };
+
+      sheet.addEventListener("load", settle);
+      sheet.addEventListener("error", settle);
       win.document.head.append(sheet);
 
       const stop = watch(sheet);
 
       return () => {
         stop();
-        sheet.remove();
+        sheet.removeEventListener("load", settle);
+        sheet.removeEventListener("error", settle);
+        dropRetiring();
         current = undefined;
+        // Why: Hold the outgoing sheet until the incoming theme loads to prevent a Classic FOUC flash.
+        retiring = sheet;
+        queueMicrotask(() => {
+          if (current === undefined && retiring === sheet) {
+            dropRetiring();
+          }
+        });
       };
     },
     animate: () =>
       animate(
         win,
-        current === "49" ? (request) => createShader49(win, request) : undefined
+        current === "49"
+          ? (request) => createAsyncShader49(win, request)
+          : undefined
       ),
     load: load.pipe(
       Effect.map(

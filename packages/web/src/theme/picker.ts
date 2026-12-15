@@ -93,6 +93,8 @@ const option = (
   })
     .key(id)
     .class("swatch")
+    .on("pointerenter", Msg.WarmTheme({ theme: id }))
+    .on("focus", Msg.WarmTheme({ theme: id }))
     .attrs({
       "aria-label": names[id],
       "aria-pressed": selected.includes(id) ? "true" : "false",

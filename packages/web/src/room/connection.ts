@@ -1,31 +1,14 @@
 import { Machine } from "@typeonce/effect-machine";
-import {
-  Code,
-  Command,
-  Connection,
-  Outcome,
-  Receipt,
-  Snapshot,
-} from "@word-rally/core/protocol";
+import { Command, Outcome } from "@word-rally/core/protocol";
 import { Schema } from "effect";
 import type { Effect, Stream } from "effect";
-import { UiSchema } from "effect/ui";
 
 import { Offline, unavailable } from "#room/admission";
+import { Signal } from "#room/signal";
 
-export const Signal = UiSchema.TaggedEnum({
-  Board: {
-    board: Snapshot,
-    code: Code,
-    player: Connection.fields.player,
-    time: Schema.Int,
-  },
-  Answer: { receipt: Receipt },
-  Connecting: {},
-  End: { reason: Schema.String },
-});
+export { Signal } from "#room/signal";
 
-const Control = Schema.Union([
+export const Control = Schema.Union([
   Command.cases.StartCampaign,
   Command.cases.NextLevel,
   Command.cases.PlayAgain,

@@ -108,8 +108,14 @@ export const buildRevision = Effect.gen(function* buildRevision() {
   });
 
   const manifest = siteAssets(Theme);
+  const siteSet = new Set(site);
+  const chunks = site.filter(manifest.isChunk);
 
-  if (site.length !== manifest.count || !site.every(manifest.accepts)) {
+  if (
+    !site.every(manifest.accepts) ||
+    manifest.fixed.some((file) => !siteSet.has(file)) ||
+    !chunks.length
+  ) {
     return yield* new VerificationError({
       message:
         "Unexpected or missing files in packages/web/dist. Rebuild the site from an empty output directory.",

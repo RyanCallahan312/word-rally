@@ -70,6 +70,9 @@ it("starts without a seat and only admits a normalized valid nickname and code",
     online: false,
     help: false,
     settings: false,
+    warmEntry: null,
+    warmSettings: false,
+    warmedThemes: [],
   });
 
   for (const invalid of ["abc", "PING", "1XYZ", "QWERZ"]) {

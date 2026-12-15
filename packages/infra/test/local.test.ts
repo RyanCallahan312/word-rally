@@ -39,8 +39,12 @@ test("local theme requests accept only published filenames", () => {
     "theme-41.css",
     "theme-61.css",
     "theme-65.css",
+    "theme-61-bg.webp",
+    "theme-64-fg1.webp",
+    "theme-65-fg2.webp",
     "themes.webp",
     "sculpture.js",
+    "chunk-nydbtw43.js",
   ]) {
     expect(accepts(file), file).toBe(true);
   }
@@ -57,6 +61,10 @@ test("local theme requests accept only published filenames", () => {
     "theme-81.css",
     "theme-01Xcss",
     "theme-01.css.map",
+    "theme-01-bg.webp",
+    "theme-64-fg3.webp",
+    "chunk-short.js",
+    "chunk-nydbtw43.js.map",
     "art/01.css",
     "../theme-01.css",
     "theme-01/../../package.json",

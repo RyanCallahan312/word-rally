@@ -6,11 +6,14 @@ import { Code, Command, Receipt, Theme } from "@word-rally/core/protocol";
 import type { ThemeData, ThemePoolData } from "@word-rally/core/protocol";
 import { DateTime, Deferred, Effect, Fiber, MutableList } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Story } from "effect/ui/testing";
+import { Locator, Story } from "effect/ui/testing";
 
+import { Launch } from "../src/home/entry.ts";
+import { Landing } from "../src/home/landing.ts";
 import { Game } from "../src/room/app.ts";
 import { Msg } from "../src/room/model.ts";
 import { Send, Signal, Sent } from "../src/room/session.ts";
+import { preloadHead } from "../src/theme/preload.ts";
 import { scene } from "../src/theme/scene.ts";
 import { dimensional, isAnime } from "../src/theme/styles.ts";
 import { present, themeSubscription } from "../src/theme/surface.ts";
@@ -294,3 +297,120 @@ it("derives the same scene on first view and after each point milestone, includi
   assert.deepEqual(steps.at(-1), { beat: 4, charge: 1, story: 1 });
   assert.equal(scene({ score: 0, target: 30 }).beat, 0);
 });
+
+it.effect(
+  "records user preload intent without downgrading host intent or leaking across rooms",
+  () =>
+    Effect.gen(function* intent() {
+      const home = yield* Story.make(Game, {
+        ...props,
+        code: "",
+        restore: false,
+      });
+
+      assert.equal(home.model.warmEntry, null);
+
+      home.send(Msg.WarmEntry({ intent: "join" })).expectExact();
+      assert.equal(home.model.warmEntry, "join");
+
+      home.send(Msg.WarmEntry({ intent: "host" })).expectExact();
+      assert.equal(home.model.warmEntry, "host");
+
+      home.send(Msg.WarmEntry({ intent: "join" })).expectExact();
+      assert.equal(home.model.warmEntry, "host");
+
+      const host = yield* Story.make(Game, props);
+      assert.equal(host.model.warmEntry, "join");
+      host
+        .loaded("room", Signal.Board({ code, board, player: null, time: 0 }))
+        .send(Msg.WarmSettings())
+        .send(Msg.WarmTheme({ theme: "classic" }))
+        .send(Msg.WarmTheme({ theme: "64" }))
+        .send(Msg.WarmTheme({ theme: "37" }))
+        .send(Msg.WarmTheme({ theme: "64" }))
+        .expectExact();
+
+      assert.equal(host.model.warmSettings, true);
+      assert.deepEqual(host.model.warmedThemes, ["64", "37"]);
+
+      const links = preloadHead(host.model).map((entry) => ({
+        rel: entry.attributes.rel,
+        href: entry.attributes.href,
+        as: entry.attributes.as,
+      }));
+
+      assert.deepEqual(links, [
+        { rel: "prefetch", href: "/theme-64.css", as: "style" },
+        { rel: "prefetch", href: "/theme-64-bg.webp", as: "image" },
+        { rel: "prefetch", href: "/theme-64-fg1.webp", as: "image" },
+        { rel: "prefetch", href: "/theme-64-fg2.webp", as: "image" },
+        { rel: "prefetch", href: "/theme-37.css", as: "style" },
+        { rel: "modulepreload", href: "/sculpture.js", as: undefined },
+      ]);
+
+      host.loaded(
+        "room",
+        Signal.Board({
+          code,
+          board: {
+            ...board,
+            revision: 2,
+            theme: "classic",
+            themes: Theme.literals,
+          },
+          player: null,
+          time: 0,
+        })
+      );
+
+      // Large shuffle pools prefetch stylesheets and sculpture without fanning out unhovered anime WebPs.
+      const largePoolHrefs = new Set(
+        preloadHead({
+          ...host.model,
+          warmedThemes: [],
+        }).map((entry) => entry.attributes.href)
+      );
+
+      assert.ok(largePoolHrefs.has("/theme-64.css"));
+      assert.ok(largePoolHrefs.has("/sculpture.js"));
+      assert.equal(largePoolHrefs.has("/theme-64-bg.webp"), false);
+
+      host.loaded("room", Signal.End({ reason: "Room closed" }));
+      assert.equal(host.model.warmSettings, false);
+      assert.deepEqual(host.model.warmedThemes, []);
+      assert.deepEqual(preloadHead(host.model), []);
+    })
+);
+
+it.effect("ignores settings preload intent for guests", () =>
+  Effect.gen(function* guest() {
+    const phone = yield* Story.make(Game, props);
+    phone
+      .loaded("room", Signal.Board({ code, board, player: "June", time: 0 }))
+      .send(Msg.WarmSettings())
+      .expectExact();
+    assert.equal(phone.model.warmSettings, false);
+  })
+);
+
+it.effect(
+  "Landing validates room entry, records preload intent, and emits Launch",
+  () =>
+    Effect.gen(function* landing() {
+      const s = yield* HtmlScene.make(Landing, { code: "" });
+      s.click(button("Host a game →"))
+        .emitted(Launch.Host())
+        .expect(Locator.text("Connecting…"))
+        .toExist();
+
+      const joiner = yield* HtmlScene.make(Landing, { code: "ABCD" });
+      joiner
+        .expect(Locator.tag("h2"))
+        .toHaveText("Room ABCD")
+        .type(HtmlLocator.label("Nickname"), "June")
+        .click(button("Join game"))
+        .emitted(Launch.Join({ code, name: "June" }))
+        .expect(Locator.text("Connecting…"))
+        .toExist();
+    })
+);

@@ -18,6 +18,53 @@ import { GameRoom, poolName } from "#rooms/rooms";
 
 const providers = rivet.pipe(Layer.provideMerge(cloudflare));
 
+const immutable = "  Cache-Control: public, max-age=31536000, immutable";
+const revalidate = "  Cache-Control: public, max-age=0, must-revalidate";
+
+const warm =
+  "  Cache-Control: public, max-age=300, stale-while-revalidate=86400";
+
+const assetHeaders = [
+  "/",
+  revalidate,
+  "",
+  "/index.html",
+  revalidate,
+  "",
+  "/chunk-*",
+  immutable,
+  "",
+  "/nunito-latin-wght-normal.woff2",
+  immutable,
+  "",
+  "/lilita-one-latin-400-normal.woff2",
+  immutable,
+  "",
+  "/theme-*",
+  warm,
+  "",
+  "/app.js",
+  warm,
+  "",
+  "/app.css",
+  warm,
+  "",
+  "/sculpture.js",
+  warm,
+  "",
+  "/themes.webp",
+  warm,
+  "",
+  "/word-rally.svg",
+  warm,
+  "",
+  "/speedway.svg",
+  warm,
+  "",
+  "/favicon.svg",
+  warm,
+].join("\n");
+
 const deployRooms = Effect.fn("Deployment.rooms")(function* deployRooms(
   target: Target
 ) {
@@ -27,7 +74,11 @@ const deployRooms = Effect.fn("Deployment.rooms")(function* deployRooms(
     main: "./src/cloudflare/gateway.ts",
     name: target.worker,
     workersDev: false,
-    assets: { directory: "../web/dist", runWorkerFirst: ["/api/*", "/health"] },
+    assets: {
+      directory: "../web/dist",
+      runWorkerFirst: ["/api/*", "/health"],
+      headers: assetHeaders,
+    },
     domain: yield* gatewayDomain(target),
     compatibility: { date: "2025-09-02", flags: ["nodejs_compat"] },
     env: {

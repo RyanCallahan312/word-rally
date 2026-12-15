@@ -1,4 +1,3 @@
-import { LocalMachine } from "@typeonce/effect-machine";
 import {
   Admit,
   Command as Action,
@@ -19,7 +18,6 @@ import {
   Effect,
   Layer,
   Option,
-  Predicate,
   Ref,
   Schedule,
   Schema,
@@ -31,17 +29,37 @@ import { Socket } from "effect/socket";
 import { Command, Query, UiSchema } from "effect/ui";
 
 import { Entry, Offline, Seat, request, unavailable } from "#room/admission";
-import type { RequestData } from "#room/admission";
-import { Events, Link, Signal, connection } from "#room/connection";
-import type { Input } from "#room/connection";
+import type { Preflight, RequestData } from "#room/admission";
+import type * as RoomLink from "#room/link";
+import { Signal } from "#room/signal";
 
-export { Signal } from "#room/connection";
+export { Signal } from "#room/signal";
 
 const sessionKey = "word-rally.room.v1";
 const playing = Schema.is(Phase.pick(["Playing"]));
 const closed = Schema.is(Phase.pick(["Expired"]));
 const ended = Signal.is("End");
-const running = Schema.is(Schema.Literal("active"));
+
+let linkModule: Promise<typeof RoomLink> | undefined;
+
+const loadLink = async (): Promise<typeof RoomLink> => {
+  try {
+    linkModule ??= import("#room/link");
+
+    return await linkModule;
+  } catch (error) {
+    linkModule = undefined;
+    throw error;
+  }
+};
+
+export const preloadLink = async () => {
+  try {
+    await loadLink();
+  } catch {
+    // Why: Preload is speculative; connect retries on demand.
+  }
+};
 
 const backoff = Schedule.min([
   Schedule.exponential("500 millis"),
@@ -88,14 +106,11 @@ const writeCommand = (output: Socket.Writer) => (action: CommandData) =>
     Effect.mapError(connectionFailure)
   );
 
-const start = (receive: Stream.Stream<Input, Offline>, output: Socket.Writer) =>
-  LocalMachine.start(connection(receive, writeCommand(output))).pipe(
-    Effect.orDie
-  );
+type ActiveLink = Effect.Success<ReturnType<typeof RoomLink.openLink>>;
 
 const bind = (
   output: Socket.Writer,
-  ref: Effect.Success<ReturnType<typeof start>>,
+  link: ActiveLink,
   { board, time }: typeof Signal.cases.Board.Type
 ) => ({
   output,
@@ -108,13 +123,7 @@ const bind = (
     }
 
     if (!Action.guards.SubmitGuess(action)) {
-      if (!Link.matches(yield* ref.state, "Socket.Online")) {
-        return yield* unavailable(false);
-      }
-
-      return yield* ref
-        .send(Events.Control({ action }))
-        .pipe(Effect.mapError(() => unavailable(false)));
+      return yield* link.sendControl(action);
     }
 
     if (
@@ -124,13 +133,7 @@ const bind = (
       return yield* new Offline({ reason: "Round closed", retryable: false });
     }
 
-    // Why: Direct writes bypass ref.send. A failed machine can retain its last online state.
-    const current = yield* ref.snapshot;
-
-    if (
-      !running(current.status) ||
-      !Link.matches(current.state, "Socket.Online")
-    ) {
+    if (!(yield* link.isOnline)) {
       return yield* unavailable(false);
     }
 
@@ -138,7 +141,10 @@ const bind = (
   }),
 });
 
-const make = Effect.fnUntraced(function* make(origin: string) {
+const make = Effect.fnUntraced(function* make(
+  origin: string,
+  preflight?: Preflight
+) {
   const client = (yield* HttpClient.HttpClient).pipe(
     HttpClient.mapRequest(HttpClientRequest.prependUrl(origin))
   );
@@ -239,39 +245,17 @@ const make = Effect.fnUntraced(function* make(origin: string) {
       Stream.mapError(connectionFailure)
     );
 
-    const ref = yield* start(receive, output);
+    const { openLink } = yield* Effect.tryPromise({
+      try: loadLink,
+      catch: () => unavailable(true),
+    });
 
-    return ref.changes.pipe(
-      Stream.mapEffect((snapshot) =>
-        Effect.gen(function* change() {
-          if ("cause" in snapshot) {
-            return yield* Effect.failCause(snapshot.cause).pipe(Effect.orDie);
-          }
+    const link = yield* openLink(receive, writeCommand(output), forget(owned));
 
-          const lost = Link.get(snapshot.state, "Disconnected");
-
-          if (Option.isSome(lost)) {
-            return yield* lost.value.failure;
-          }
-
-          const end = Link.get(snapshot.state, "Ended");
-
-          if (Option.isSome(end)) {
-            if (end.value.forget) {
-              yield* forget(owned);
-            }
-
-            return Signal.End({ reason: end.value.reason });
-          }
-
-          return snapshot.state.value.frame;
-        })
-      ),
-      Stream.filter(Predicate.isNotNull),
-      Stream.changes,
+    return link.changes.pipe(
       Stream.tap((signal) =>
         Signal.is("Board")(signal)
-          ? Ref.set(writer, Option.some(bind(output, ref, signal)))
+          ? Ref.set(writer, Option.some(bind(output, link, signal)))
           : Effect.void
       ),
       Stream.takeUntil(ended)
@@ -282,7 +266,16 @@ const make = Effect.fnUntraced(function* make(origin: string) {
     entry: RequestData,
     active: typeof saved
   ) {
-    const grant = yield* request(client, entry, yield* Ref.get(active));
+    yield* Effect.sync(() => {
+      void preloadLink();
+    });
+
+    const grant = yield* request(
+      client,
+      entry,
+      yield* Ref.get(active),
+      preflight
+    );
 
     const next = Seat.make({
       code: grant.code,
@@ -343,8 +336,8 @@ class Session extends Context.Service<
 >()("web/Session") {
   static readonly make = make;
 
-  static readonly layer = (origin: string) =>
-    Layer.effect(this, this.make(origin));
+  static readonly layer = (origin: string, preflight?: Preflight) =>
+    Layer.effect(this, this.make(origin, preflight));
 }
 
 export const canResume = (code: string) =>
@@ -388,7 +381,7 @@ export class Send extends Command.Service<Send>()("web/Send", {
   );
 }
 
-export const services = (origin: string) =>
+export const services = (origin: string, preflight?: Preflight) =>
   Layer.merge(Frames.layer, Send.layer).pipe(
-    Layer.provideMerge(Session.layer(origin))
+    Layer.provideMerge(Session.layer(origin, preflight))
   );

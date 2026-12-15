@@ -4,48 +4,21 @@ import {
   Duration,
   Match,
   Number as Num,
-  Result,
   String as Str,
   flow,
   pipe,
 } from "effect";
-import { Url } from "effect/http";
+import { Component } from "effect/ui";
 import { Button, Progress } from "effect/ui/kit";
-import qr from "qrcode-generator";
 
 import { Msg, canAct, final, finished, remaining, waiting } from "#room/model";
 import type { State, UI } from "#room/model";
 import { prism } from "#theme/picker";
 import { hasDepth } from "#theme/styles";
 
-const qrImage = (url: URL) =>
-  Result.try(() => {
-    const matrix = qr(0, "M");
-    matrix.addData(url.href);
-    matrix.make();
-
-    return { src: matrix.createDataURL(7, 28), host: url.host };
-  });
-
-const invitation = (h: UI, origin: string, code: string) =>
-  h.div.class("card invitation").children(
-    Url.fromString(origin).pipe(
-      Result.map(Url.setUrlParams({ room: code })),
-      Result.flatMap(qrImage),
-      Result.match({
-        onSuccess: ({ src, host }) => [
-          h.h2("Scan to join"),
-          h.img.attrs({ src, alt: `Join room ${code}` }),
-          h.p("Or enter this code at ", h.b(host)),
-        ],
-        onFailure: () => [
-          h.h2("Join by code"),
-          h.p("Enter this code at ", h.b(origin)),
-        ],
-      })
-    ),
-    h.strong.class("code").children(code)
-  );
+export const Invitation = Component.lazy("Invitation", () =>
+  import("#host/invitation").then((module) => module.Invitation)
+);
 
 const status = (online: boolean) => (online ? "Ready" : "Offline");
 const initial = flow(Str.takeLeft(1), Str.toUpperCase);
@@ -81,7 +54,15 @@ const lobby = (h: UI, s: State, b: SnapshotData, origin: string) => {
   );
 
   return h.section.class("lobby").children(
-    h.lazy(invitation, origin, s.code),
+    Invitation(h, {
+      key: s.code,
+      props: { origin, code: s.code },
+      fallback: () =>
+        h.div
+          .class("card invitation")
+          .attr("aria-busy", "true")
+          .children(h.h2("Join by code")),
+    }),
     h.div.class("card team").children(
       h.h2(`Your team · ${b.players.length}/8`),
       ready

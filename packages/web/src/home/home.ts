@@ -1,19 +1,33 @@
+import type { Html } from "effect/ui/html";
 import { Button, Input } from "effect/ui/kit";
 
-import { Msg } from "#room/model";
-import type { State, UI } from "#room/model";
+import type { HomeInput, HomeView, HomeWarm } from "#home/entry";
 
-const logo = (h: UI) =>
+export type HomeState = typeof HomeView.Type;
+
+export interface HomeActions<Msg> {
+  readonly Code: (event: typeof HomeInput.Type) => Msg;
+  readonly Name: (event: typeof HomeInput.Type) => Msg;
+  readonly Join: () => Msg;
+  readonly Back: () => Msg;
+  readonly Host: () => Msg;
+  readonly Help: () => Msg;
+  readonly WarmEntry: (args: typeof HomeWarm.Type) => Msg;
+}
+
+const logo = <Msg>(h: Html.H<Msg>) =>
   h.h1.class("logo").children(
     h.img.attrs({
       src: "/word-rally.svg",
       alt: "Word Rally!",
       width: "700",
       height: "356",
+      fetchpriority: "high",
+      decoding: "async",
     })
   );
 
-const how = (h: UI) =>
+const how = <Msg>(h: Html.H<Msg>, actions: HomeActions<Msg>) =>
   h.section
     .class("card instructions")
     .children(
@@ -32,13 +46,13 @@ const how = (h: UI) =>
           "Watch for decoys. A ? reveals itself halfway through or when you solve a word that needs it."
         )
       ),
-      Button(h, { onPress: Msg.Help() }).class("primary").children("Got it")
+      Button(h, { onPress: actions.Help() }).class("primary").children("Got it")
     );
 
-const join = (h: UI, s: State) =>
+const join = <Msg>(h: Html.H<Msg>, s: HomeState, actions: HomeActions<Msg>) =>
   h.form
     .class("join")
-    .on("submit", Msg.Join())
+    .on("submit", actions.Join())
     .children(
       h.label
         .attr("for", "entry")
@@ -46,9 +60,10 @@ const join = (h: UI, s: State) =>
       h.div.class("joinrow").children(
         Input(h, {
           props: { value: s.joining ? s.name : s.code },
-          onUpdate: s.joining ? Msg.Name : Msg.Code,
+          onUpdate: s.joining ? actions.Name : actions.Code,
         })
           .id("entry")
+          .on("focus", actions.WarmEntry({ intent: "join" }))
           .attrs({
             type: "text",
             maxlength: s.joining ? "16" : "4",
@@ -60,47 +75,46 @@ const join = (h: UI, s: State) =>
           }),
         Button(h, { props: { type: "submit" } })
           .class("secondary")
+          .on("pointerenter", actions.WarmEntry({ intent: "join" }))
+          .on("focus", actions.WarmEntry({ intent: "join" }))
           .children(s.joining ? "Join game" : "Join by code")
       )
     );
 
-export const home = (h: UI, s: State) =>
-  h.main
-    .class("home")
-    .children(
-      logo(h),
-      s.help
-        ? how(h)
-        : h.section
-            .class("card entry")
-            .children(
-              s.joining
-                ? h.h2(`Room ${s.code}`)
-                : h.div
-                    .class("host-action")
-                    .children(
-                      h.p("One screen. Up to 8 players."),
-                      Button(h, { onPress: Msg.Host() })
-                        .class("primary")
-                        .children("Host a game", h.span(" →")),
-                      h.div.class("divider").children("or join on your phone")
-                    ),
-              join(h, s),
-              s.feedback
-                ? h.p
-                    .class("warning")
-                    .attr("role", "alert")
-                    .children(s.feedback)
-                : null,
-              s.joining
-                ? Button(h, { onPress: Msg.Back() })
-                    .class("link")
-                    .children("Change room")
-                : null
-            ),
-      s.help
-        ? null
-        : Button(h, { onPress: Msg.Help() })
-            .class("link")
-            .children("How to play")
-    );
+export const home = <Msg>(
+  h: Html.H<Msg>,
+  s: HomeState,
+  actions: HomeActions<Msg>
+) =>
+  h.main.class("home").children(
+    logo(h),
+    s.help
+      ? how(h, actions)
+      : h.section.class("card entry").children(
+          s.joining
+            ? h.h2(`Room ${s.code}`)
+            : h.div.class("host-action").children(
+                h.p("One screen. Up to 8 players."),
+                Button(h, { onPress: actions.Host() })
+                  .class("primary")
+                  .on("pointerenter", actions.WarmEntry({ intent: "host" }))
+                  .on("focus", actions.WarmEntry({ intent: "host" }))
+                  .children("Host a game", h.span(" →")),
+                h.div.class("divider").children("or join on your phone")
+              ),
+          join(h, s, actions),
+          s.feedback
+            ? h.p.class("warning").attr("role", "alert").children(s.feedback)
+            : null,
+          s.joining
+            ? Button(h, { onPress: actions.Back() })
+                .class("link")
+                .children("Change room")
+            : null
+        ),
+    s.help
+      ? null
+      : Button(h, { onPress: actions.Help() })
+          .class("link")
+          .children("How to play")
+  );

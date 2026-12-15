@@ -25,9 +25,12 @@ import {
   playing,
   receive,
   settleCommand,
+  warmEntry,
+  warmTheme,
 } from "#room/model";
 import { Frames, Send } from "#room/session";
 import { settings } from "#theme/picker";
+import { preloadHead, warmSubscriptions } from "#theme/preload";
 import { scene, stage } from "#theme/scene";
 import { hasStory } from "#theme/styles";
 import { themeSubscription } from "#theme/surface";
@@ -139,8 +142,10 @@ const submit = App.update("SubmitGuess", ($) => {
 
 export const Game = App.make({
   init: ($) => initial($.props),
+  head: ({ model }) => preloadHead(model),
   subscriptions: ({ model }) => [
     themeSubscription(model.board?.theme),
+    ...warmSubscriptions(model),
     model.board &&
       (playing(model.board.phase) || counting(model.board.phase)) &&
       tick,
@@ -157,6 +162,24 @@ export const Game = App.make({
         settings: open && $.model.player === null && $.model.board !== null,
       }),
     SetTheme: changeTheme,
+    WarmEntry: ($, { intent }) => {
+      const next = warmEntry($.model.warmEntry, intent);
+
+      return next === $.model.warmEntry
+        ? $.model
+        : $.evolve({ warmEntry: next });
+    },
+    WarmSettings: ($) =>
+      $.model.warmSettings || $.model.player !== null || $.model.board === null
+        ? $.model
+        : $.evolve({ warmSettings: true }),
+    WarmTheme: ($, { theme }) => {
+      const next = warmTheme($.model.warmedThemes, theme);
+
+      return next === $.model.warmedThemes
+        ? $.model
+        : $.evolve({ warmedThemes: next });
+    },
     Back: ($) => $.evolve({ joining: false, feedback: "", code: "" }),
     Received: ($, { signal }) => receive($.model, signal),
     Reconnecting: ($) =>
@@ -197,7 +220,7 @@ export const Game = App.make({
   },
   view: (h, s) => {
     if (!s.entry) {
-      return home(h, s);
+      return home(h, s, Msg);
     }
 
     if (!s.board) {
@@ -239,6 +262,8 @@ export const Game = App.make({
                 Button(h, { onPress: Msg.Settings({ open: true }) })
                   .class("link settings")
                   .attr("aria-haspopup", "dialog")
+                  .on("pointerenter", Msg.WarmSettings())
+                  .on("focus", Msg.WarmSettings())
                   .children("Settings"),
                 leave
               )

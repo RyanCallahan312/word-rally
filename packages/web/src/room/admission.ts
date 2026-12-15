@@ -36,21 +36,43 @@ const decode = HttpClientResponse.matchStatus({
   orElse: HttpClientResponse.schemaBodyJson(Failure),
 });
 
+export type Preflight = (path: string) => Promise<Response> | undefined;
+
 export const request = Effect.fn("Room.admission")(function* request(
   client: HttpClient.HttpClient,
   entry: RequestData,
-  seat: Option.Option<typeof Seat.Type>
+  seat: Option.Option<typeof Seat.Type>,
+  preflight?: Preflight
 ) {
-  const post = (action: AdmissionData, code?: typeof Code.Type) =>
-    HttpClientRequest.post(
-      code ? `/api/rooms/${code}/admissions` : "/api/rooms"
-    ).pipe(
-      HttpClientRequest.schemaBodyJson(Admission)(action),
-      Effect.flatMap(client.execute),
+  const post = (action: AdmissionData, code?: typeof Code.Type) => {
+    const path = code ? `/api/rooms/${code}/admissions` : "/api/rooms";
+    const req = HttpClientRequest.post(path);
+    const early = preflight?.(path);
+
+    const response: Effect.Effect<
+      HttpClientResponse.HttpClientResponse,
+      Offline
+    > = early
+      ? Effect.tryPromise({
+          try: () => early,
+          catch: () => unavailable(Option.isSome(seat)),
+        }).pipe(
+          Effect.map((webResponse) =>
+            HttpClientResponse.fromWeb(req, webResponse)
+          )
+        )
+      : req.pipe(
+          HttpClientRequest.schemaBodyJson(Admission)(action),
+          Effect.flatMap(client.execute),
+          Effect.mapError(() => unavailable(Option.isSome(seat)))
+        );
+
+    return response.pipe(
       Effect.flatMap(decode),
       Effect.timeout("20 seconds"),
       Effect.mapError(() => unavailable(Option.isSome(seat)))
     );
+  };
 
   const grant = yield* Option.match(seat, {
     onSome: ({ code, credential }) =>

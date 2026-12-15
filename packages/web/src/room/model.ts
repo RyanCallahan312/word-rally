@@ -1,7 +1,5 @@
 import {
-  Code,
   Command,
-  Nickname,
   Outcome,
   Phase,
   Snapshot,
@@ -18,15 +16,17 @@ import {
   Schema,
   String as Str,
   Struct,
-  flow,
   pipe,
 } from "effect";
 import { UiSchema, UiStruct } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
+import { EntryIntent, JoinCheck, validateJoin } from "#home/entry";
 import { Draft, fresh } from "#player/draft";
 import { Entry } from "#room/admission";
 import { Sent, Signal } from "#room/session";
+
+export { EntryIntent, normalizeCode, warmEntry } from "#home/entry";
 
 const Pending = Command.cases.SubmitGuess.mapFields(
   Struct.pick(["id", "word"])
@@ -52,6 +52,9 @@ export const Model = Schema.Struct({
   offset: Schema.Int,
   help: Schema.Boolean,
   settings: Schema.Boolean,
+  warmEntry: Schema.NullOr(EntryIntent),
+  warmSettings: Schema.Boolean,
+  warmedThemes: Schema.Array(Theme),
 });
 
 export type State = typeof Model.Type;
@@ -61,27 +64,41 @@ export const Props = Schema.Struct({
   code: Schema.String,
   restore: Schema.Boolean,
   tab: Schema.String,
+  entry: Schema.optional(Entry),
+  name: Schema.optional(Schema.String),
 });
 
-export const initial = ({ code, restore }: typeof Props.Type): State => ({
+export const initial = ({
   code,
-  name: "",
-  joining: Str.isNonEmpty(code),
-  sequence: 0,
-  board: null,
-  entry: restore ? Entry.cases.Restore.make({}) : null,
-  player: null,
-  draft: fresh(),
-  controlId: null,
-  pending: [],
-  feedback: "",
-  announcement: "",
-  time: 0,
-  offset: 0,
-  online: false,
-  help: false,
-  settings: false,
-});
+  restore,
+  entry,
+  name,
+}: typeof Props.Type): State => {
+  const initialEntry = entry ?? (restore ? Entry.cases.Restore.make({}) : null);
+
+  return {
+    code,
+    name: name ?? "",
+    joining: Str.isNonEmpty(code),
+    sequence: entry ? 1 : 0,
+    board: null,
+    entry: initialEntry,
+    player: null,
+    draft: fresh(),
+    controlId: null,
+    pending: [],
+    feedback: "",
+    announcement: "",
+    time: 0,
+    offset: 0,
+    online: false,
+    help: false,
+    settings: false,
+    warmEntry: Str.isNonEmpty(code) ? "join" : null,
+    warmSettings: false,
+    warmedThemes: [],
+  };
+};
 
 export const Msg = UiSchema.TaggedEnum({
   Code: { value: Schema.String },
@@ -92,6 +109,9 @@ export const Msg = UiSchema.TaggedEnum({
   Help: {},
   Settings: { open: Schema.Boolean },
   SetTheme: { theme: Theme, themes: Schema.optionalKey(ThemePool) },
+  WarmEntry: { intent: EntryIntent },
+  WarmSettings: {},
+  WarmTheme: { theme: Theme },
   StartCampaign: {},
   NextLevel: {},
   PlayAgain: {},
@@ -135,8 +155,6 @@ export const canSubmit = (state: State, board: SnapshotData, value: string) =>
   remaining(state, board) > 0 &&
   validGuess(value);
 
-export const normalizeCode = flow(Str.trim, Str.toUpperCase);
-
 export const host = (state: State): State => {
   const index = state.sequence + 1;
 
@@ -149,37 +167,23 @@ export const host = (state: State): State => {
   });
 };
 
-export const join = (state: State) => {
-  const code = normalizeCode(state.code);
+export const join = (state: State) =>
+  JoinCheck.match(validateJoin(state), {
+    Invalid: ({ feedback }) => UiStruct.evolve(state, { feedback }),
+    NeedName: ({ code }) =>
+      UiStruct.evolve(state, { code, joining: true, feedback: "" }),
+    Ready: ({ code, name }) => {
+      const index = state.sequence + 1;
 
-  if (!Schema.is(Code)(code)) {
-    return UiStruct.evolve(state, {
-      feedback: "Enter the four letters on the display.",
-    });
-  }
-
-  if (!state.joining) {
-    return UiStruct.evolve(state, { code, joining: true, feedback: "" });
-  }
-
-  const name = Str.trim(state.name);
-
-  if (!Schema.is(Nickname)(name)) {
-    return UiStruct.evolve(state, {
-      feedback: "Use 1–16 letters or numbers. Spaces, _ and - are fine inside.",
-    });
-  }
-
-  const index = state.sequence + 1;
-
-  return UiStruct.evolve(state, {
-    code,
-    name,
-    entry: Entry.cases.Join.make({ code, name, index }),
-    sequence: index,
-    feedback: "",
+      return UiStruct.evolve(state, {
+        code,
+        name,
+        entry: Entry.cases.Join.make({ code, name, index }),
+        sequence: index,
+        feedback: "",
+      });
+    },
   });
-};
 
 const announce = (previous: SnapshotData | null, board: SnapshotData) => {
   if (previous?.phase !== board.phase) {
@@ -253,6 +257,16 @@ const keepDraft = (draft: State["draft"], board: SnapshotData) =>
     ? UiStruct.evolve(draft, { picker: null })
     : draft;
 
+const isClassic = Schema.is(Theme.pick(["classic"]));
+
+export const warmTheme = (
+  current: readonly (typeof Theme.Type)[],
+  theme: typeof Theme.Type
+): readonly (typeof Theme.Type)[] =>
+  isClassic(theme) || current.includes(theme)
+    ? current
+    : Arr.append(current, theme);
+
 export const receive = (state: State, signal: typeof Signal.Type): State =>
   Signal.match(signal, {
     Connecting: () => state,
@@ -260,6 +274,8 @@ export const receive = (state: State, signal: typeof Signal.Type): State =>
       UiStruct.evolve(state, {
         entry: null,
         settings: false,
+        warmSettings: false,
+        warmedThemes: [],
         online: false,
         player: null,
         board: null,

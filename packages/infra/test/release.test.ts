@@ -310,14 +310,37 @@ it.live(
       const fs = yield* FileSystem.FileSystem;
       const read = (file: string) => fs.readFileString(`../web/dist/${file}`);
 
-      expect(yield* read("app.js")).not.toContain("THREE.WebGLRenderer");
+      const appJs = yield* read("app.js");
+      expect(appJs).not.toContain("THREE.WebGLRenderer");
+      expect(appJs.length).toBeLessThan(10_000);
       expect(yield* read("sculpture.js")).toContain("THREE.WebGLRenderer");
       expect(yield* read("licenses.txt")).toContain("Three.js");
 
       const [, ...numbers] = Theme.literals;
 
-      const published = (yield* fs.readDirectory("../web/dist"))
-        .filter((file) => file.startsWith("theme-"))
+      const entries = yield* fs.readDirectory("../web/dist");
+
+      const chunks = entries.filter((file) =>
+        /^chunk-[a-z0-9]{8}\.js$/u.test(file)
+      );
+
+      expect(chunks.length).toBeGreaterThan(0);
+
+      const scripts = yield* Effect.forEach(
+        ["app.js", "sculpture.js", ...chunks],
+        read,
+        { concurrency: 8 }
+      );
+
+      for (const chunk of chunks) {
+        expect(
+          scripts.some((code) => code.includes(chunk)),
+          chunk
+        ).toBe(true);
+      }
+
+      const published = entries
+        .filter((file) => file.startsWith("theme-") && file.endsWith(".css"))
         .toSorted();
 
       expect(published).toEqual(numbers.map((id) => `theme-${id}.css`));
@@ -327,7 +350,7 @@ it.live(
         const css = yield* read(name);
 
         expect(css, name).not.toMatch(/@import|\/art\/|\/assets\//u);
-        expect(css.includes(".prism > i"), name).toBe(
+        expect(/\.prism\s*>\s*i/u.test(css), name).toBe(
           ["22", "26", "27", "41", "49", "61", "62", "65"].includes(id)
         );
       }
@@ -335,6 +358,14 @@ it.live(
       expect(yield* read("theme-01.css")).toContain(
         "data:image/svg+xml;base64,"
       );
+      expect(yield* read("theme-01.css")).toContain("--art-0:");
+      expect(yield* read("theme-64.css")).toContain("/theme-64-bg.webp");
+      expect(yield* read("theme-64.css")).not.toContain(
+        "data:image/webp;base64,"
+      );
+
+      const indexHtml = yield* read("index.html");
+      expect(indexHtml).toContain('<main class="home">');
     }).pipe(Effect.provide(services))
 );
 
