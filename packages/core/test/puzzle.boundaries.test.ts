@@ -227,7 +227,7 @@ it("normalizes irregular spacing and case, keeping equal-length answers in input
   assert.equal(puzzle.seconds, 90);
 });
 
-it("accepts six through sixteen distinct uppercase answers and accounts for every physical tile", () => {
+it("accepts six through sixteen distinct uppercase board answers plus disjoint playable Scrabble extras", () => {
   const rack = make(
     1,
     "STREAM",
@@ -239,6 +239,18 @@ it("accepts six through sixteen distinct uppercase answers and accounts for ever
   const six = ["ART", "ARM", "MAT", "RAM", "RAT", "STREAM"];
   assert.ok(Schema.is(Puzzle)(rack));
   assert.ok(Schema.is(Puzzle)({ ...rack, answers: six }));
+  assert.ok(Schema.is(Puzzle)({ ...rack, extras: ["MARE", "ERA"] }));
+
+  const withExtras = make(
+    3,
+    "TPALXEN",
+    "X",
+    [2],
+    "ANT NET PEN TEN LEAP PLANET",
+    "APE EAT PAT PLATE"
+  );
+
+  assert.deepEqual(withExtras.extras, ["APE", "EAT", "PAT", "PLATE"]);
 
   // Why: A wrong-size rack can otherwise spend every playable tile.
   const extra = { face: "N", decoy: false, hidden: false };
@@ -267,6 +279,13 @@ it("accepts six through sixteen distinct uppercase answers and accounts for ever
     ["ART", "ARM", "MAT", "RAM", "RAT", "MAR"],
   ]) {
     assert.ok(!Schema.is(RoundPuzzle)({ ...rack, answers }), answers.join(" "));
+  }
+
+  for (const extras of [["ANT"], ["AXE"], ["EEL"], ["APE", "APE"]]) {
+    assert.ok(
+      !Schema.is(RoundPuzzle)({ ...withExtras, extras }),
+      extras.join(" ")
+    );
   }
 
   // Why: Finding one E never spends both copies, even if every distinct face occurs.
@@ -344,12 +363,15 @@ it("allows any letter outside the solution alphabet as a decoy", () => {
   }
 });
 
-it("only exposes hidden faces and decoy flags together when a board closes", () => {
+it("exposes hidden faces and decoy flags together at midpoint reveal and round close", () => {
   const { tiles } = make(3, "TPALXEN", "X", [2], "ANT NET PEN TEN LEAP PLANET");
   const playing = project(tiles, false);
+  const revealed = project(reveal(tiles), false, true);
   const finished = project(tiles, true);
   assert.deepEqual(playing[2], { id: 2, face: "?", value: null, decoy: false });
   assert.deepEqual(playing[4], { id: 4, face: "X", value: 8, decoy: false });
+  assert.deepEqual(revealed[2], { id: 2, face: "A", value: 1, decoy: false });
+  assert.deepEqual(revealed[4], { id: 4, face: "X", value: 8, decoy: true });
   assert.deepEqual(finished[2], { id: 2, face: "A", value: 1, decoy: false });
   assert.deepEqual(finished[4], { id: 4, face: "X", value: 8, decoy: true });
   assert.deepEqual(reveal(tiles, []), tiles);

@@ -176,15 +176,10 @@ const byLengthThenRankOrder = Order.combine(
   byRankOrder
 );
 
-const descendingNumberOrder = Order.flip(Order.Number);
-
-const quotaTakeForLength = (length: number): number => {
-  if (length >= 6) {
-    return 2;
-  }
-
-  return length === 5 ? 3 : 4;
-};
+const byLengthThenWordOrder = Order.combine(
+  Order.mapInput(Order.Number, (entry: IndexedWord) => entry.length),
+  Order.mapInput(Order.String, (entry: IndexedWord) => entry.word)
+);
 
 export const selectAnswers = (
   root: IndexedWord,
@@ -196,51 +191,23 @@ export const selectAnswers = (
     return Option.none();
   }
 
+  // Why: Rank-first selection fills the visible board with the most recognizable everyday words.
   const others = pipe(
     subWords,
     Arr.filter((entry) => entry.word !== root.word),
-    Arr.sortBy(byRankOrder)
+    Arr.sortBy(byRankOrder),
+    Arr.take(Math.max(0, maxAnswers - 1))
   );
 
-  const chosen = new Map<string, IndexedWord>([[root.word, root]]);
-  const byLength = Arr.groupBy(others, (entry) => String(entry.length));
+  const chosen = [root, ...others];
 
-  const lengths = Arr.sortWith(
-    Object.keys(byLength).map(Number),
-    Fn.identity,
-    descendingNumberOrder
-  );
-
-  for (const len of lengths) {
-    if (chosen.size >= maxAnswers) {
-      break;
-    }
-
-    const bucket = byLength[String(len)] ?? [];
-    const take = quotaTakeForLength(len);
-
-    for (const entry of bucket.slice(0, take)) {
-      if (chosen.size < maxAnswers) {
-        chosen.set(entry.word, entry);
-      }
-    }
-  }
-
-  for (const entry of others) {
-    if (chosen.size >= maxAnswers) {
-      break;
-    }
-
-    chosen.set(entry.word, entry);
-  }
-
-  if (chosen.size < minAnswers) {
+  if (chosen.length < minAnswers) {
     return Option.none();
   }
 
   return Option.some(
     pipe(
-      [...chosen.values()],
+      chosen,
       Arr.sortBy(byLengthThenRankOrder),
       Arr.map((entry) => entry.word)
     )
@@ -405,8 +372,8 @@ const scoreRoot = (
   const scarcePenalty = subWords.length < minAnswers + 2 ? 400 : 0;
 
   return (
-    entry.rank * 0.9 +
-    meanRank * 0.55 +
+    entry.rank * 1.1 +
+    meanRank * 0.9 +
     pluralPenalty +
     ingPenalty +
     edPenalty +
@@ -470,6 +437,68 @@ const buildScoredPools = (
   return poolsByLength;
 };
 
+export const popularizeAnswers = (
+  spec: CandidateSpecData,
+  rootIndex: LexiconIndex,
+  removedWords?: ReadonlySet<string>
+): CandidateSpecData => {
+  const rootEntry = rootIndex.byWord.get(spec.root);
+
+  if (!rootEntry) {
+    return spec;
+  }
+
+  const subWords = findSubWords(spec.root, rootIndex).filter(
+    (entry) => entry.word === spec.root || !removedWords?.has(entry.word)
+  );
+
+  const answers = selectAnswers(rootEntry, subWords, 8, spec.answers.length);
+
+  if (Option.isNone(answers)) {
+    return spec;
+  }
+
+  const next = CandidateSpec.makeOption({
+    ...spec,
+    answers: [...answers.value],
+    totalSubWords: Math.max(spec.totalSubWords, subWords.length),
+  }).pipe(
+    Option.flatMap((candidate) => Option.as(toCorePuzzle(candidate), candidate))
+  );
+
+  return Option.getOrElse(next, () => spec);
+};
+
+export const attachExtras = (
+  spec: CandidateSpecData,
+  answerIndex: LexiconIndex
+): Option.Option<CandidateSpecData> => {
+  const boardWords = new Set(spec.answers);
+
+  const extras = pipe(
+    findSubWords(spec.root, answerIndex),
+    Arr.filter((entry) => !boardWords.has(entry.word)),
+    Arr.sortBy(byLengthThenWordOrder),
+    Arr.map((entry) => entry.word)
+  );
+
+  const next =
+    extras.length > 0
+      ? {
+          ...spec,
+          extras: [...extras],
+          totalSubWords: spec.answers.length + extras.length,
+        }
+      : {
+          ...spec,
+          totalSubWords: Math.max(spec.totalSubWords, spec.answers.length),
+        };
+
+  return CandidateSpec.makeOption(next).pipe(
+    Option.flatMap((candidate) => Option.as(toCorePuzzle(candidate), candidate))
+  );
+};
+
 export const toCorePuzzle = (
   spec: CandidateSpecData
 ): Option.Option<PuzzleData> =>
@@ -479,7 +508,8 @@ export const toCorePuzzle = (
       spec.rack,
       spec.decoys,
       spec.hidden,
-      spec.answers.join(" ")
+      spec.answers.join(" "),
+      spec.extras?.join(" ")
     )
   )();
 

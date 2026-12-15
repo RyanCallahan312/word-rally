@@ -47,22 +47,27 @@ const picker = (h: UI, id: number) =>
     Button(h, { onPress: Msg.Dismiss() }).class("link").children("Cancel")
   );
 
+const tileLabel = (tile: TileData) => {
+  if (tile.decoy) {
+    return `${tile.face} · Decoy`;
+  }
+
+  return tile.value === null
+    ? "Mystery letter"
+    : `${tile.face} · ${tile.value} point${tile.value === 1 ? "" : "s"}`;
+};
+
 const tileButton = (h: UI, tile: TileData, disabled: boolean, depth: boolean) =>
   Button(h, {
-    props: { disabled },
+    props: { disabled: disabled || tile.decoy },
     onPress: Msg.Tap({ id: tile.id, face: tile.face }),
   })
     .key(String(tile.id))
-    .class("tile")
-    .attr(
-      "aria-label",
-      tile.value === null
-        ? "Mystery letter"
-        : `${tile.face} · ${tile.value} point${tile.value === 1 ? "" : "s"}`
-    )
+    .class(tile.decoy ? "tile decoy" : "tile")
+    .attr("aria-label", tileLabel(tile))
     .children(
       tile.face,
-      h.small(String(tile.value ?? "")),
+      h.small(tile.decoy ? "Decoy" : String(tile.value ?? "")),
       depth ? prism(h) : null
     );
 

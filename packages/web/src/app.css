@@ -540,6 +540,48 @@ header span {
 .done .slot b {
   font-size: clamp(1rem, 3vh, 2rem);
 }
+.room .board:has(.slots.dense) .slots.dense {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(clamp(92px, 10vw, 128px), 1fr)
+  );
+  grid-template-rows: none;
+  grid-auto-flow: row;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 6px 8px;
+  max-height: clamp(190px, 42vh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.room .board:has(.slots.dense) .slots.dense .slot {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 5px 4px;
+  border-radius: 10px;
+}
+.room .board:has(.slots.dense) .slots.dense .slot b {
+  font-size: clamp(0.82rem, 1.85vh, 1.15rem);
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+.room .board:has(.slots.dense) .slots.dense .slot small {
+  font-size: 0.68rem;
+  line-height: 1.15;
+}
+.room .board.done:has(.slots.dense) .slots.dense {
+  max-height: clamp(140px, 28vh, 250px);
+  gap: 5px 6px;
+}
+.room .board.done:has(.slots.dense) .slots.dense .slot {
+  padding: 4px;
+}
+.room .board.done:has(.slots.dense) .slots.dense .slot b {
+  font-size: clamp(0.78rem, 1.6vh, 1rem);
+}
 .results {
   margin-top: 1vh;
 }
@@ -584,6 +626,13 @@ header span {
 }
 .phone .tile small {
   font-size: 0.36em;
+}
+.phone .tile.decoy:disabled {
+  background: var(--pink);
+  opacity: 0.78;
+}
+.phone .tile.decoy small {
+  font-size: 0.26em;
 }
 .phone .stats {
   font-size: 0.9rem;

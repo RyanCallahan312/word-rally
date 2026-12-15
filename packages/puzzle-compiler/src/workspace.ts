@@ -168,6 +168,25 @@ const make = Effect.fnUntraced(function* makeWorkspace(
     }
   );
 
+  const loadAnswerLexicon = Effect.fn("PuzzleWorkspace.loadAnswerLexicon")(
+    function* loadAnswerLexicon() {
+      const scrabblePath = path.join(paths.dataDir, "enable1.txt");
+      const denylistPath = path.join(paths.dataDir, "denylist.txt");
+      const scrabbleRaw = yield* readOptionalText(scrabblePath);
+
+      if (Option.isNone(scrabbleRaw)) {
+        return Option.none();
+      }
+
+      const denylistRaw = yield* readOptionalText(denylistPath);
+      const denylist = parseDenylist(Option.getOrElse(denylistRaw, () => ""));
+
+      return Option.some(
+        buildIndex(parseWordList(scrabbleRaw.value, denylist))
+      );
+    }
+  );
+
   const loadReviewFile = Effect.fn("PuzzleWorkspace.loadReviewFile")(
     function* loadReviewFile() {
       const raw = yield* readOptionalText(reviewsPath);
@@ -276,6 +295,7 @@ const make = Effect.fnUntraced(function* makeWorkspace(
   return {
     promptsDir,
     loadLexicon,
+    loadAnswerLexicon,
     loadReviewFile,
     loadManifest,
     writeManifest,

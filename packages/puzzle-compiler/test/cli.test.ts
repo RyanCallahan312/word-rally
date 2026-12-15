@@ -34,6 +34,11 @@ it.effect(
           "../data/denylist.txt"
         );
 
+        const realEnable1Path = path.resolve(
+          import.meta.dirname,
+          "../data/enable1.txt"
+        );
+
         yield* fs.makeDirectory(dataDir, { recursive: true });
         yield* fs.writeFileString(
           path.join(dataDir, "words.txt"),
@@ -42,6 +47,10 @@ it.effect(
         yield* fs.writeFileString(
           path.join(dataDir, "denylist.txt"),
           yield* fs.readFileString(realDenylistPath)
+        );
+        yield* fs.writeFileString(
+          path.join(dataDir, "enable1.txt"),
+          yield* fs.readFileString(realEnable1Path)
         );
 
         const workspaceLayer = PuzzleWorkspace.layer(
@@ -89,6 +98,7 @@ it.effect(
         const customOut = path.join(tmpDir, "custom", "catalog.ts");
         yield* run(["compile", "--per-level", "5", "--out", customOut]);
         const emitted = yield* fs.readFileString(customOut);
+        assert.ok(emitted.includes('import { make } from "#puzzle/rack";'));
         assert.ok(emitted.includes("export const catalog = ["));
 
         const outEntries = yield* fs.readDirectory(path.dirname(customOut));

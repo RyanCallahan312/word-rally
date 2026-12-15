@@ -61,13 +61,23 @@ export const typeWord = (
 ) => {
   const letters = Iterable.filter(Str.toUpperCase(value), isLetter);
 
+  const playable = (tile: Pick<TileData, "id" | "face">) =>
+    pipe(
+      tiles,
+      Arr.some((candidate) => candidate.id === tile.id && !candidate.decoy)
+    );
+
   const pick = (picked: DraftData["picked"], face: string) => {
-    const matches = (wanted: string) => (tile: Pick<TileData, "id" | "face">) =>
-      tile.face === wanted && !isPicked(picked, tile.id);
+    const matches =
+      (wanted: string) => (tile: Pick<TileData, "id" | "face" | "decoy">) =>
+        !tile.decoy && tile.face === wanted && !isPicked(picked, tile.id);
 
     // Invariant: preserve tapped tile identities across reveals and edits.
     return Arr.get(draft.picked, picked.length).pipe(
-      Option.filter(matches(face)),
+      Option.filter(
+        (tile) =>
+          tile.face === face && !isPicked(picked, tile.id) && playable(tile)
+      ),
       Option.orElse(() => Arr.findFirst(tiles, matches(face))),
       Option.orElse(() => Arr.findFirst(tiles, matches("?"))),
       Option.match({

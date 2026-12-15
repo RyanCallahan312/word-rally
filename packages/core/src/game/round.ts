@@ -83,6 +83,7 @@ export const round = {
   finds: Discoveries,
   score: Schema.Int,
   target: Schema.Int,
+  revealed: Schema.optionalKey(Schema.Boolean),
 };
 
 export const Standings = Schema.TaggedStruct("Standings", standings);
@@ -121,9 +122,32 @@ const includesDiscoveries =
       : level > 1 && priorFinds >= 1 && priorPoints >= 3 * priorFinds;
   };
 
+export const allFound = (
+  puzzle: Pick<PuzzleData, "answers">,
+  finds: typeof Discoveries.Type
+) => {
+  const found = new Set(pipe(finds, Arr.map(Struct.get("word"))));
+
+  return pipe(
+    puzzle.answers,
+    Arr.every((word) => found.has(word))
+  );
+};
+
+const isAccepted = (
+  puzzle: Pick<PuzzleData, "answers" | "extras">,
+  word: string
+) =>
+  Arr.contains(puzzle.answers, word) ||
+  (puzzle.extras !== undefined && Arr.contains(puzzle.extras, word));
+
 export const validCredit = Schema.makeFilter<SavedRound>(
   ({ players, total, score, finds, puzzle }) => {
-    const names = pipe(players, Arr.map(Struct.get("name")));
+    const names = new Set(pipe(players, Arr.map(Struct.get("name"))));
+
+    const accepted = new Set(
+      puzzle.extras ? [...puzzle.answers, ...puzzle.extras] : puzzle.answers
+    );
 
     const visible = pipe(
       puzzle.tiles,
@@ -137,8 +161,8 @@ export const validCredit = Schema.makeFilter<SavedRound>(
         finds,
         Arr.every(
           ({ word, finder }) =>
-            Arr.contains(puzzle.answers, word) &&
-            Arr.contains(names, finder) &&
+            accepted.has(word) &&
+            names.has(finder) &&
             Option.isSome(matchTiles(visible, word))
         )
       ) &&
@@ -149,11 +173,12 @@ export const validCredit = Schema.makeFilter<SavedRound>(
 );
 
 export const validBoard = Schema.makeFilter<SavedRound>(
-  ({ puzzle, deck, target: goal, start, end }) =>
+  ({ puzzle, deck, target: goal, start, end, revealed }) =>
     pipe(
       deck,
       Arr.every((next) => next.level > puzzle.level)
     ) &&
+    (!revealed || !pipe(puzzle.tiles, Arr.some(Struct.get("hidden")))) &&
     goal === target(puzzle.answers, puzzle.percent) &&
     end - start === puzzle.seconds * 1000,
   {
@@ -280,8 +305,15 @@ export const nextWake = ({
   puzzle,
   start,
   end,
-}: Pick<typeof Round.Type, "puzzle" | "start" | "end">) =>
-  pipe(puzzle.tiles, Arr.some(Struct.get("hidden"))) ? (start + end) / 2 : end;
+  revealed,
+}: Pick<typeof Round.Type, "puzzle" | "start" | "end" | "revealed">) =>
+  !revealed &&
+  pipe(
+    puzzle.tiles,
+    Arr.some((tile) => tile.hidden || tile.decoy)
+  )
+    ? (start + end) / 2
+    : end;
 
 export const discover = (
   game: typeof Standings.Type,
@@ -292,7 +324,7 @@ export const discover = (
   const word = pipe(input, Str.trim, Str.toUpperCase);
   const { puzzle } = board;
 
-  const selected = Arr.contains(puzzle.answers, word)
+  const selected = isAccepted(puzzle, word)
     ? matchTiles(puzzle.tiles, word)
     : Option.none();
 

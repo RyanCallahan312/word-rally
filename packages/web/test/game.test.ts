@@ -282,3 +282,36 @@ it.effect(
         .toHaveText("Reconnecting…");
     })
 );
+
+it.effect(
+  "marks revealed decoys on the phone rack as disabled decoy tiles and ignores them when typing",
+  () =>
+    Effect.gen(function* phoneDecoy() {
+      const phone = yield* HtmlScene.make(Game, { ...props, restore: true });
+      const base = board();
+
+      const revealedDecoyBoard = Signal.Board({
+        code: base.code,
+        player: base.player,
+        time: 0,
+        board: Snapshot.make({
+          ...base.board,
+          decoys: 1,
+          tiles: [
+            { id: 0, face: "P", value: 3, decoy: false },
+            { id: 1, face: "A", value: 1, decoy: false },
+            { id: 2, face: "N", value: 1, decoy: false },
+            { id: 3, face: "X", value: 8, decoy: true },
+          ],
+        }),
+      });
+
+      phone
+        .loaded("room", revealedDecoyBoard)
+        .expect(HtmlLocator.role("button", { name: "X · Decoy" }))
+        .toBeDisabled()
+        .type(HtmlLocator.label("Your guess"), "PAX")
+        .expect(HtmlLocator.label("Your guess"))
+        .toHaveValue("PA");
+    })
+);

@@ -4,6 +4,7 @@ import { Array as Arr, DateTime, Schema, Struct, pipe } from "effect";
 import {
   Round,
   Standings,
+  allFound,
   award,
   begin,
   canAdvance,
@@ -174,6 +175,7 @@ export const Campaign = Machine.make({
             return select.update({
               Playing: {
                 ...state,
+                revealed: true,
                 puzzle: { ...state.puzzle, tiles: reveal(state.puzzle.tiles) },
               },
             });
@@ -200,7 +202,7 @@ export const Campaign = Machine.make({
               return select.stay();
             }
 
-            if (found.board.finds.length === state.puzzle.answers.length) {
+            if (allFound(state.puzzle, found.board.finds)) {
               enqueue.raise(Internal.Finish());
             }
 

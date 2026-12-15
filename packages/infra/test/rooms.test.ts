@@ -633,7 +633,7 @@ it.effect("scores a simultaneous discovery once across reconnect", () =>
     );
 
     const restored = yield* Schema.decodeEffect(Room)(saved);
-    assert.equal(alarmFor(restored), 78_000);
+    assert.equal(alarmFor(restored), 40_500);
 
     const resumed = reserve(
       restored,

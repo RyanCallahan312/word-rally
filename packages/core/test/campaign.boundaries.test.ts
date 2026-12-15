@@ -198,8 +198,24 @@ it.effect(
 
       assert.equal(scored.outcome, "Scored");
       assert.equal(scored.state.total, 11);
-      assert.equal(Game.deadline(scored.state), 63_000);
+      assert.equal(Game.deadline(scored.state), 33_000);
       assert.equal(Game.snapshot(scored.state, 5, open).tiles[4]?.face, "U");
+      assert.equal(Game.snapshot(scored.state, 5, open).tiles[7]?.decoy, false);
+
+      const mid = yield* Game.advance(
+        scored.state,
+        DateTime.makeUnsafe(33_000)
+      );
+
+      assert.equal(Game.deadline(mid), 63_000);
+      assert.equal(
+        Game.snapshot(mid, 6, DateTime.makeUnsafe(33_000)).tiles[7]?.decoy,
+        true
+      );
+      assert.equal(
+        Game.snapshot(mid, 6, DateTime.makeUnsafe(33_000)).tiles[8]?.decoy,
+        true
+      );
     })
 );
 
@@ -238,6 +254,7 @@ it.effect("rejects damaged persisted state before resuming the game", () =>
       { ...game, phase: "Unknown" },
       { ...game, phase: "Results" },
       { ...game, phase: "Countdown" },
+      { ...game, revealed: true },
       { ...revealed, phase: "Countdown" },
       { ...perfect, phase: "Playing" },
       { ...cleared, phase: "Final" },

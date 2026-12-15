@@ -1,7 +1,5 @@
 import {
   Array as Arr,
-  HashSet,
-  Iterable,
   Option,
   Order,
   Schema,
@@ -97,33 +95,42 @@ const Board = Schema.Struct({
   ),
   tiles: Schema.Array(Piece),
   answers: Schema.UniqueArray(Answer).check(Schema.isBetweenLength(6, 16)),
+  extras: Schema.optionalKey(Schema.UniqueArray(Answer)),
   ...Struct.pick(Difficulty.fields, ["seconds", "percent"]),
 });
 
-const chooseTile = (
-  tiles: readonly PieceData[],
-  used: readonly number[],
-  letter: string
-) => {
-  const available = (tile: PieceData, i: number) =>
-    tile.face === letter && !Arr.contains(used, i);
+export const matchTiles = (tiles: readonly PieceData[], word: string) => {
+  const used: number[] = [];
+  const taken = new Uint8Array(tiles.length);
 
-  return Arr.findFirstIndex(
-    tiles,
-    (tile, i) => !tile.hidden && available(tile, i)
-  ).pipe(Option.orElse(() => Arr.findFirstIndex(tiles, available)));
-};
+  for (const letter of word) {
+    let picked = -1;
 
-export const matchTiles = (tiles: readonly PieceData[], word: string) =>
-  Option.gen(function* select() {
-    let used = Arr.empty<number>();
+    for (let j = 0; j < tiles.length; j += 1) {
+      const tile = tiles[j];
 
-    for (const letter of word) {
-      used = Arr.append(used, yield* chooseTile(tiles, used, letter));
+      if (tile && !taken[j] && tile.face === letter) {
+        if (!tile.hidden) {
+          picked = j;
+          break;
+        }
+
+        if (picked === -1) {
+          picked = j;
+        }
+      }
     }
 
-    return used;
-  });
+    if (picked === -1) {
+      return Option.none<readonly number[]>();
+    }
+
+    taken[picked] = 1;
+    used.push(picked);
+  }
+
+  return Option.some<readonly number[]>(used);
+};
 
 const matchesDifficulty = ({
   tiles,
@@ -145,28 +152,110 @@ const matchesDifficulty = ({
     );
   });
 
-const coversRack = ({ tiles, answers }: typeof Board.Type) => {
-  const matches = pipe(
-    answers,
-    Iterable.map((word) => matchTiles(tiles, word)),
-    Option.all
-  );
+const letterCode = (letter: string, index = 0) =>
+  (letter.codePointAt(index) ?? 0) - 65;
 
-  if (Option.isNone(matches)) {
+const tallyRack = (tiles: readonly PieceData[]) => {
+  const playable = new Uint8Array(26);
+  const decoys = new Uint8Array(26);
+
+  for (const tile of tiles) {
+    const code = letterCode(tile.face);
+
+    if (code < 0 || code >= 26 || (tile.decoy && tile.hidden)) {
+      return Option.none<{
+        readonly playable: Uint8Array;
+        readonly decoys: Uint8Array;
+      }>();
+    }
+
+    if (tile.decoy) {
+      decoys[code] = 1;
+    } else {
+      playable[code] = (playable[code] ?? 0) + 1;
+    }
+  }
+
+  // Invariant: A decoy letter cannot also be a playable tile since answers never use decoys.
+  for (let c = 0; c < 26; c += 1) {
+    if (decoys[c] && playable[c]) {
+      return Option.none();
+    }
+  }
+
+  return Option.some({ playable, decoys });
+};
+
+const tallyAnswer = (
+  word: string,
+  playable: Uint8Array,
+  decoys: Uint8Array,
+  wordCounts: Uint8Array,
+  maxUsed: Uint8Array
+) => {
+  wordCounts.fill(0);
+
+  for (let i = 0; i < word.length; i += 1) {
+    const code = letterCode(word, i);
+
+    if (code < 0 || code >= 26 || decoys[code]) {
+      return false;
+    }
+
+    const next = (wordCounts[code] ?? 0) + 1;
+
+    if (next > (playable[code] ?? 0)) {
+      return false;
+    }
+
+    wordCounts[code] = next;
+
+    if (next > (maxUsed[code] ?? 0)) {
+      maxUsed[code] = next;
+    }
+  }
+
+  return true;
+};
+
+const coversRack = ({ tiles, answers, extras }: typeof Board.Type) => {
+  const rack = tallyRack(tiles);
+
+  if (Option.isNone(rack)) {
     return false;
   }
 
-  const used = HashSet.fromIterable(Arr.flatten(matches.value));
-  const letters = Arr.join(answers, "");
+  const { playable, decoys } = rack.value;
+  const maxUsed = new Uint8Array(26);
+  const wordCounts = new Uint8Array(26);
 
-  return pipe(
-    tiles,
-    Arr.every((tile, i) =>
-      tile.decoy
-        ? !tile.hidden && !Str.includes(letters, tile.face)
-        : HashSet.has(used, i)
-    )
-  );
+  for (const word of answers) {
+    if (!tallyAnswer(word, playable, decoys, wordCounts, maxUsed)) {
+      return false;
+    }
+  }
+
+  for (let c = 0; c < 26; c += 1) {
+    if (maxUsed[c] !== playable[c]) {
+      return false;
+    }
+  }
+
+  if (extras) {
+    const boardWords = new Set(answers);
+    const extraUsed = new Uint8Array(26);
+
+    for (const word of extras) {
+      if (
+        boardWords.has(word) ||
+        !tallyAnswer(word, playable, decoys, wordCounts, extraUsed)
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 };
 
 // Why: A restored rack can have fewer hidden tiles after a discovery or midpoint.
@@ -192,16 +281,27 @@ export const Puzzle = RoundPuzzle.check(
 
 export type PuzzleData = typeof Puzzle.Type;
 
+const parseWords = (words: string) =>
+  pipe(
+    words,
+    Str.trim,
+    Str.toUpperCase,
+    Str.split(/\s+/u),
+    Arr.sortWith(Str.length, Order.Number)
+  );
+
 export const make = (
   level: number,
   rack: string,
   decoys: string,
   hidden: readonly number[],
-  words: string
+  words: string,
+  extras?: string
 ) => {
   const rule = Option.getOrUndefined(difficulty(level));
+  const extraText = extras ? Str.trim(extras) : "";
 
-  return Puzzle.make({
+  const base = {
     level,
     seconds: rule?.seconds ?? 0,
     percent: rule?.percent ?? 0,
@@ -214,14 +314,12 @@ export const make = (
         hidden: Arr.contains(hidden, i),
       }))
     ),
-    answers: pipe(
-      words,
-      Str.trim,
-      Str.toUpperCase,
-      Str.split(/\s+/u),
-      Arr.sortWith(Str.length, Order.Number)
-    ),
-  });
+    answers: parseWords(words),
+  };
+
+  return Puzzle.make(
+    extraText ? { ...base, extras: parseWords(extraText) } : base
+  );
 };
 
 export const reveal = (tiles: readonly PieceData[], used?: readonly number[]) =>
@@ -234,13 +332,17 @@ export const reveal = (tiles: readonly PieceData[], used?: readonly number[]) =>
     )
   );
 
-export const project = (tiles: readonly PieceData[], finished: boolean) =>
+export const project = (
+  tiles: readonly PieceData[],
+  finished: boolean,
+  revealed = finished
+) =>
   pipe(
     tiles,
     Arr.map(({ face, hidden, decoy }, id) => ({
       id,
       face: hidden && !finished ? "?" : face,
       value: hidden && !finished ? null : points(face),
-      decoy: finished && decoy,
+      decoy: (finished || revealed) && decoy,
     }))
   );

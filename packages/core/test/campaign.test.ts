@@ -101,7 +101,11 @@ it.effect("scores the worked round, including a tie and an exact target", () =>
     const win = yield* submit(game, "plant");
     assert.equal(win.points, 7);
     assert.equal(view(win.state).tiles[2]?.face, "A");
-    assert.equal(Game.deadline(win.state), 78_000);
+    assert.equal(view(win.state).tiles[4]?.decoy, false);
+    assert.equal(Game.deadline(win.state), 40_500);
+    const mid = yield* Game.advance(win.state, at(40_500));
+    assert.equal(view(mid).tiles[4]?.decoy, true);
+    assert.equal(Game.deadline(mid), 78_000);
     const tie = yield* submit(win.state, "PLANT", 3000, "Jay");
     assert.equal(tie.outcome, "Already found");
     assert.equal(tie.finder, "June");
@@ -124,10 +128,11 @@ it.effect("reconciles a missed wake, loss, replay and stale alarm", () =>
     const playing = yield* Game.advance(game, at(40_499));
     assert.equal(Game.deadline(playing), 40_500);
     assert.equal(view(playing).tiles[2]?.face, "?");
-    assert.equal(
-      view(yield* Game.advance(playing, at(40_500))).tiles[2]?.face,
-      "A"
-    );
+    assert.equal(view(playing).tiles[4]?.decoy, false);
+    const revealed = yield* Game.advance(playing, at(40_500));
+    assert.equal(view(revealed).tiles[2]?.face, "A");
+    assert.equal(view(revealed).tiles[4]?.decoy, true);
+    assert.equal(Game.deadline(revealed), 78_000);
     const loss = yield* Game.advance(game, at(78_000));
     assert.equal(loss.phase, "Final");
 
@@ -214,7 +219,69 @@ it.effect("finishes all five perfect boards early with cumulative credit", () =>
   })
 );
 
-it("provides fifty distinct validated racks per level with 4+ letter answers across 5-9 letter words", () => {
+it.effect(
+  "scores valid Scrabble extra words without showing unfound extras or ending early",
+  () =>
+    Effect.gen(function* scrabbleExtras() {
+      const bonusDeck = [
+        make(
+          3,
+          "TPALXEN",
+          "X",
+          [2],
+          "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET",
+          "APE ATE EAT PAT PET TAP TEA TAE"
+        ),
+      ];
+
+      let game = (yield* Game.decide(initial, null, start, at(0), bonusDeck))
+        .state;
+
+      // Extra words do not appear as empty board slots or inflate the target.
+      const opened = yield* Game.advance(game, at(3000));
+      assert.equal(view(opened).slots.length, 10);
+      assert.equal(view(opened).target, 25);
+
+      // Guessing a valid Scrabble extra word scores points, reveals hidden tiles, and appears on the board.
+      const extraHit = yield* submit(opened, "tae");
+      assert.equal(extraHit.outcome, "Scored");
+      assert.equal(extraHit.points, 3);
+      assert.equal(view(extraHit.state).tiles[2]?.face, "A");
+      assert.equal(view(extraHit.state).slots.length, 11);
+      assert.deepEqual(view(extraHit.state).slots.at(-1), {
+        finder: "June",
+        length: 3,
+        word: "TAE",
+        points: 3,
+      });
+
+      const dupExtra = yield* submit(extraHit.state, "TAE", 3000, "Jay");
+      assert.equal(dupExtra.outcome, "Already found");
+      assert.equal(dupExtra.finder, "June");
+
+      // Decoy words remain rejected even when they are valid Scrabble words.
+      const decoyMiss = yield* submit(extraHit.state, "AXE");
+      assert.equal(decoyMiss.outcome, "Outside puzzle");
+
+      // Finding all main board answers after finding an extra word finishes the round cleanly.
+      game = extraHit.state;
+      const [puzzle] = bonusDeck;
+      assert.ok(puzzle);
+
+      for (const word of puzzle.answers.slice(0, -1)) {
+        game = (yield* submit(game, word)).state;
+        assert.equal(game.phase, "Playing");
+      }
+
+      const last = puzzle.answers.at(-1);
+      assert.ok(last);
+      const finished = (yield* submit(game, last)).state;
+      assert.equal(finished.phase, "Final");
+      assert.equal(view(finished).slots.length, 11);
+    })
+);
+
+it("provides fifty distinct validated racks per level with popular 4+ letter board answers and 3-9 letter Scrabble extras", () => {
   assert.equal(catalog.length, 250);
   assert.deepEqual(
     catalog.slice(0, 5).map((p) => p.level),
@@ -224,6 +291,7 @@ it("provides fifty distinct validated racks per level with 4+ letter answers acr
 
   const playableLengths = new Map<number, number>();
   const globalPlayable = new Set<string>();
+  let threeLetterExtras = 0;
 
   for (let level = 1; level <= 5; level += 1) {
     const levelPuzzles = catalog.filter((p) => p.level === level);
@@ -247,11 +315,40 @@ it("provides fifty distinct validated racks per level with 4+ letter answers acr
     for (const puzzle of levelPuzzles) {
       assert.ok(puzzle.answers.length >= 8 && puzzle.answers.length <= 16);
       assert.ok(puzzle.answers.every((word) => word.length >= 4));
+      assert.ok(puzzle.extras && puzzle.extras.length > 0);
+      assert.ok(
+        puzzle.extras.every((word) => word.length >= 3 && word.length <= 9)
+      );
+
+      threeLetterExtras += puzzle.extras.filter(
+        (word) => word.length === 3
+      ).length;
 
       const playable = puzzle.tiles.filter((tile) => !tile.decoy).length;
       playableLengths.set(playable, (playableLengths.get(playable) ?? 0) + 1);
     }
   }
+
+  assert.ok(threeLetterExtras > 0);
+
+  const [lead, , levelThree] = catalog;
+  assert.ok(lead && levelThree);
+  assert.ok(lead.answers.includes("THREAD"));
+  assert.ok(lead.answers.includes("HEAR"));
+  assert.ok(lead.extras?.includes("ARE"));
+  assert.ok(lead.extras?.includes("DAH"));
+
+  const decoys = levelThree.tiles
+    .filter((tile) => tile.decoy)
+    .map((tile) => tile.face);
+
+  assert.ok(decoys.length > 0);
+  const levelThreeExtras = levelThree.extras ?? [];
+  const allLevelThree = [...levelThree.answers, ...levelThreeExtras];
+
+  assert.ok(
+    allLevelThree.every((word) => decoys.every((face) => !word.includes(face)))
+  );
 
   for (const length of [5, 6, 7, 8, 9]) {
     assert.ok(

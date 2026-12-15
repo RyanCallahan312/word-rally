@@ -345,7 +345,7 @@ it.effect(
         { rel: "prefetch", href: "/theme-64-fg1.webp", as: "image" },
         { rel: "prefetch", href: "/theme-64-fg2.webp", as: "image" },
         { rel: "prefetch", href: "/theme-37.css", as: "style" },
-        { rel: "modulepreload", href: "/sculpture.js", as: undefined },
+        { rel: "prefetch", href: "/sculpture.js", as: "script" },
       ]);
 
       host.loaded(

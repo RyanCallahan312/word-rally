@@ -1,5 +1,3 @@
-import { Iterable, Number as Num, Option, Record, pipe } from "effect";
-
 const groups = [
   [1, "AEILNORSTU"],
   [2, "DG"],
@@ -10,22 +8,38 @@ const groups = [
   [10, "QZ"],
 ] as const;
 
-const values = pipe(
-  groups,
-  Iterable.flatMap(([value, letters]) =>
-    pipe(
-      letters,
-      Iterable.map((letter) => [letter, value] as const)
-    )
-  ),
-  Record.fromEntries
-);
+const scores = new Uint8Array(26);
 
-const letterValue = (letter: string) =>
-  Option.getOrElse(Record.get(values, letter), () => 0);
+for (const [value, letters] of groups) {
+  for (let i = 0; i < letters.length; i += 1) {
+    const code = (letters.codePointAt(i) ?? 0) - 65;
 
-export const points = (word: string) =>
-  pipe(word, Iterable.map(letterValue), Num.sumAll);
+    if (code >= 0 && code < 26) {
+      scores[code] = value;
+    }
+  }
+}
 
-export const target = (words: readonly string[], percent: number) =>
-  Math.ceil((pipe(words, Iterable.map(points), Num.sumAll) * percent) / 100);
+export const points = (word: string) => {
+  let sum = 0;
+
+  for (let i = 0; i < word.length; i += 1) {
+    const code = (word.codePointAt(i) ?? 0) - 65;
+
+    if (code >= 0 && code < 26) {
+      sum += scores[code] ?? 0;
+    }
+  }
+
+  return sum;
+};
+
+export const target = (words: readonly string[], percent: number) => {
+  let sum = 0;
+
+  for (const word of words) {
+    sum += points(word);
+  }
+
+  return Math.ceil((sum * percent) / 100);
+};

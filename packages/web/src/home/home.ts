@@ -43,7 +43,7 @@ const how = <Msg>(h: Html.H<Msg>, actions: HomeActions<Msg>) =>
           "The first finder scores for everyone. Reach the target in all five levels to win."
         ),
         h.li(
-          "Watch for decoys. A ? reveals itself halfway through or when you solve a word that needs it."
+          "Watch for decoys. Halfway through, any ? tiles and decoys reveal themselves—and solving a word that needs a ? reveals it early."
         )
       ),
       Button(h, { onPress: actions.Help() }).class("primary").children("Got it")

@@ -78,7 +78,7 @@ const expectedTiles = (
       id,
       face: visible ? face : "?",
       value: visible ? wordValue(face) : null,
-      decoy: finished && decoy,
+      decoy: (finished || halfway) && decoy,
     };
   });
 
@@ -193,8 +193,13 @@ const campaign = Effect.fnUntraced(function* campaign(
         })
       );
       const midpoint = (start + end) / 2;
-      const tiles = expectedTiles(puzzle, finds(), now >= midpoint, finished);
-      const waiting = tiles.some(({ face }) => face === "?");
+      const halfway = now >= midpoint;
+      const tiles = expectedTiles(puzzle, finds(), halfway, finished);
+      const hasDecoy = puzzle.tiles.some(({ decoy }) => decoy);
+
+      const waiting =
+        !halfway && (tiles.some(({ face }) => face === "?") || hasDecoy);
+
       assert.deepEqual(board.tiles, tiles);
       assert.equal(
         board.decoys,

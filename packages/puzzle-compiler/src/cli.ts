@@ -19,10 +19,20 @@ import {
   InvalidCompiledPuzzleError,
   PositiveInt,
   QuotaShortfallError,
+  ReviewVerdict,
   WorkspacePaths,
 } from "#schema";
-import type { CatalogSummaryData } from "#schema";
-import { generateCandidates, toCorePuzzle } from "#solver";
+import type {
+  CandidateSpecData,
+  CatalogSummaryData,
+  ReviewFileData,
+} from "#schema";
+import {
+  attachExtras,
+  generateCandidates,
+  popularizeAnswers,
+  toCorePuzzle,
+} from "#solver";
 import { PuzzleWorkspace } from "#workspace";
 
 const perLevelFlag = Flag.Int("per-level").pipe(
@@ -91,6 +101,58 @@ const formatSummary = (label: string, summary: CatalogSummaryData): string => {
     `  answers:   ${String(summary.minAnswers)}..${String(summary.maxAnswers)} words (min word length ${String(summary.minWordLength)})`,
   ].join("\n");
 };
+
+const removedFor = (
+  reviewFile: ReviewFileData,
+  id: string
+): ReadonlySet<string> | undefined => {
+  const verdict = reviewFile.verdicts[id];
+
+  return verdict && ReviewVerdict.guards.trim(verdict)
+    ? new Set(verdict.removeWords)
+    : undefined;
+};
+
+const prepareCandidates = Effect.fn("PuzzleCompiler.prepareCandidates")(
+  function* prepareCandidates(
+    candidates: readonly CandidateSpecData[],
+    reviewFile: ReviewFileData
+  ) {
+    const workspace = yield* PuzzleWorkspace;
+    const rootIndex = yield* workspace.loadLexicon();
+
+    return candidates.map((spec) =>
+      popularizeAnswers(spec, rootIndex, removedFor(reviewFile, spec.id))
+    );
+  }
+);
+
+const enrichWithExtras = Effect.fn("PuzzleCompiler.enrichWithExtras")(
+  function* enrichWithExtras(selected: readonly CandidateSpecData[]) {
+    const workspace = yield* PuzzleWorkspace;
+    const answerIndex = yield* workspace.loadAnswerLexicon();
+
+    if (Option.isNone(answerIndex)) {
+      return selected;
+    }
+
+    const enriched: CandidateSpecData[] = [];
+
+    for (const spec of selected) {
+      const next = attachExtras(spec, answerIndex.value);
+
+      if (Option.isNone(next)) {
+        return yield* new InvalidCompiledPuzzleError({
+          candidateId: spec.id,
+        });
+      }
+
+      enriched.push(next.value);
+    }
+
+    return enriched;
+  }
+);
 
 const ensureManifest = Effect.fn("PuzzleCompiler.ensureManifest")(
   function* ensureManifest(
@@ -197,16 +259,30 @@ const statsCommand = Command.make(
       const manifest = yield* ensureManifest(perLevel, reserve, seed, false);
       const reviewFile = yield* workspace.loadReviewFile();
 
-      const outcome = applyReview(manifest.candidates, reviewFile, {
+      const prepared = yield* prepareCandidates(
+        manifest.candidates,
+        reviewFile
+      );
+
+      const outcome = applyReview(prepared, reviewFile, {
         perLevel,
         strictReview,
       });
 
-      const summary = summarizePuzzles(outcome.selected);
+      const answerIndex = yield* workspace.loadAnswerLexicon();
+      const selected = yield* enrichWithExtras(outcome.selected);
+      const summary = summarizePuzzles(selected);
+
+      const answerLine = Option.match(answerIndex, {
+        onNone: () => "Answer lexicon: using root lexicon",
+        onSome: (answers) =>
+          `Answer lexicon: ${String(answers.entries.length)} words (3..9 letters)`,
+      });
 
       yield* Console.log(
         [
           `Lexicon: ${String(index.entries.length)} words (4..9 letters)`,
+          answerLine,
           `Candidate pool: ${String(manifest.candidates.length)} puzzles`,
           `Reviews loaded: ${String(Object.keys(reviewFile.verdicts).length)} verdicts`,
           formatSummary("Compiled selection", summary),
@@ -233,7 +309,12 @@ const compileCommand = Command.make(
       const manifest = yield* ensureManifest(perLevel, reserve, seed, false);
       const reviewFile = yield* workspace.loadReviewFile();
 
-      const outcome = applyReview(manifest.candidates, reviewFile, {
+      const prepared = yield* prepareCandidates(
+        manifest.candidates,
+        reviewFile
+      );
+
+      const outcome = applyReview(prepared, reviewFile, {
         perLevel,
         strictReview,
       });
@@ -244,7 +325,9 @@ const compileCommand = Command.make(
         });
       }
 
-      for (const spec of outcome.selected) {
+      const selected = yield* enrichWithExtras(outcome.selected);
+
+      for (const spec of selected) {
         if (Option.isNone(toCorePuzzle(spec))) {
           return yield* new InvalidCompiledPuzzleError({
             candidateId: spec.id,
@@ -252,10 +335,10 @@ const compileCommand = Command.make(
         }
       }
 
-      const summary = summarizePuzzles(outcome.selected);
+      const summary = summarizePuzzles(selected);
 
       if (!dryRun) {
-        const source = emitCatalogSource(outcome.selected);
+        const source = emitCatalogSource(selected);
         const destination = yield* workspace.writeCatalog(source, out);
         yield* Console.log(`Wrote ${destination}`);
       }

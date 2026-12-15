@@ -17,6 +17,7 @@ import { Campaign, Events } from "#game/lifecycle";
 import {
   Round,
   Standings,
+  allFound,
   award,
   canAdvance,
   credit,
@@ -128,17 +129,15 @@ export const GameState = Schema.Union([
   phase("Countdown")
     .check(
       Schema.makeFilter(
-        ({ finds, puzzle }) =>
-          Arr.isReadonlyArrayEmpty(finds) && Schema.is(Puzzle)(puzzle)
+        ({ finds, puzzle, revealed }) =>
+          !revealed &&
+          Arr.isReadonlyArrayEmpty(finds) &&
+          Schema.is(Puzzle)(puzzle)
       )
     )
     .pipe(restoreThemes),
   phase("Playing")
-    .check(
-      Schema.makeFilter(
-        ({ finds, puzzle }) => finds.length < puzzle.answers.length
-      )
-    )
+    .check(Schema.makeFilter(({ finds, puzzle }) => !allFound(puzzle, finds)))
     .pipe(restoreThemes),
   phase("Results").check(Schema.makeFilter(canAdvance)).pipe(restoreThemes),
   phase("Final")
@@ -304,7 +303,9 @@ const slots = (game: Active, finished: boolean) => {
     finder,
   ]);
 
-  return pipe(
+  const boardWords = new Set(game.puzzle.answers);
+
+  const main = pipe(
     game.puzzle.answers,
     Arr.map((word) => {
       const finder = Option.getOrNull(Record.get(finders, word));
@@ -318,6 +319,19 @@ const slots = (game: Active, finished: boolean) => {
       };
     })
   );
+
+  const bonus = pipe(
+    game.finds,
+    Arr.filter(({ word }) => !boardWords.has(word)),
+    Arr.map(({ word, finder }) => ({
+      finder,
+      length: word.length,
+      word,
+      points: points(word),
+    }))
+  );
+
+  return Arr.appendAll(main, bonus);
 };
 
 export const snapshot = (game: State, revision: number, now: DateTime.Utc) => {
@@ -359,7 +373,9 @@ export const snapshot = (game: State, revision: number, now: DateTime.Utc) => {
     level: game.puzzle.level,
     start: game.start,
     end: game.end,
-    tiles: hidden ? [] : project(game.puzzle.tiles, finished),
+    tiles: hidden
+      ? []
+      : project(game.puzzle.tiles, finished, Boolean(game.revealed)),
     slots: hidden ? [] : slots(game, finished),
     score: game.score,
     target: hidden ? 0 : game.target,

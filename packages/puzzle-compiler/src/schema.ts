@@ -9,7 +9,7 @@ export const NonNegativeInt = Schema.Int.check(
 export const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 export const AnswerWord = Schema.String.check(
-  Schema.isPattern(/^[A-Z]{4,9}$/u)
+  Schema.isPattern(/^[A-Z]{3,9}$/u)
 );
 
 export const RootWord = Schema.String.check(Schema.isPattern(/^[A-Z]{5,9}$/u));
@@ -49,22 +49,33 @@ export const CandidateSpec = Schema.Struct({
     Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 8 }))
   ),
   answers: Schema.UniqueArray(AnswerWord).check(Schema.isBetweenLength(8, 16)),
+  extras: Schema.optionalKey(Schema.UniqueArray(AnswerWord)),
   totalSubWords: Schema.Int.check(Schema.isGreaterThanOrEqualTo(8)),
   rootRank: NonNegativeInt,
 }).check(
   Schema.makeFilter(
-    (spec) =>
-      spec.rack === `${spec.root}${spec.decoys}` &&
-      Arr.contains(spec.answers, spec.root) &&
-      spec.totalSubWords >= spec.answers.length &&
-      pipe(
-        spec.hidden,
-        Arr.every((index) => index < spec.rack.length)
-      ) &&
-      Option.exists(
-        difficulty(spec.level),
-        (rule) => spec.hidden.length === rule.hidden
-      ),
+    (spec) => {
+      const answerSet = new Set(spec.answers);
+
+      return (
+        spec.rack === `${spec.root}${spec.decoys}` &&
+        answerSet.has(spec.root) &&
+        spec.totalSubWords >= spec.answers.length &&
+        (spec.extras === undefined ||
+          pipe(
+            spec.extras,
+            Arr.every((word) => !answerSet.has(word))
+          )) &&
+        pipe(
+          spec.hidden,
+          Arr.every((index) => index < spec.rack.length)
+        ) &&
+        Option.exists(
+          difficulty(spec.level),
+          (rule) => spec.hidden.length === rule.hidden
+        )
+      );
+    },
     {
       message:
         "Candidate rack, root coverage, sub-word count, and hidden indices must match level rules",

@@ -140,66 +140,74 @@ export const decoys = (count: number) =>
 const board = (h: UI, s: State, b: SnapshotData) => {
   const done = finished(b.phase);
   const left = Arr.countBy(b.slots, (slot) => !slot.finder);
+  const found = b.slots.length - left;
+  const dense = b.slots.length > 16;
 
-  return h.section.class(done ? "board done" : "board").children(
-    h.div
-      .class("stats")
-      .children(
-        h.h2(done ? resultTitle(b) : `Level ${b.level} / 5`),
-        progress(h, b),
-        done ? h.strong(`${b.total} total pts`) : clock(h, s, b)
-      ),
-    h.div.class("rack").children(
-      pipe(
-        b.tiles,
-        Arr.map((tile) =>
-          h.div
-            .key(String(tile.id))
-            .class(tile.decoy ? "tile decoy" : "tile")
-            .children(
-              tile.face,
-              h.small(tile.decoy ? "Decoy" : String(tile.value ?? "")),
-              hasDepth(b.theme) ? prism(h) : null
-            )
-        )
-      )
-    ),
-    h.div
-      .class("clue")
-      .children(
-        done
-          ? `${b.slots.length - left} of ${b.slots.length} found`
-          : `${decoys(b.decoys)} · ${left} word${left === 1 ? "" : "s"} left`
-      ),
-    h.div.class("slots").children(
-      pipe(
-        b.slots,
-        Arr.map((slot) =>
-          h.div
-            .class(slot.finder ? "slot found" : "slot")
-            .children(
-              h.b(slot.word ?? "–".repeat(slot.length)),
-              h.small(
-                slot.finder
-                  ? `${slot.finder} +${slot.points}`
-                  : clue(done, slot.length)
+  return h.section
+    .class(done ? "board done" : "board")
+    .style({
+      "--solved": String(found),
+      "--total": String(Math.max(1, b.slots.length)),
+    })
+    .children(
+      h.div
+        .class("stats")
+        .children(
+          h.h2(done ? resultTitle(b) : `Level ${b.level} / 5`),
+          progress(h, b),
+          done ? h.strong(`${b.total} total pts`) : clock(h, s, b)
+        ),
+      h.div.class("rack").children(
+        pipe(
+          b.tiles,
+          Arr.map((tile) =>
+            h.div
+              .key(String(tile.id))
+              .class(tile.decoy ? "tile decoy" : "tile")
+              .children(
+                tile.face,
+                h.small(tile.decoy ? "Decoy" : String(tile.value ?? "")),
+                hasDepth(b.theme) ? prism(h) : null
               )
-            )
+          )
         )
-      )
-    ),
-    done
-      ? h.div.class("results").children(
-          roster(h, b),
-          Button(h, {
-            props: { disabled: !canAct(s) },
-            onPress: final(b.phase) ? Msg.PlayAgain() : Msg.NextLevel(),
-          })
-            .class("primary")
-            .children(final(b.phase) ? "Play again" : "Next level →")
+      ),
+      h.div
+        .class("clue")
+        .children(
+          done
+            ? `${found} of ${b.slots.length} found`
+            : `${decoys(b.decoys)} · ${left} word${left === 1 ? "" : "s"} left`
+        ),
+      h.div.class(dense ? "slots dense" : "slots").children(
+        pipe(
+          b.slots,
+          Arr.map((slot) =>
+            h.div
+              .class(slot.finder ? "slot found" : "slot")
+              .children(
+                h.b(slot.word ?? "–".repeat(slot.length)),
+                h.small(
+                  slot.finder
+                    ? `${slot.finder} +${slot.points}`
+                    : clue(done, slot.length)
+                )
+              )
+          )
         )
-      : null
-  );
+      ),
+      done
+        ? h.div.class("results").children(
+            roster(h, b),
+            Button(h, {
+              props: { disabled: !canAct(s) },
+              onPress: final(b.phase) ? Msg.PlayAgain() : Msg.NextLevel(),
+            })
+              .class("primary")
+              .children(final(b.phase) ? "Play again" : "Next level →")
+          )
+        : null
+    );
 };
 
 export const display = Match.fn(

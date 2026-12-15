@@ -86,8 +86,9 @@ export const preloadHead = (model: State): readonly HtmlHead.Link[] => {
   if (candidates.some(hasSculpture)) {
     links.push(
       HtmlHead.link({
-        rel: "modulepreload",
+        rel: "prefetch",
         href: "/sculpture.js",
+        as: "script",
       })
     );
   }
