@@ -14,6 +14,7 @@
     "#*": {
       "types": "./src/*.ts",
       "bun": "./src/*.ts",
+      "development": "./src/*.ts",
       "default": "./dist/*.js"
     }
   },

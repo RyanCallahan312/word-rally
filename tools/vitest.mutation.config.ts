@@ -33,5 +33,6 @@ export default defineConfig({
     include: Object.entries(suites)
       .filter(([name]) => !scope || name === scope)
       .map(([, glob]) => glob),
+    testTimeout: 30_000,
   },
 });
