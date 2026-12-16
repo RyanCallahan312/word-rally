@@ -201,7 +201,7 @@ it.effect(
   "continues a pre-machine game with a departed finder and a partially revealed rack",
   () =>
     Effect.gen(function* resumePreviousVersion() {
-      // Compat: Serialized by 1ce51f6 after Kai found RICE and left the level-five board.
+      // Compat: Serialized by b209d66 after Kai found RICE and left the level-five board.
       const previous = `{
       "phase":"Playing","campaign":"day",
       "players":[
