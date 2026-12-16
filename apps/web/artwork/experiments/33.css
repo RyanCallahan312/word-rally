@@ -59,7 +59,7 @@ button:not(.link):enabled:hover {
   background: var(--cyan);
 }
 button:not(.link):enabled:active,
-button:not(.link):disabled {
+button:not(.link):disabled:not(.decoy) {
   background: var(--cream);
   transform: translate(2px, 2px);
   box-shadow: var(--recess);
@@ -356,6 +356,15 @@ header .link {
   transition:
     row-gap 0.24s,
     margin-top 0.24s;
+}
+@media (min-width: 891px) {
+  .board:has(.bonus) {
+    grid-template-columns: 23% 1fr 36%;
+  }
+  .board .clue:has(.bonus) {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
 }
 .board .stats {
   display: contents;

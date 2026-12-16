@@ -5,6 +5,7 @@
  *
  * ```ts
  * decide(game, "Ada", guess, now) // → first credit, even for a bonus word
+ * advance(game, start + 50_000) // → remaining faces and decoys visible in a 75s round
  * advance(game, end) // → results only with enough points and another board
  * decide(game, null, next, end) // → retains departed players’ credit
  * decide(game, null, setTheme, now) // → immediate selection; next deal draws without replacement
@@ -16,9 +17,9 @@
  * credit and reveal tiles, but only the last missing answer closes it early.
  * For every history, rebuild scores from first claims, including departed
  * players. The server clock runs before admission, so even a stale guess at
- * end can close a round. Countdown hides the board; midpoint exposes the
- * remaining faces and decoys. Finished boards show all answers but only
- * discovered bonuses, appended in discovery order.
+ * end can close a round. Countdown hides the board; two-thirds of the way
+ * through play, the remaining faces and decoys appear. Finished boards show
+ * all answers but only discovered bonuses, appended in discovery order.
  *
  * For every selection, the next deal consumes a private bag. Every permutation
  * is legal if it avoids repeating the active theme on refill. Check the saved
@@ -45,7 +46,7 @@
  *
  * The independent ledger and phase table derive views at each move, including
  * up to 36 monotone moves and restores. A paired wake on one unplayed rack
- * checks that skipping midpoint cannot change a finished view. Reveal flags have
+ * checks that skipping the reveal cannot change a finished view. Reveal flags have
  * no canonical form. Admission supplies nicknames: empty Leave and replies to
  * unknown departures have no specified success policy. Start requires an
  * online seat; NextLevel without one can stay in Results or deal the successor.
@@ -298,7 +299,7 @@ const ledgerStates = [
   "extra before last",
   "complete",
   "departed finder",
-  "midpoint",
+  "automatic reveal",
   "replay",
   "expired",
   "wait",
@@ -356,7 +357,7 @@ const recordView = (
   }
 
   if (s.phase === "Playing" && s.tiles.some((t) => t.decoy)) {
-    states.add("midpoint");
+    states.add("automatic reveal");
   }
 
   if (s.campaign !== "day") {
@@ -421,7 +422,7 @@ oracleProperty({
   owns: ["src/game/campaign.ts", "src/game/lifecycle.ts", "src/game/round.ts"],
   law: {
     statement:
-      "After every command, wake, expiry and restore, the receipt, deadline and wire view reflect the reconciled clock and only first claims by online players; bonuses score without completing answers.",
+      "After every command, wake, expiry and restore, the receipt, deadline and wire view reflect the reconciled clock and only first claims by online players; bonuses score without completing answers. At two-thirds of the playing time, all remaining hidden faces and decoys are revealed.",
     authority:
       "README Core and Properties and models; campaign.test.ts worked round and Scrabble extras; campaign.machine.test.ts phase, replay and role invariants.",
     limits:
@@ -482,7 +483,7 @@ oracleProperty({
       ),
       script(
         "masked",
-        ["hidden", "midpoint"],
+        ["hidden", "automatic reveal"],
         [
           start,
           hit("ANT", 2999),
@@ -491,11 +492,11 @@ oracleProperty({
           hit("TEN", 0, null),
           hit("ANT", 0, "Maß"),
           turn("SetTheme", "Ren"),
-          wake(37_499),
+          wake(49_999),
           restore,
           wake(1),
           restore,
-          hit("TEN", 37_499),
+          hit("TEN", 24_999),
           hit("NET", 1),
           restore,
         ],
@@ -2189,14 +2190,14 @@ const reconcile = (
   };
 };
 
-const wakeLaw = "late wake agrees with midpoint";
+const wakeLaw = "late wake agrees with scheduled reveal";
 
 oracleProperty({
   id: "campaign-wake",
   owns: ["src/game/campaign.ts", "src/game/lifecycle.ts", "src/game/round.ts"],
   law: {
     statement:
-      "In Campaign, a wake before start cannot open Countdown. A delayed wake from Countdown at or beyond end must yield the same finished snapshot and deadline as a midpoint wake followed by end, including after restore.",
+      "In Campaign, a wake before start cannot open Countdown. A delayed wake from Countdown at or beyond end must yield the same finished snapshot and deadline as a wake at the two-thirds reveal followed by end, including after restore.",
     authority:
       "README time reconciliation; campaign.machine.test.ts stale wake, machine identity and deadline agreement; campaign.test.ts deadline reconciliation.",
     limits:
@@ -2250,12 +2251,12 @@ oracleProperty({
     const when = time(end + late);
     const direct = reconcile(api, countdown, when);
 
-    const halfway = Effect.runSync(
-      engine.advance(countdown, time(end - board.seconds * 500))
+    const revealed = Effect.runSync(
+      engine.advance(countdown, time(end - (board.seconds * 1000) / 3))
     );
 
     observe("direct", direct);
-    observe("via midpoint", reconcile(api, decode(encode(halfway)), when));
+    observe("via reveal", reconcile(api, decode(encode(revealed)), when));
     observe("finished", {
       phase: direct.view.phase,
       tiles: direct.view.tiles,

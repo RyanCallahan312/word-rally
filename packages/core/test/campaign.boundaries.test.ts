@@ -98,7 +98,7 @@ it.effect(
         yield* countdown,
         round,
         departed.state,
-        yield* Game.advance(yield* countdown, DateTime.makeUnsafe(40_500)),
+        yield* Game.advance(yield* countdown, DateTime.makeUnsafe(53_000)),
         cleared,
         next.state,
         yield* Game.advance(round, end),
@@ -236,7 +236,7 @@ it.effect(
         saved,
         yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Json))(previous)
       );
-      assert.equal(Game.deadline(saved), 33_000);
+      assert.equal(Game.deadline(saved), 43_000);
 
       const tie = yield* Game.decide(
         saved,
@@ -258,22 +258,22 @@ it.effect(
 
       assert.equal(scored.outcome, "Scored");
       assert.equal(scored.state.total, 11);
-      assert.equal(Game.deadline(scored.state), 33_000);
+      assert.equal(Game.deadline(scored.state), 43_000);
       assert.equal(Game.snapshot(scored.state, 5, open).tiles[4]?.face, "U");
       assert.equal(Game.snapshot(scored.state, 5, open).tiles[7]?.decoy, false);
 
-      const mid = yield* Game.advance(
+      const revealed = yield* Game.advance(
         scored.state,
-        DateTime.makeUnsafe(33_000)
+        DateTime.makeUnsafe(43_000)
       );
 
-      assert.equal(Game.deadline(mid), 63_000);
+      assert.equal(Game.deadline(revealed), 63_000);
       assert.equal(
-        Game.snapshot(mid, 6, DateTime.makeUnsafe(33_000)).tiles[7]?.decoy,
+        Game.snapshot(revealed, 6, DateTime.makeUnsafe(43_000)).tiles[7]?.decoy,
         true
       );
       assert.equal(
-        Game.snapshot(mid, 6, DateTime.makeUnsafe(33_000)).tiles[8]?.decoy,
+        Game.snapshot(revealed, 6, DateTime.makeUnsafe(43_000)).tiles[8]?.decoy,
         true
       );
     })
@@ -292,7 +292,7 @@ it.effect("rejects damaged persisted state before resuming the game", () =>
 
     const revealed = yield* Game.advance(
       yield* countdown,
-      DateTime.makeUnsafe(40_500)
+      DateTime.makeUnsafe(53_000)
     );
 
     const [player] = game.players;

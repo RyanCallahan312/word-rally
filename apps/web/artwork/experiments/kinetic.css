@@ -319,7 +319,7 @@ header span::before {
   box-shadow: none;
   translate: 0 4px;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   color: #413c5b;
   background: #d2cce0;
   transform: translateZ(-10px) rotateX(-10deg);

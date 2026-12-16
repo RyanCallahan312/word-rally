@@ -187,7 +187,7 @@ header span {
     sans-serif;
 }
 /* Opacity below one flattens preserve-3d and puts the prism over the letter. */
-.rack .tile:disabled {
+.rack .tile:disabled:not(.decoy) {
   opacity: 1;
   translate: 0 3px;
 }

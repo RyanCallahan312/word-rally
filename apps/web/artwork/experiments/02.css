@@ -60,7 +60,7 @@ input {
   background: #efe2ff;
   box-shadow: 0 3px #a376e2;
 }
-button:disabled {
+button:disabled:not(.decoy) {
   background: #39244f;
   color: #ceb9db;
   border-color: #745b91;
@@ -214,7 +214,8 @@ input::placeholder {
   perspective: 800px;
 }
 .board .tile,
-.phone button.tile:enabled {
+.phone button.tile:enabled,
+.phone button.tile.decoy {
   border: 2px solid #f6fdff;
   color: #281047;
   background:
@@ -232,7 +233,7 @@ input::placeholder {
     0 0 22px #2df8fbae;
 }
 .tile.decoy,
-.phone button.tile.decoy:enabled {
+.phone button.tile.decoy {
   background: linear-gradient(#ffe1fb, #ff94e1 54%, #ff55ba 55%, #ff80cf);
   box-shadow:
     0 6px #b61984,
@@ -347,7 +348,7 @@ input::placeholder {
   margin-top: 0.25em;
   color: white;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   color: #b793d4;
   border: 2px dashed #9960bb;
   background: #231046;

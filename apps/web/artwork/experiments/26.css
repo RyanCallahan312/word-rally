@@ -369,7 +369,7 @@ input {
 .phone .tile:where(:nth-child(even):not(.decoy)) {
   background: #fff2d4;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   --top3d: #ccfff0;
   --bottom3d: #408f95;
   --right3d: #50b7aa;

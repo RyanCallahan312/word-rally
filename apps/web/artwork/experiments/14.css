@@ -65,7 +65,7 @@ button:not(.link):enabled:active {
     inset 0 1px 3px #fff9,
     0 1px #6b3715;
 }
-button:disabled {
+button:disabled:not(.decoy) {
   background: linear-gradient(#dfca98, #c4a66e);
   color: #61452e;
 }
@@ -473,7 +473,7 @@ header .link {
   border-radius: 6px;
   font-size: 1.63rem;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: #00382d;
   color: #accdbc;
   border: 1px solid #102516;

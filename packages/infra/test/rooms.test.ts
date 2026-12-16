@@ -595,7 +595,7 @@ it.layer(Digest.layerWebCrypto, { buildPerTest: true })((test) => {
         "socket-June",
       ]);
 
-      assert.equal(alarmFor(playing), 40_500);
+      assert.equal(alarmFor(playing), 53_000);
       const live = yield* SynchronizedRef.make<RoomData>(playing);
       const storage = journal();
 
@@ -637,7 +637,7 @@ it.layer(Digest.layerWebCrypto, { buildPerTest: true })((test) => {
       );
 
       const restored = yield* Schema.decodeEffect(Room)(saved);
-      assert.equal(alarmFor(restored), 40_500);
+      assert.equal(alarmFor(restored), 53_000);
 
       const resumed = reserve(
         restored,

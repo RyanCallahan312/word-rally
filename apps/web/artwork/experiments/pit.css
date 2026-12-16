@@ -228,7 +228,7 @@ input,
 .phone .stats {
   gap: 5px;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   box-shadow: inset 0 4px #0002;
   background: #d7cee0;
   color: #574f65;

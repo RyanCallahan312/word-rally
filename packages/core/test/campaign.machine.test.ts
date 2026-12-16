@@ -45,7 +45,7 @@ const deck = [
 
 const dealt = DateTime.makeUnsafe(0);
 const open = DateTime.makeUnsafe(3000);
-const halfway = DateTime.makeUnsafe(48_000);
+const revealAt = DateTime.makeUnsafe(63_000);
 const end = DateTime.makeUnsafe(93_000);
 const law = MachineTest.invariants(Campaign);
 
@@ -58,7 +58,7 @@ const events = [
   Events.StartCampaign({ now: dealt, deck }),
   Events.StartCampaign({ now: dealt, deck: [] }),
   Events.Wake({ now: open }),
-  Events.Wake({ now: halfway }),
+  Events.Wake({ now: revealAt }),
   Events.Wake({ now: end }),
   Events.Wake({ now: DateTime.makeUnsafe(96_000) }),
   Events.Wake({ now: DateTime.makeUnsafe(171_000) }),

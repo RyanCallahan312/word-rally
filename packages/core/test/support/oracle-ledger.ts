@@ -88,7 +88,20 @@ const turns = fc.tuple(
   ),
   fc.constantFrom(null, null, "Ada", "Ren", "Maß", "Ghost"),
   fc.oneof(
-    fc.constantFrom(0, 0, 1, 2999, 3000, 37_500, 40_500, 78_000),
+    fc.constantFrom(
+      0,
+      0,
+      1,
+      2999,
+      3000,
+      40_000,
+      43_000,
+      50_000,
+      53_000,
+      60_000,
+      63_000,
+      78_000
+    ),
     fc.integer({ min: 0, max: 180_000 })
   ),
   fc.constantFrom(...edges, "valid", "valid"),
@@ -344,8 +357,8 @@ const projection = (
   const { puzzle, score, target, end, claims } = boardAt(ledger, deck);
   const shown = puzzle && phase !== "Countdown";
   const finished = phase === "Results" || phase === "Final";
-  const halfway = (start + end) / 2;
-  const exposed = finished || now >= halfway;
+  const revealAt = end - Math.ceil((end - start) / 3);
+  const exposed = finished || now >= revealAt;
 
   const tiles = shown ? expectedTiles(puzzle, claims, exposed) : [];
   const decoys = shown ? puzzle.tiles.filter((t) => t.decoy).length : 0;
@@ -383,7 +396,9 @@ const projection = (
 
   if (phase === "Playing") {
     deadline =
-      !exposed && (decoys || tiles.some((t) => t.face === "?")) ? halfway : end;
+      !exposed && (decoys || tiles.some((t) => t.face === "?"))
+        ? revealAt
+        : end;
   }
 
   return { snapshot, deadline };

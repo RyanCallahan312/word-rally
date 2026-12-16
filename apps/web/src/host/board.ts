@@ -141,7 +141,8 @@ const board = (h: UI, s: State, b: SnapshotData) => {
   const done = finished(b.phase);
   const left = Arr.countBy(b.slots, (slot) => !slot.finder);
   const found = b.slots.length - left;
-  const dense = b.slots.length > 16;
+  // Invariant: All answers fit in 16 cards; later slots are bonus finds in discovery order.
+  const [cards, bonus] = Arr.splitAt(b.slots, 16);
 
   return h.section
     .class(done ? "board done" : "board")
@@ -172,16 +173,26 @@ const board = (h: UI, s: State, b: SnapshotData) => {
           )
         )
       ),
-      h.div
-        .class("clue")
-        .children(
-          done
-            ? `${found} of ${b.slots.length} found`
-            : `${decoys(b.decoys)} · ${left} word${left === 1 ? "" : "s"} left`
-        ),
-      h.div.class(dense ? "slots dense" : "slots").children(
+      h.div.class("clue").children(
+        done
+          ? `${found} of ${b.slots.length} found`
+          : `${decoys(b.decoys)} · ${left} word${left === 1 ? "" : "s"} left`,
+        bonus.length
+          ? h.span.class("bonus").children(
+              `+${bonus.length} bonus`,
+              pipe(
+                bonus,
+                Arr.takeRight(2),
+                Arr.reverse,
+                Arr.map((slot) => ` · ${slot.word} +${slot.points}`),
+                Arr.join("")
+              )
+            )
+          : null
+      ),
+      h.div.class("slots").children(
         pipe(
-          b.slots,
+          cards,
           Arr.map((slot) =>
             h.div
               .class(slot.finder ? "slot found" : "slot")

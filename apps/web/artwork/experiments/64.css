@@ -76,12 +76,12 @@
 .room .rack .decoy small {
   color: #ffcb8b;
 }
-.room .rack .tile:disabled {
+.room .rack .tile:disabled:not(.decoy) {
   background: #554849;
   color: #f0d9bf;
   box-shadow: inset 0 3px 5px #1b1515;
 }
-.room .rack .tile:disabled small {
+.room .rack .tile:disabled:not(.decoy) small {
   color: inherit;
 }
 .room .rack button.tile:enabled:is(:hover, :focus-visible) {

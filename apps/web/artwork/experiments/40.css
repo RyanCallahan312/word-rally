@@ -70,7 +70,7 @@
   background: #80253a;
   border-color: #ff9281;
 }
-:root:not([data-gl]) .rack .tile:disabled {
+:root:not([data-gl]) .rack .tile:disabled:not(.decoy) {
   background: #443138;
   border-color: #866454;
   color: #cbb4a0;

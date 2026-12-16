@@ -178,7 +178,7 @@ const createRack = (scene: Scene, model: Model, geometry: Geometry) => {
         figures[index] = figure;
       }
 
-      const chosen = tile.matches(":disabled,[data-selected]");
+      const chosen = tile.matches(":disabled:not(.decoy),[data-selected]");
       picked += Number(chosen);
       figure.move(tile, chosen, frame);
     }

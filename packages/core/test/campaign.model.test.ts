@@ -27,7 +27,7 @@ const Turn = Schema.TaggedUnion({
   Extra: { player, slot },
   Stale: {},
   Leave: {},
-  Midpoint: {},
+  Reveal: {},
   SkipLevel: { player },
 });
 
@@ -105,6 +105,7 @@ const campaign = Effect.fnUntraced(function* campaign(
     const round = `day.${level}`;
     const start = now + 3000;
     const end = start + puzzle.seconds * 1000;
+    const revealAt = start + Math.floor(((end - start) * 2) / 3);
 
     const target = goal(puzzle);
 
@@ -142,20 +143,20 @@ const campaign = Effect.fnUntraced(function* campaign(
       const board = view();
 
       assert.deepEqual(board.slots, expectedSlots(answers, finds(), finished));
-      const midpoint = (start + end) / 2;
-      const halfway = now >= midpoint;
-      const tiles = expectedTiles(puzzle, finds(), halfway || finished);
+
+      const revealed = now >= revealAt;
+      const tiles = expectedTiles(puzzle, finds(), revealed || finished);
       const hasDecoy = puzzle.tiles.some(({ decoy }) => decoy);
 
       const waiting =
-        !halfway && (tiles.some(({ face }) => face === "?") || hasDecoy);
+        !revealed && (tiles.some(({ face }) => face === "?") || hasDecoy);
 
       assert.deepEqual(board.tiles, tiles);
       assert.equal(
         board.decoys,
         puzzle.tiles.filter((tile) => tile.decoy).length
       );
-      const nextWake = waiting ? midpoint : end;
+      const nextWake = waiting ? revealAt : end;
       assert.equal(Game.deadline(state), finished ? undefined : nextWake);
     };
 
@@ -196,9 +197,9 @@ const campaign = Effect.fnUntraced(function* campaign(
 
           return send("Bea", Command.cases.Leave.make(request()), "Left");
         },
-        Midpoint: () =>
-          Effect.gen(function* midpoint() {
-            now = (start + end) / 2;
+        Reveal: () =>
+          Effect.gen(function* reveal() {
+            now = revealAt;
             state = checkpoint(
               yield* Game.advance(state, DateTime.makeUnsafe(now))
             );

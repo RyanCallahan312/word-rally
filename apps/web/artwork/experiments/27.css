@@ -272,14 +272,14 @@ header b {
 .phone button.tile:enabled:active {
   translate: 0 2px;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: transparent;
   color: var(--text);
   text-shadow: 0 1px #fff;
   transform: none;
   box-shadow: none;
 }
-.phone .tile:disabled::before {
+.phone .tile:disabled:not(.decoy)::before {
   inset: 4px;
   background: linear-gradient(
     90deg,
@@ -297,8 +297,8 @@ header b {
     0 0 0 4px #d69550,
     0 3px 0 4px #1e0d28;
 }
-.phone .tile:disabled::after,
-.phone .tile:disabled .prism {
+.phone .tile:disabled:not(.decoy)::after,
+.phone .tile:disabled:not(.decoy) .prism {
   display: none;
 }
 .board .clue {

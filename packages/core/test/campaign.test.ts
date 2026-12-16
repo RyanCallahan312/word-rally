@@ -102,10 +102,10 @@ it.effect("scores the worked round, including a tie and an exact target", () =>
     assert.equal(win.points, 7);
     assert.equal(view(win.state).tiles[2]?.face, "A");
     assert.equal(view(win.state).tiles[4]?.decoy, false);
-    assert.equal(Game.deadline(win.state), 40_500);
-    const mid = yield* Game.advance(win.state, at(40_500));
-    assert.equal(view(mid).tiles[4]?.decoy, true);
-    assert.equal(Game.deadline(mid), 78_000);
+    assert.equal(Game.deadline(win.state), 53_000);
+    const revealed = yield* Game.advance(win.state, at(53_000));
+    assert.equal(view(revealed).tiles[4]?.decoy, true);
+    assert.equal(Game.deadline(revealed), 78_000);
     const tie = yield* submit(win.state, "PLANT", 3000, "Jay");
     assert.equal(tie.outcome, "Already found");
     assert.equal(tie.finder, "June");
@@ -125,11 +125,11 @@ it.effect("scores the worked round, including a tie and an exact target", () =>
 it.effect("reconciles a missed wake, loss, replay and stale alarm", () =>
   Effect.gen(function* reconcile() {
     const game = yield* deal();
-    const playing = yield* Game.advance(game, at(40_499));
-    assert.equal(Game.deadline(playing), 40_500);
+    const playing = yield* Game.advance(game, at(52_999));
+    assert.equal(Game.deadline(playing), 53_000);
     assert.equal(view(playing).tiles[2]?.face, "?");
     assert.equal(view(playing).tiles[4]?.decoy, false);
-    const revealed = yield* Game.advance(playing, at(40_500));
+    const revealed = yield* Game.advance(playing, at(53_000));
     assert.equal(view(revealed).tiles[2]?.face, "A");
     assert.equal(view(revealed).tiles[4]?.decoy, true);
     assert.equal(Game.deadline(revealed), 78_000);

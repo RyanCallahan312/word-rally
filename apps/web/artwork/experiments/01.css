@@ -372,7 +372,13 @@ header .link:enabled:is(:hover, :active) {
 .phone .tile:enabled {
   background: var(--yellow);
 }
-.phone .tile:disabled {
+.phone .tile.decoy {
+  background: #ff877a;
+  box-shadow:
+    inset 0 -5px #d44d47,
+    3px 6px var(--ink);
+}
+.phone .tile:disabled:not(.decoy) {
   box-shadow: inset 0 4px #b4a4a1;
   border-style: dashed;
 }
@@ -408,17 +414,16 @@ header .link:enabled:is(:hover, :active) {
     --car: min(42.71vh, 31vw);
     --lane: 2.5vh;
     position: relative;
-    margin-bottom: calc(var(--car) * 295 / 840 + var(--lane) + 1.5vh);
+    padding-bottom: calc(var(--car) * 295 / 840 + var(--lane));
   }
   .board .slots::after {
     position: absolute;
-    top: 100%;
+    bottom: 0;
     left: 0;
     content: "";
     display: block;
     width: var(--car);
     aspect-ratio: 840/295;
-    margin-top: var(--lane);
     background: url("/art/01-sprint.svg") center/contain no-repeat;
     transform: translate3d(
       calc((100cqw - 100%) * var(--solved, 0) / var(--total, 12)),

@@ -45,7 +45,7 @@ header span {
 .host-action {
   gap: 10px;
 }
-button:disabled {
+button:disabled:not(.decoy) {
   border: 0;
   border-radius: 30px;
   background: linear-gradient(#57518e, #3c3672);
@@ -209,8 +209,7 @@ button.primary:enabled {
   font-size: min(6vw, 8.5vh);
 }
 .board .tile.decoy,
-.phone .tile.decoy:enabled,
-.phone .tile.decoy:enabled:is(:hover, :active) {
+.phone .tile.decoy {
   --edge: #da3c59;
   --base: #8c234c;
   --glow: #ff638976;
@@ -309,7 +308,7 @@ button.primary:enabled {
 .phone .rack {
   margin: 30px auto;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: #1a154b;
   color: #a59bde;
   border-color: #665cd4;

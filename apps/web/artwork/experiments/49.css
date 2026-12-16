@@ -244,7 +244,7 @@ input {
   right: 4%;
   font-family: monospace;
 }
-.rack .tile:disabled {
+.rack .tile:disabled:not(.decoy) {
   background: var(--ink);
   color: var(--yellow);
   opacity: 1;
@@ -497,6 +497,7 @@ input {
   }
   .board:not(.done) .slot b {
     font-size: min(1.6vw, 3.1vh);
+    letter-spacing: -0.03em;
   }
   .board:not(.done) .clue {
     text-align: right;

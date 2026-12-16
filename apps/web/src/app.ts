@@ -190,7 +190,7 @@ if (saved && (!code || saved.code === code)) {
       "Host on the big screen. Everyone joins on a phone, including the host if they want to play.",
       "Race the clock together. Type or tap letters to make a word that fits an answer slot. Each tile works once per guess.",
       "The first finder scores for everyone. Reach the target in all five levels to win.",
-      "Watch for decoys. A ? reveals itself halfway through or when you solve a word that needs it.",
+      "Watch for decoys. Two-thirds of the way through, any ? tiles and decoys reveal themselves—and solving a word that needs a ? reveals it early.",
     ]) {
       const li = document.createElement("li");
       li.textContent = step;

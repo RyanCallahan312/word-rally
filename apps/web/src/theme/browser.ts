@@ -551,7 +551,9 @@ const animate = (
     total = Number(room?.dataset["total"] ?? 0);
     tiles = enumerate(doc, ".rack .tile");
     slots = enumerate(doc, ".slots .slot");
-    picked = Arr.countBy(tiles, (tile) => tile.matches(":disabled"));
+    picked = Arr.countBy(tiles, (tile) =>
+      tile.matches(":disabled:not(.decoy)")
+    );
     guess =
       doc.querySelector<HTMLInputElement>(".compose input")?.value.length ??
       picked;
@@ -634,7 +636,7 @@ const animate = (
   changes.observe(doc.body, {
     subtree: true,
     childList: true,
-    attributeFilter: ["data-found", "data-total", "disabled"],
+    attributeFilter: ["class", "data-found", "data-total", "disabled"],
   });
   doc.addEventListener("input", invalidate);
   invalidate();

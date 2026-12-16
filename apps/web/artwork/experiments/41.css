@@ -144,7 +144,7 @@ header b {
 .phone .rack button.tile:enabled:active {
   translate: 0 3px;
 }
-.phone .rack .tile:disabled {
+.phone .rack .tile:disabled:not(.decoy) {
   --glass: radial-gradient(ellipse, #f4d7a5, #c49873 67%, #7a443d);
   --back3d: #552827;
   color: #371923;

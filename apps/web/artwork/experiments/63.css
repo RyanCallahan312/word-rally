@@ -143,7 +143,7 @@
     inset 0 0 0 2px #efbd62,
     0 1px #984625;
 }
-.room .rack .tile:disabled {
+.room .rack .tile:disabled:not(.decoy) {
   background: #e0c8a9;
   color: #785847;
   border-color: #ab7958;
@@ -151,7 +151,7 @@
     inset 0 2px 4px #7c422544,
     0 1px #ab7958;
 }
-.room .tile:disabled small {
+.room .tile:disabled:not(.decoy) small {
   background: #795949;
 }
 .room .results {

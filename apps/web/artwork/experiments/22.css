@@ -241,7 +241,7 @@ header .link {
   --bottom3d: #743a30;
   box-shadow: inset 0 -3px #933a30;
 }
-button:disabled {
+button:disabled:not(.decoy) {
   background: #424553;
   color: #c5c8d4;
   border-color: #696c7a;
@@ -410,6 +410,11 @@ button:disabled {
   .board .clue {
     grid-column: 1;
     justify-self: center;
+  }
+  .board .clue:has(.bonus) {
+    font-size: 13px;
+    letter-spacing: -0.03em;
+    padding-inline: 0.5em;
   }
   .board .slots {
     grid-column: 2;
@@ -698,7 +703,7 @@ button:disabled {
 .phone .rack button.tile:enabled:active {
   translate: 0 0 -6px;
 }
-.phone .rack .tile:disabled {
+.phone .rack .tile:disabled:not(.decoy) {
   translate: 0 0 -12px;
   background: var(--aqua);
   color: var(--ink);

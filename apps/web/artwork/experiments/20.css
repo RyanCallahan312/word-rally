@@ -205,7 +205,8 @@ button.secondary:enabled {
   font-size: min(5.6vw, 7.5vh, 60px);
   border-radius: 3px 3px 6px 6px;
 }
-.board .tile.decoy {
+.board .tile.decoy,
+.phone .tile.decoy {
   background: #ff98bb;
   box-shadow:
     inset 0 -6px #df538d,
@@ -276,6 +277,9 @@ button.secondary:enabled {
     0 4px #91a522,
     0 0 15px #e0ff3759;
 }
+.slot.found::after {
+  animation-fill-mode: backwards;
+}
 .slot.found:nth-child(3n + 1)::after {
   color: #7c1e79;
 }
@@ -313,7 +317,7 @@ button.secondary:enabled {
 .phone .rack {
   margin-block: 25px;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: #342d51;
   color: #aea5cb;
   box-shadow:

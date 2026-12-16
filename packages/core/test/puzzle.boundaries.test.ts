@@ -386,7 +386,7 @@ it("allows any letter outside the solution alphabet as a decoy", () => {
   }
 });
 
-it("exposes hidden faces and decoy flags together at midpoint reveal and round close", () => {
+it("exposes hidden faces and decoy flags together at the two-thirds reveal and round close", () => {
   const { tiles } = make(3, "TPALXEN", "X", [2], "ANT NET PEN TEN LEAP PLANET");
   const playing = project(tiles, false);
   const revealed = project(reveal(tiles), false, true);

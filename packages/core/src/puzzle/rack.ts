@@ -221,7 +221,7 @@ const coversRack = ({ tiles, answers, extras }: typeof Board.Type) => {
   }
 };
 
-// Why: A restored rack can have fewer hidden tiles after a discovery or midpoint.
+// Why: A restored rack can have fewer hidden tiles after a discovery or the automatic reveal.
 export const RoundPuzzle = Board.check(
   Schema.makeFilter(matchesDifficulty, {
     message: "Rack does not match the level rules",

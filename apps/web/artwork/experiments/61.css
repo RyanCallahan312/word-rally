@@ -44,6 +44,9 @@
 .room[data-scene="3"] .story-art {
   box-shadow: 0 0 48px #55eaffab;
 }
+.board .slots {
+  padding-inline: max(3px, 0.42vh);
+}
 .slot {
   transform: skew(-5deg);
 }
@@ -60,7 +63,7 @@
   background-color: #21536a;
   color: var(--paper);
 }
-.room .rack .tile:disabled {
+.room .rack .tile:disabled:not(.decoy) {
   background-color: #344456;
   color: #dae6ee;
 }

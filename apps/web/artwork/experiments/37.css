@@ -64,7 +64,7 @@ header .link {
 :root:not([data-gl]) .rack .tile.decoy {
   background: #ff9cb5;
 }
-:root:not([data-gl]) .rack .tile:disabled {
+:root:not([data-gl]) .rack .tile:disabled:not(.decoy) {
   background: #eadbe2;
   color: #755567;
   box-shadow: none;

@@ -335,7 +335,7 @@ export const nextWake = ({
     puzzle.tiles,
     Arr.some((tile) => tile.hidden || tile.decoy)
   )
-    ? (start + end) / 2
+    ? start + Math.floor(((end - start) * 2) / 3)
     : end;
 
 export const discover = (

@@ -55,7 +55,7 @@
   background-color: #87336f;
   color: #fff1fa;
 }
-.room .rack .tile:disabled {
+.room .rack .tile:disabled:not(.decoy) {
   background-color: #35204f;
   color: #e3ceff;
 }

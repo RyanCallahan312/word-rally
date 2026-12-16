@@ -106,7 +106,7 @@ button:not(.link) {
   clip-path: var(--tear);
   border: 0;
 }
-button:not(.link):disabled {
+button:not(.link):disabled:not(.decoy) {
   background: #c4bfaf;
   color: #393537;
   box-shadow: none;
@@ -466,7 +466,11 @@ header .link {
 .board .slots::before,
 .board .slots::after {
   width: min(8cqw, 5.2vh);
-  top: calc(-3vh - 1.05rem);
+  top: calc(-3vh - 1.05rem + var(--tilt-space));
+}
+.board:has(.bonus) .slots::before,
+.board:has(.bonus) .slots::after {
+  --inset: clamp(0px, 50% - 375px - min(8cqw, 5.2vh), 20%);
 }
 .board:has(:nth-child(4 of .slot.found)) .slots::before {
   content: "";
@@ -640,11 +644,16 @@ header .link {
   rotate: -1.6deg;
   clip-path: var(--tear);
 }
+.clue:has(.bonus) {
+  padding-inline: 1.2em;
+}
 .board .slots {
   /* Two adjacent scraps can land at 112% on the same frame. */
   position: relative;
   gap: 1.8vh 3.4%;
-  margin: 3vh auto 0;
+  --tilt-space: max(5px, 0.6cqw);
+  padding: var(--tilt-space) max(2px, 0.2vh);
+  margin: calc(3vh - var(--tilt-space)) auto calc(-1 * var(--tilt-space));
   counter-reset: answer;
 }
 .slot,
@@ -754,7 +763,7 @@ header .link {
 .phone .tile small {
   font-size: max(10px, 0.28em);
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: #4f494c;
   color: #cfccc3;
   rotate: 0deg;
@@ -905,7 +914,7 @@ header .link {
   }
   .board .slots::before,
   .board .slots::after {
-    top: calc(-3vh - 11px);
+    top: calc(-3vh - 11px + var(--tilt-space));
     --inset: 7%;
   }
   .board .slots {

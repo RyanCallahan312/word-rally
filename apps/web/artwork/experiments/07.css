@@ -107,8 +107,8 @@ header .link {
 .secondary {
   font-size: 0.95rem;
 }
-button:disabled,
-.phone .tile:disabled {
+button:disabled:not(.decoy),
+.phone .tile:disabled:not(.decoy) {
   background: #ecd3a6;
   color: #775236;
 }

@@ -195,6 +195,40 @@ it.effect(
 );
 
 it.effect(
+  "the host keeps 16 cards and summarizes the latest bonus finds first",
+  () =>
+    Effect.gen(function* hostBonus() {
+      const host = yield* HtmlScene.make(Game, { ...props, restore: true });
+      const base = board(2);
+
+      const slots =
+        "ART EAR EAT ERA MAT MET RAT SAT SEA SET TAR TEA ARM RAM STAR TEAM STEAM MEAT TEAMS"
+          .split(" ")
+          .map((answer) => ({
+            word: answer,
+            length: answer.length,
+            finder: "June",
+            points: answer.length,
+          }));
+
+      host
+        .loaded(
+          "room",
+          Signal.Board({
+            code: base.code,
+            player: null,
+            time: 0,
+            board: Snapshot.make({ ...base.board, slots }),
+          })
+        )
+        .expect(Locator.className("slot"))
+        .toHaveCount(16)
+        .expect(Locator.className("bonus"))
+        .toHaveText("+3 bonus · TEAMS +5 · MEAT +4");
+    })
+);
+
+it.effect(
   "the phone can finish picking a hidden letter after an unrelated board update",
   () =>
     Effect.gen(function* pick() {
@@ -287,18 +321,36 @@ it.effect(
 );
 
 it.effect(
-  "marks revealed decoys on the phone rack as disabled decoy tiles and ignores them when typing",
+  "highlights revealed decoys on the phone rack at the two-thirds reveal and ignores them when typing",
   () =>
     Effect.gen(function* phoneDecoy() {
       const phone = yield* HtmlScene.make(Game, { ...props, restore: true });
       const base = board();
 
-      const revealedDecoyBoard = Signal.Board({
+      const hiddenDecoyBoard = Signal.Board({
         code: base.code,
         player: base.player,
         time: 0,
         board: Snapshot.make({
           ...base.board,
+          revision: 1,
+          decoys: 1,
+          tiles: [
+            { id: 0, face: "P", value: 3, decoy: false },
+            { id: 1, face: "A", value: 1, decoy: false },
+            { id: 2, face: "N", value: 1, decoy: false },
+            { id: 3, face: "X", value: 8, decoy: false },
+          ],
+        }),
+      });
+
+      const revealedDecoyBoard = Signal.Board({
+        code: base.code,
+        player: base.player,
+        time: 60_000,
+        board: Snapshot.make({
+          ...base.board,
+          revision: 2,
           decoys: 1,
           tiles: [
             { id: 0, face: "P", value: 3, decoy: false },
@@ -309,10 +361,17 @@ it.effect(
         }),
       });
 
+      const revealedTile = HtmlLocator.role("button", { name: "X · Decoy" });
+
       phone
+        .loaded("room", hiddenDecoyBoard)
+        .expect(HtmlLocator.role("button", { name: "X · 8 points" }))
+        .toBeDisabled(false)
         .loaded("room", revealedDecoyBoard)
-        .expect(HtmlLocator.role("button", { name: "X · Decoy" }))
+        .expect(revealedTile)
         .toBeDisabled()
+        .expect(revealedTile)
+        .toHaveText("XDecoy")
         .type(HtmlLocator.label("Your guess"), "PAX")
         .expect(HtmlLocator.label("Your guess"))
         .toHaveValue("PA");

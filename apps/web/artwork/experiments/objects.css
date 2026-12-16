@@ -282,7 +282,7 @@ input {
   border-color: var(--ink);
   box-shadow: 0 4px var(--ink);
 }
-:root:not([data-gl]) .rack .tile:disabled {
+:root:not([data-gl]) .rack .tile:disabled:not(.decoy) {
   color: #524363;
   background: #ddd8ea;
   box-shadow: none;

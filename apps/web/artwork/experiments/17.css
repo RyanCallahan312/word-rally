@@ -88,7 +88,7 @@ button:not(.link) {
   font-family: Nunito, sans-serif;
   font-weight: 1000;
 }
-button:disabled {
+button:disabled:not(.decoy) {
   background: #33453d;
   border-color: #806c49;
   color: #cabc9a;
@@ -164,6 +164,7 @@ header .link:enabled:is(:hover, :active),
   }
 }
 .board {
+  max-width: 1160px;
   padding: 1.8vh 2.5% 2.5vh;
   position: relative;
   border-radius: 36px;
@@ -273,7 +274,7 @@ header .link:enabled:is(:hover, :active),
     0 3px #83472e,
     inset 0 1px #ffe9c5;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: linear-gradient(
     #645a44,
     #413c31 48%,
@@ -314,8 +315,8 @@ header .link:enabled:is(:hover, :active),
   display: grid;
   grid-template-columns: 12px 1fr auto;
   justify-items: start;
-  padding: 1.55vh 10px;
-  gap: 6px;
+  padding: 1.55vh 6px;
+  gap: 4px;
 }
 .slot b,
 .done .slot b,

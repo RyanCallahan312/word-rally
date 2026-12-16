@@ -192,7 +192,7 @@ button.tile:enabled {
 .phone .rack:has(.tile:nth-child(7)) {
   row-gap: 18px;
 }
-.phone .tile:disabled {
+.phone .tile:disabled:not(.decoy) {
   background: var(--good);
   color: var(--text);
   box-shadow: none;

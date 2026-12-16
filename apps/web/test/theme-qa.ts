@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import paths from "node:path";
 import { parseArgs } from "node:util";
 
+import { catalog } from "@word-rally/core/catalog";
 import {
   Code,
   Connection,
@@ -11,6 +12,7 @@ import {
   messageJson,
 } from "@word-rally/core/protocol";
 import type { ThemeData } from "@word-rally/core/protocol";
+import { points, target } from "@word-rally/core/scoring";
 import { Deferred, Effect, MutableList, Predicate, Schema } from "effect";
 import type { Browser, Page, WebSocketRoute } from "playwright-core";
 import { PNG } from "pngjs";
@@ -25,6 +27,8 @@ const State = Schema.Literals([
   "hit",
   "results4",
   "results8",
+  "playMax",
+  "resultsMax8",
 ]);
 
 const Viewport = Schema.Struct({
@@ -35,7 +39,10 @@ const Viewport = Schema.Struct({
 const { values } = parseArgs({
   options: {
     themes: { type: "string", default: "all" },
-    states: { type: "string", default: "lobby,countdown,play,results4" },
+    states: {
+      type: "string",
+      default: "lobby,countdown,play,results4,playMax,resultsMax8",
+    },
     viewports: { type: "string", default: "1280x720,360x640" },
     workers: { type: "string", default: "6" },
     strict: { type: "boolean" },
@@ -198,9 +205,73 @@ const frames = [
       count: 0,
     }))
   ),
+  { state: "playMax", size: 9, count: 0 },
+  { state: "resultsMax8", size: 9, count: 0 },
 ] as const;
 
 type Frame = (typeof frames)[number];
+
+// Exercise the largest catalog footprint with two nine-letter stress words
+// and three missed answers, including the reveal on the results board.
+const maxBoard = (done: boolean) => {
+  const rack = catalog.find(
+    (p) => p.tiles.map((t) => t.face).join("") === "SOFTWAREQ"
+  );
+
+  assert.ok(rack?.extras);
+  const answers = [...rack.answers, "SOFTWAREQ"];
+  const bonuses = ["HOSPITALS", ...rack.extras.slice(-273)];
+  assert.equal(answers.length, 15);
+  assert.equal(bonuses.length, 274);
+
+  const players = [
+    "Amelia",
+    "Benjamin",
+    "Camila",
+    "Dominic",
+    "Eleanor",
+    "Felix",
+    "Gabriel",
+    "Harper",
+  ].map((name) => ({ name, online: true, points: 0, finds: 0 }));
+
+  const slots = [...answers, ...bonuses].map((word, i) => {
+    const player = [2, 5, 11].includes(i)
+      ? undefined
+      : players[i % players.length];
+
+    if (player) {
+      player.points += points(word);
+      player.finds += 1;
+    }
+
+    const shown = done || player;
+
+    return {
+      word: shown ? word : null,
+      length: word.length,
+      finder: player?.name ?? null,
+      points: shown ? points(word) : 0,
+    };
+  });
+
+  const score = players.reduce((n, p) => n + p.points, 0);
+
+  return {
+    players,
+    slots,
+    score,
+    total: score,
+    target: target(answers, rack.percent),
+    decoys: 1,
+    tiles: rack.tiles.map(({ face, decoy }, id) => ({
+      face,
+      id,
+      value: points(face),
+      decoy: done && decoy,
+    })),
+  };
+};
 
 const project = (
   theme: ThemeData,
@@ -219,7 +290,7 @@ const project = (
   const waiting = count ? "Countdown" : "Lobby";
   const active = size ? "Playing" : waiting;
 
-  return Snapshot.make({
+  const common = {
     version: 1,
     revision,
     theme,
@@ -230,6 +301,14 @@ const project = (
     phase: done ? "Results" : active,
     start: count * 1000,
     end: 90_000,
+  } as const;
+
+  if (state.includes("Max")) {
+    return Snapshot.make({ ...common, ...maxBoard(done) });
+  }
+
+  return Snapshot.make({
+    ...common,
     decoys: size === 9 ? 2 : 0,
     target: size ? 5 : 0,
     score: scored ? 5 : 0,
@@ -245,7 +324,7 @@ const project = (
     tiles: (size === 9 ? "PICTUREXZ" : "CARTES")
       .split("")
       .slice(0, size)
-      .map((face, id) => ({ face, id, value: 1, decoy: done && id >= 7 })),
+      .map((face, id) => ({ face, id, value: 1, decoy: scored && id >= 7 })),
     slots: size
       ? words.split(" ").map((word, i) => ({
           word: done || (scored && i === 0) ? word : null,
@@ -439,6 +518,77 @@ const inspect = ({ state, size, count }: Frame) => {
     };
   };
 
+  const grid = () => {
+    const slots = one(".slots");
+    const board = one(".board");
+    const cards = all(".slots .slot");
+    const words = all(".slot b");
+    const clue = one(".clue");
+    const bonus = doc.querySelector(".clue .bonus");
+
+    // Story layouts place the board's children directly on the room grid.
+    const panel =
+      getComputedStyle(board).display === "contents" ? one(".room") : board;
+
+    const bounds = [
+      slots.getBoundingClientRect(),
+      panel.getBoundingClientRect(),
+      new DOMRect(0, 0, innerWidth, innerHeight),
+    ];
+
+    const protrusion = (node: Element, parents = bounds) => {
+      const r = node.getBoundingClientRect();
+
+      return Math.max(
+        0,
+        ...parents.flatMap((p) => [
+          p.left - r.left,
+          p.top - r.top,
+          r.right - p.right,
+          r.bottom - p.bottom,
+        ])
+      );
+    };
+
+    return {
+      words: words.map((word) => word.textContent),
+      count: cards.length,
+      scrollX: slots.scrollWidth - slots.clientWidth,
+      scrollY: slots.scrollHeight - slots.clientHeight,
+      clipped: Math.max(...cards.map((card) => protrusion(card))),
+      textOverflow: Math.max(
+        ...words.flatMap((word) => [
+          word.scrollWidth - word.clientWidth,
+          protrusion(word, [
+            (word.closest(".slot") ?? slots).getBoundingClientRect(),
+          ]),
+        ])
+      ),
+      minFont: Math.min(
+        ...words.map((word) =>
+          Number(getComputedStyle(word).fontSize.replace("px", ""))
+        )
+      ),
+      clue: clue.textContent,
+      bonus: bonus?.textContent,
+      summaryOverflow: clue.scrollWidth - clue.clientWidth,
+      singleLine: Boolean(
+        bonus &&
+        bonus.clientWidth &&
+        bonus.clientHeight &&
+        getComputedStyle(bonus).whiteSpace === "nowrap" &&
+        bonus.scrollHeight <= bonus.clientHeight + 1
+      ),
+      captionOverflow: Math.max(
+        ...all(".slot small").map(
+          (caption) => caption.scrollWidth - caption.clientWidth
+        )
+      ),
+      solved: getComputedStyle(board).getPropertyValue("--solved"),
+      total: getComputedStyle(board).getPropertyValue("--total"),
+    };
+  };
+
   const art = document.querySelector(".story-art");
 
   const captions = all(
@@ -457,11 +607,57 @@ const inspect = ({ state, size, count }: Frame) => {
     geometryKeys.push("story-art");
   }
 
+  const phoneDecoy = () => {
+    if (!phone) {
+      return null;
+    }
+
+    const decoyNode = doc.querySelector(".phone .tile.decoy");
+
+    if (!decoyNode) {
+      return null;
+    }
+
+    const paint = (node: Element | null) => {
+      if (!node || !doc.defaultView) {
+        return null;
+      }
+
+      const style = doc.defaultView.getComputedStyle(node);
+      const before = doc.defaultView.getComputedStyle(node, "::before");
+
+      return JSON.stringify([
+        style.backgroundColor,
+        style.backgroundImage,
+        style.color,
+        style.getPropertyValue("--glass").trim(),
+        style.getPropertyValue("--cover").trim(),
+        before.content === "none" ? "" : before.backgroundColor,
+        before.content === "none" ? "" : before.backgroundImage,
+      ]);
+    };
+
+    const gl = Object.hasOwn(root.dataset, "gl");
+    const normalNode = doc.querySelector(".phone .tile:enabled");
+    const pickedNode = doc.querySelector(".phone .tile:disabled:not(.decoy)");
+    const decoyPaint = paint(decoyNode);
+
+    return {
+      ...text(decoyNode),
+      gl,
+      opacity: Number(getComputedStyle(decoyNode).opacity),
+      distinctFromNormal: gl || decoyPaint !== paint(normalNode),
+      distinctFromPicked: gl || decoyPaint !== paint(pickedNode),
+    };
+  };
+
   return {
     horizontalPx: Math.max(0, root.scrollWidth - root.clientWidth),
     verticalPx: Math.max(0, root.scrollHeight - root.clientHeight),
     blocked,
     avatars,
+    decoy: phoneDecoy(),
+    grid: state.includes("Max") ? grid() : null,
     qrDx: state === "lobby" && !phone ? qr() : null,
     headers: all(".room header button").map(text),
     countdown: count ? countdown() : null,
@@ -576,6 +772,181 @@ const pulses = (id: ThemeData) =>
 
 const glThemes = new Set(["37", "40", "49"]);
 
+const clipHeight = (m: Metrics) => {
+  const rects: { readonly y: number; readonly height: number }[] = [
+    ...m.headers,
+    ...m.avatars,
+  ];
+
+  if (m.decoy && !m.decoy.gl) {
+    rects.push(m.decoy);
+  }
+
+  return Math.ceil(Math.max(...rects.map((r) => r.y + r.height), 1));
+};
+
+type MeasuredDecoy =
+  | NonNullable<Metrics["decoy"]>
+  | (NonNullable<Metrics["decoy"]> & { readonly contrast: number })
+  | null;
+
+const badDecoy = (decoy: MeasuredDecoy) =>
+  decoy !== null &&
+  (decoy.opacity < 1 ||
+    !decoy.distinctFromNormal ||
+    !decoy.distinctFromPicked ||
+    ("contrast" in decoy && decoy.contrast < 4.5));
+
+const badAvatar = (
+  r: ReturnType<typeof optical> & Metrics["avatars"][number]
+) =>
+  !r.ink ||
+  (r.dx !== null && Math.abs(r.dx) > 2) ||
+  (r.dy !== null && Math.abs(r.dy) > 2);
+
+const gridFailures = (g: Metrics["grid"], state: Frame["state"]) => {
+  const failures: string[] = [];
+
+  if (!g) {
+    return failures;
+  }
+
+  if (
+    g.count !== 16 ||
+    g.minFont < 16 ||
+    g.words.length !== 16 ||
+    g.words[14] !== "SOFTWAREQ" ||
+    g.words[15] !== "HOSPITALS"
+  ) {
+    failures.push("slot count, size or order");
+  }
+
+  if (g.scrollX > 1 || g.scrollY > 1) {
+    failures.push("grid scroll");
+  }
+
+  if (g.clipped > 0 || g.textOverflow > 1 || g.captionOverflow > 1) {
+    failures.push("slot clipping");
+  }
+
+  if (
+    !g.singleLine ||
+    g.summaryOverflow > 1 ||
+    g.bonus !== "+273 bonus · WAFTERS +13 · TWOFERS +13" ||
+    !g.clue.includes(
+      state === "playMax" ? "3 words left" : "286 of 289 found"
+    ) ||
+    g.solved !== "286" ||
+    g.total !== "289"
+  ) {
+    failures.push("bonus summary");
+  }
+
+  return failures;
+};
+
+const frameFailures = (input: {
+  readonly m: Metrics;
+  readonly theme: ThemeData;
+  readonly state: Frame["state"];
+  readonly phone: boolean;
+  readonly pulse: boolean;
+  readonly observed: boolean;
+  readonly live: boolean | null;
+  readonly headers: readonly { readonly contrast: number }[];
+  readonly avatars: readonly (ReturnType<typeof optical> &
+    Metrics["avatars"][number])[];
+  readonly decoy: MeasuredDecoy;
+}) => {
+  const { m, theme, state, phone, pulse, observed, live, headers, avatars } =
+    input;
+
+  const checks: readonly (readonly [boolean, string])[] = [
+    [Boolean(m.horizontalPx || m.verticalPx), "overflow"],
+    [m.blocked.length > 0, "blocked"],
+    [pulse && !observed && !m.hit, "pulse"],
+    [
+      headers.length < (phone ? 1 : 2) ||
+        (state === "lobby" && avatars.length !== 4),
+      "missing controls or avatars",
+    ],
+    [live === false, "WebGL"],
+    [avatars.some(badAvatar), "ink"],
+    [[...headers, ...avatars].some((r) => r.contrast < 4.5), "contrast"],
+    [badDecoy(input.decoy), "decoy"],
+    [
+      Boolean(
+        m.countdown?.stroke &&
+        m.countdown.paintOrder === "normal" &&
+        /^["']?Nunito\b/iu.test(m.countdown.font)
+      ),
+      "stroke",
+    ],
+    [theme >= "61" && theme <= "65" && m.captions.length > 0, "captions"],
+  ];
+
+  return [
+    ...gridFailures(m.grid, state),
+    ...checks.flatMap(([failed, label]) => (failed ? [label] : [])),
+  ];
+};
+
+const sampleScreenshot = (
+  page: Page,
+  state: Frame["state"],
+  m: Metrics,
+  screenshot: string | undefined
+) =>
+  playwright(() => {
+    if (screenshot) {
+      return page.screenshot({ path: screenshot, fullPage: true });
+    }
+
+    return page.screenshot(
+      state === "lobby"
+        ? { fullPage: true }
+        : {
+            clip: {
+              x: 0,
+              y: 0,
+              width: page.viewportSize()?.width ?? 1280,
+              height: clipHeight(m),
+            },
+          }
+    );
+  });
+
+const settleAnimations = (page: Page, duringHit: boolean) =>
+  playwright(() =>
+    page.evaluate(async (hitActive) => {
+      await document.fonts.ready;
+      await document.documentElement.animate([], 1).finished;
+
+      for (const anim of document.getAnimations()) {
+        if (
+          (!hitActive || "transitionProperty" in anim) &&
+          Number.isFinite(anim.effect?.getComputedTiming().endTime)
+        ) {
+          anim.finish();
+        }
+      }
+    }, duringHit)
+  );
+
+const pickFirstTile = (
+  page: Page,
+  state: Frame["state"],
+  phone: boolean,
+  size: number
+) =>
+  state === "hit" && phone && size === 9
+    ? waitFor(page.locator(".phone .tile.decoy").first()).pipe(
+        Effect.andThen(
+          playwright(() => page.locator(".phone .tile:enabled").first().click())
+        )
+      )
+    : Effect.void;
+
 const measure = Effect.fn("ThemeQA.measure")(function* measure(
   page: Page,
   theme: ThemeData,
@@ -600,6 +971,10 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
       }
 
       return `.done .member:nth-child(${state.slice(-1)}):last-child`;
+    }
+
+    if (state === "playMax") {
+      return '.board:not(.done) .slot b:text-is("HOSPITALS")';
     }
 
     const panel = phone
@@ -662,21 +1037,9 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
   const live =
     glThemes.has(theme) && !sidePropsHidden ? yield* probe(liveCanvas) : null;
 
-  yield* playwright(() =>
-    page.evaluate(async (duringHit) => {
-      await document.fonts.ready;
-      await document.documentElement.animate([], 1).finished;
+  yield* pickFirstTile(page, state, phone, size);
 
-      for (const anim of document.getAnimations()) {
-        if (
-          !duringHit &&
-          Number.isFinite(anim.effect?.getComputedTiming().endTime)
-        ) {
-          anim.finish();
-        }
-      }
-    }, state === "hit")
-  );
+  yield* settleAnimations(page, state === "hit");
   const m = yield* playwright(() => page.evaluate(inspect, frame));
 
   const screenshot =
@@ -684,29 +1047,7 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
       ? `${values.out}/${name}-${state}-${count || size || "room"}.png`
       : undefined;
 
-  const buffer = yield* playwright(() => {
-    if (screenshot) {
-      return page.screenshot({ path: screenshot, fullPage: true });
-    }
-
-    return page.screenshot(
-      state === "lobby"
-        ? { fullPage: true }
-        : {
-            clip: {
-              x: 0,
-              y: 0,
-              width: page.viewportSize()?.width ?? 1280,
-              height: Math.ceil(
-                Math.max(
-                  ...[...m.headers, ...m.avatars].map((r) => r.y + r.height),
-                  1
-                )
-              ),
-            },
-          }
-    );
-  });
+  const buffer = yield* sampleScreenshot(page, state, m, screenshot);
 
   const image = PNG.sync.read(buffer);
   const avatars = m.avatars.map((r) => ({ ...r, ...optical(image, r) }));
@@ -716,65 +1057,23 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
     contrast: optical(image, r).contrast,
   }));
 
-  const expectedHeaders = phone ? 1 : 2;
+  const decoy =
+    m.decoy && !m.decoy.gl
+      ? { ...m.decoy, contrast: optical(image, m.decoy).contrast }
+      : m.decoy;
 
-  const validate = () => {
-    const failures: string[] = [];
-
-    if (m.horizontalPx || m.verticalPx) {
-      failures.push("overflow");
-    }
-
-    if (m.blocked.length) {
-      failures.push("blocked");
-    }
-
-    if (pulse && !observed && !m.hit) {
-      failures.push("pulse");
-    }
-
-    if (
-      headers.length < expectedHeaders ||
-      (state === "lobby" && avatars.length !== 4)
-    ) {
-      failures.push("missing controls or avatars");
-    }
-
-    if (live === false) {
-      failures.push("WebGL");
-    }
-
-    if (
-      avatars.some(
-        (r) =>
-          !r.ink ||
-          (r.dx !== null && Math.abs(r.dx) > 2) ||
-          (r.dy !== null && Math.abs(r.dy) > 2)
-      )
-    ) {
-      failures.push("ink");
-    }
-
-    if ([...headers, ...avatars].some((r) => r.contrast < 4.5)) {
-      failures.push("contrast");
-    }
-
-    if (
-      m.countdown?.stroke &&
-      m.countdown.paintOrder === "normal" &&
-      /^["']?Nunito\b/iu.test(m.countdown.font)
-    ) {
-      failures.push("stroke");
-    }
-
-    if (theme >= "61" && theme <= "65" && m.captions.length) {
-      failures.push("captions");
-    }
-
-    return failures;
-  };
-
-  const failures = validate();
+  const failures = frameFailures({
+    m,
+    theme,
+    state,
+    phone,
+    pulse,
+    observed,
+    live,
+    headers,
+    avatars,
+    decoy,
+  });
 
   return {
     ...frame,
@@ -783,6 +1082,7 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
     live,
     headers,
     avatars,
+    decoy,
     failures,
     screenshot,
   };
@@ -811,8 +1111,13 @@ const batch = Effect.fn("ThemeQA.batch")(function* batch(
   let revision = 0;
 
   for (const frame of frames) {
+    if (phone && frame.state.includes("Max")) {
+      continue;
+    }
+
     if (
       !states.has(frame.state) &&
+      !(frame.state === "playMax" && states.has("resultsMax8")) &&
       !(
         frame.state === "play" &&
         (states.has("hit") || states.has("results4") || states.has("results8"))
@@ -830,7 +1135,7 @@ const batch = Effect.fn("ThemeQA.batch")(function* batch(
     socket.send(data);
     const result = yield* measure(page, theme, frame, name, phone);
 
-    if (frame.state === "play") {
+    if (frame.state === "play" || frame.state === "playMax") {
       baseline = result.geometry;
     }
 
