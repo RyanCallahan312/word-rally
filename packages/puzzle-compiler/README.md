@@ -1,4 +1,4 @@
-# `puzzle-compiler`
+# `@word-rally/puzzle-compiler`
 
 Offline puzzle generator and LLM quality-review compiler for Word Rally.
 

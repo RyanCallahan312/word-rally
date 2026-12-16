@@ -2,6 +2,6 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    setupFiles: ["../test-support/setup.ts"],
+    setupFiles: ["../../packages/test-support/setup.ts"],
   },
 });

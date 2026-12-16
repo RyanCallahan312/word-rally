@@ -45,7 +45,7 @@ if (args.includes("--fail-list") && pkg === "core") {
 it("selects packages from NUL-delimited paths with embedded newlines", () => {
   expect(
     packagesFromDiff(
-      "notes\npackages/core/src/x.ts\0packages/web/src/a file\nb.ts\0packages/infra/test/x.ts\0packages/puzzle-compiler/src/é.ts\0"
+      "notes\npackages/core/src/x.ts\0apps/web/src/a file\nb.ts\0packages/infra/test/x.ts\0packages/puzzle-compiler/src/é.ts\0"
     )
   ).toEqual(["web", "puzzle-compiler"]);
 });
@@ -53,7 +53,7 @@ it("selects packages from NUL-delimited paths with embedded newlines", () => {
 it.effect("strips dot and package prefixes for both file syntaxes", () =>
   Effect.gen(function* files() {
     const { run, stdout } = yield* fixture;
-    yield* run("--list", "--format=json", "--file", "./packages/web/src/a.ts");
+    yield* run("--list", "--format=json", "--file", "./apps/web/src/a.ts");
     yield* run(
       "--list",
       "--format=json",
@@ -105,11 +105,11 @@ it.effect(
 
       expect(failure).toMatchObject({ code: 4, pkg: "core" });
       expect(yield* fs.readFileString(output)).toBe(
-        "<!-- custom -->\n\n## packages/core\n\ncore results\n\n## packages/web\n\nweb results\n\n## packages/infra\n\ninfra results\n\n## packages/puzzle-compiler\n\npuzzle-compiler results\n"
+        "<!-- custom -->\n\n## packages/core\n\ncore results\n\n## apps/web\n\nweb results\n\n## packages/infra\n\ninfra results\n\n## packages/puzzle-compiler\n\npuzzle-compiler results\n"
       );
       yield* run("web", `--summary-md=${output}`);
       expect(yield* fs.readFileString(output)).toBe(
-        "<!-- mutant-cafe-summary -->\n\n## packages/web\n\nweb results\n"
+        "<!-- mutant-cafe-summary -->\n\n## apps/web\n\nweb results\n"
       );
       yield* run(
         "infra",

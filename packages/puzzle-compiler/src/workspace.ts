@@ -356,7 +356,7 @@ const make = Effect.fnUntraced(function* makeWorkspace(
 export class PuzzleWorkspace extends Context.Service<
   PuzzleWorkspace,
   Effect.Success<ReturnType<typeof make>>
->()("puzzle-compiler/PuzzleWorkspace") {
+>()("@word-rally/puzzle-compiler/PuzzleWorkspace") {
   static readonly make = make;
 
   static readonly layer = (paths: WorkspacePathsData) =>

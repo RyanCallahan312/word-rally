@@ -75,7 +75,7 @@ const deployRooms = Effect.fn("Deployment.rooms")(function* deployRooms(
     name: target.worker,
     workersDev: false,
     assets: {
-      directory: "../web/dist",
+      directory: "../../apps/web/dist",
       runWorkerFirst: ["/api/*", "/health"],
       headers: assetHeaders,
     },

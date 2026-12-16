@@ -80,6 +80,8 @@ export const diffArgs = (args: readonly string[]) => {
     "--diff-filter=ACMRT",
     `${ref ?? "origin/main"}...HEAD`,
     "--",
+    "apps/*/src/**",
+    "apps/*/test/*.oracle.ts",
     "packages/*/src/**",
     "packages/*/test/*.oracle.ts",
   ];
@@ -198,10 +200,18 @@ export const gapCommands = (
 };
 
 const declarations = function* declarations() {
-  for (const file of globSync("packages/*/test/**/*.oracle.ts", {
-    cwd: repoRoot,
-  })) {
-    yield [file, readFileSync(path.resolve(repoRoot, file), "utf-8")] as const;
+  for (const pattern of [
+    "apps/*/test/**/*.oracle.ts",
+    "packages/*/test/**/*.oracle.ts",
+  ]) {
+    for (const file of globSync(pattern, {
+      cwd: repoRoot,
+    })) {
+      yield [
+        file,
+        readFileSync(path.resolve(repoRoot, file), "utf-8"),
+      ] as const;
+    }
   }
 };
 

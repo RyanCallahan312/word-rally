@@ -6,6 +6,15 @@
     "tsconfig.base.json",
     "tsconfig.test.json"
   ],
+  "boundaries": {
+    "tags": {
+      "app": {
+        "dependents": {
+          "allow": []
+        }
+      }
+    }
+  },
   "tasks": {
     "//#lint": {
       "outputs": []
@@ -48,9 +57,9 @@
     "//#test:tools": {
       "dependsOn": [
         "@word-rally/core#test",
-        "puzzle-compiler#test",
-        "word-rally-web#test",
-        "word-rally-infra#test"
+        "@word-rally/puzzle-compiler#test",
+        "@word-rally/web#test",
+        "@word-rally/infra#test"
       ],
       "outputs": []
     },
@@ -76,14 +85,14 @@
       "dependsOn": ["build"],
       "outputs": []
     },
-    "word-rally-infra#test": {
+    "@word-rally/infra#test": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/tools/run-vitest.ts",
         "$TURBO_ROOT$/tools/vitest-reporter.ts",
         "$TURBO_ROOT$/packages/test-support/*.ts"
       ],
-      "dependsOn": ["build", "word-rally-web#build"],
+      "dependsOn": ["build", "@word-rally/web#build"],
       "outputs": []
     }
   }

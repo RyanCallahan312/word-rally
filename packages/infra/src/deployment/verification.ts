@@ -19,7 +19,7 @@ export class VerificationError extends Schema.TaggedError<
 }) {}
 
 const root = "../..";
-const assets = "../web/dist";
+const assets = "../../apps/web/dist";
 const core = "../core/dist";
 
 const fingerprint = Effect.fn("Verification.fingerprint")(function* fingerprint(
@@ -68,7 +68,7 @@ export const sourceRevision = Effect.gen(function* sourceRevision() {
   const fs = yield* FileSystem.FileSystem;
 
   const configurations = yield* Effect.forEach(
-    [root, "../core", "../web", "."],
+    [root, "../core", "../../apps/web", "."],
     (dir) =>
       fs
         .readDirectory(dir)
@@ -118,7 +118,7 @@ export const buildRevision = Effect.gen(function* buildRevision() {
   ) {
     return yield* new VerificationError({
       message:
-        "Unexpected or missing files in packages/web/dist. Rebuild the site from an empty output directory.",
+        "Unexpected or missing files in apps/web/dist. Rebuild the site from an empty output directory.",
     });
   }
 

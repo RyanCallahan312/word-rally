@@ -9,7 +9,7 @@ const core = (file: string) =>
 
 const suites = {
   core: "packages/core/test/**/*.test.ts",
-  web: "packages/web/test/**/*.test.ts",
+  web: "apps/web/test/**/*.test.ts",
   "infra/rooms":
     "packages/infra/test/{actor,actor.upgrade,rooms,probe,schema}.test.ts",
   "infra/cloudflare": "packages/infra/test/cloudflare.test.ts",

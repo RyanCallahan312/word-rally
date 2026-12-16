@@ -14,7 +14,7 @@ const tokenFile = ".cache/word-rally-dev/token";
 export class Local extends Schema.Class<
   Local,
   { readonly brand: unique symbol }
->("word-rally-infra/Local")({
+>("@word-rally/infra/Local")({
   endpoint: Schema.Literals([devEndpoint, "http://127.0.0.1:16420"]),
   token: Schema.RedactedFromValue(Schema.NonEmptyString, {
     disallowEncode: true,

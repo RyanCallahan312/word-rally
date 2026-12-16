@@ -87,7 +87,7 @@ const checkGateway = (connection: Local) =>
   );
 
 const browser = (script: string, origin: string) =>
-  runScript(["--cwd", "../web", script, origin]).pipe(
+  runScript(["--cwd", "../../apps/web", script, origin]).pipe(
     Effect.timeout("4 minutes")
   );
 
@@ -227,7 +227,9 @@ const run = Effect.fn("Local.run")(function* runLocal(
   yield* changes.pipe(
     Stream.runForEach(() =>
       readCommand("bun", ["run", "--cwd", "../core", "build"]).pipe(
-        Effect.andThen(readCommand("bun", ["run", "--cwd", "../web", "build"])),
+        Effect.andThen(
+          readCommand("bun", ["run", "--cwd", "../../apps/web", "build"])
+        ),
         Effect.andThen(load),
         Effect.andThen(restart),
         // Why: Alchemy reports bundle errors as defects. Only interruption ends the watch.

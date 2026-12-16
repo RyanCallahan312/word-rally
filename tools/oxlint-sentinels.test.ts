@@ -432,7 +432,7 @@ describe("oxlint sentinel rules", () => {
 
   test("allows seeded properties and unrelated methods in package tests", () => {
     withTempPackageFixture(
-      "packages/web/test",
+      "apps/web/test",
       "clean.test.ts",
       [
         'it.prop("pure", inputs, check, { arbitrary: { seed: "pure" } });',

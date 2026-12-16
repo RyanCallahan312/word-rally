@@ -50,12 +50,18 @@ const warm = () => {
 
   const kind = process.platform === "win32" ? "junction" : "dir";
 
-  for (const entry of readdirSync("packages", { withFileTypes: true })) {
-    const local = path.join("packages", entry.name, modules);
-    const source = path.join(main, local);
+  for (const root of ["apps", "packages"]) {
+    if (!isDirectory(root)) {
+      continue;
+    }
 
-    if (entry.isDirectory() && isDirectory(source) && !isDirectory(local)) {
-      symlinkSync(source, local, kind);
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      const local = path.join(root, entry.name, modules);
+      const source = path.join(main, local);
+
+      if (entry.isDirectory() && isDirectory(source) && !isDirectory(local)) {
+        symlinkSync(source, local, kind);
+      }
     }
   }
 

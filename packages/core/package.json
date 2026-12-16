@@ -44,6 +44,7 @@
     "@word-rally/test-support": "workspace:*",
     "effect": "catalog:effect",
     "fast-check": "catalog:testing",
+    "typescript": "catalog:typescript",
     "vitest": "catalog:testing"
   },
   "peerDependencies": {

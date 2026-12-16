@@ -2,7 +2,7 @@
 
 Open [the asset sheet](index.html) directly in a browser. Each illustration links to its [source SVG](../src/assets). The sheet uses the web package’s installed Lilita One and Nunito fonts. The SVGs work independently.
 
-The game uses the wordmark, favicon and speedway on its entry screen. The other illustrations are available for future UI work. Add new public assets to both the [web build](../src/build.ts) and the [local site](../../infra/src/local/site.ts). The preview sheet stays outside the production bundle.
+The game uses the wordmark, favicon and speedway on its entry screen. The other illustrations are available for future UI work. Add new public assets to both the [web build](../src/build.ts) and the [local site](../../../packages/infra/src/local/site.ts). The preview sheet stays outside the production bundle.
 
 | Folder | Use |
 | --- | --- |

@@ -6,7 +6,7 @@
 - In a fresh worktree with an unchanged `bun.lock`, run `bun run worktree:warm` before builds or tests to link main-checkout `node_modules` instead of cold-installing. Remove shared links before changing dependencies.
 - Prefer installed `node_modules/effect` source and declarations over upstream examples when APIs differ. Public APIs exported by installed `effect` and `@effect/*` packages—including APIs marked unstable—are permitted by the shared TypeScript config across app code, tests, tools, and skill examples.
 - For Effect code, use [`.agents/skills/effect-ts/SKILL.md`](.agents/skills/effect-ts/SKILL.md). For testing, mutation, oracle, browser, or visual theme QA, use [`.agents/skills/testing/SKILL.md`](.agents/skills/testing/SKILL.md). For `packages/infra/.env.schema` or Varlock edits, load `bun run intent load varlock#varlock`.
-- Avoid running regexes over `packages/web/dist/theme-*.css`: inlined 400–530 KB base64 WebP data URIs trigger multi-minute backtracking hangs. Inspect source CSS under `packages/web/artwork/experiments/` instead.
+- Avoid running regexes over `apps/web/dist/theme-*.css`: inlined 400–530 KB base64 WebP data URIs trigger multi-minute backtracking hangs. Inspect source CSS under `apps/web/artwork/experiments/` instead.
 
 ## Verification & Completion Criteria
 
@@ -15,8 +15,9 @@ Work from the narrowest check outward:
 - Format/lint touched files: `bun run oxfmt <path>` and `bun run oxlint <path>`.
 - Run a single Vitest file or case: `bun run --cwd packages/core test -- test/<path> [-t "<title>"]` (substitute package name as needed).
 - Tooling/lint/config changes: `bun run check:tools` and `bun run test:tools`.
-- Standard completion gate: `bun run check` (`lint`, `typecheck`, `check:tools`, `check:effect-skill`, `test`, and `test:tools`).
+- Standard completion gate: `bun run check` (`lint`, `typecheck`, `check:tools`, `check:effect-skill`, `boundaries`, `test`, and `test:tools`).
 - Additional behavioral checks: `ORACLE_SEED=42 bun run test:oracles`, `bun run oracle:gaps:changed` (committed diff against `origin/main...HEAD`; pass `--base <ref>` for another base), and `bun run test:ui:bombadil` (disposable local room stack).
+- Do not add GitHub Actions workflows (`.github/workflows/`); all verification, mutation checks, and deployments run locally.
 
 **Zero-diagnostic invariant:** Lint, formatting, typecheck, builds, and tests exit `0` with zero errors, warnings, hints, Vitest stderr, skipped tests, or unexpected Effect `Warn`/`Error`/`Fatal` logs. `ignoreEffectSuggestionsInTscExitCode: false` causes Effect language-service suggestions to fail `tsc`. Capture intentional logged warnings via `createLogCapture` / `expectWarnings` from `@word-rally/test-support/logs`. Fix causes rather than silencing diagnostics with disable comments, ignores, or relaxed configs.
 
@@ -24,9 +25,9 @@ Shared test utilities for every package live in `@word-rally/test-support/{logs,
 
 ## Oracle-Owned Code (`@tanstack/oracles`)
 
-Use the `.agents/skills/oracles-*` skills (`oracles-explore`, `oracles-design`, `oracles-review`, `oracles-evaluate-review`) when working on oracle files (`packages/*/test/**/*.oracle.ts`) or oracle-owned `src/` files. Repo-specific constraints:
+Use the `.agents/skills/oracles-*` skills (`oracles-explore`, `oracles-design`, `oracles-review`, `oracles-evaluate-review`) when working on oracle files (`{apps,packages}/*/test/**/*.oracle.ts`) or oracle-owned `src/` files. Repo-specific constraints:
 
 - Work oracle-first: reproduce confirmed bugs as a failing law/history on unchanged production before fixing production; propose new or changed laws for maintainer approval before adopting them.
-- Judge oracle work through the gap check—`bun run oracle:gaps --package packages/<pkg> --config vitest.oracle.config.ts --source <src/file.ts> --seed <n>`—run in the background to a unique non-`/tmp` log path through `oracle-gaps: done` (stop only by recorded PID).
+- Judge oracle work through the gap check—`bun run oracle:gaps --package <apps|packages>/<pkg> --config vitest.oracle.config.ts --source <src/file.ts> --seed <n>`—run in the background to a unique non-`/tmp` log path through `oracle-gaps: done` (stop only by recorded PID).
 - Lint oracle files with `bun run lint` / `bun run oxlint` and typecheck with `bun run typecheck` (this repo uses TypeScript 7 + Oxlint rather than ESLint, and Vitest strips types without checking them).
 - Production `src/` files cannot use `process.env.NODE_ENV` state probes (`anti-slop/no-dev-env-branch`, `processEnvInEffect`); use `reached(...)` or `observe("reach", ...)` instead.

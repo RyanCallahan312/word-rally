@@ -421,12 +421,12 @@ it.effect(
     Effect.gen(function* source() {
       const fs = yield* FileSystem.FileSystem;
       yield* fs.makeDirectory("../core");
-      yield* fs.makeDirectory("../web");
+      yield* fs.makeDirectory("../../apps/web", { recursive: true });
 
       const files = [
         "../../bun.lock",
         "../../ leading space.ts",
-        "../web/.env.local",
+        "../../apps/web/.env.local",
         "../core/.env",
       ];
 
@@ -464,7 +464,7 @@ const chunk = "chunk-1234abcd.js";
 const seedBuild = Effect.gen(function* seedBuild() {
   const fs = yield* FileSystem.FileSystem;
 
-  for (const dir of ["../core/src", "../core/dist", "../web/dist"]) {
+  for (const dir of ["../core/src", "../core/dist", "../../apps/web/dist"]) {
     yield* fs.makeDirectory(dir, { recursive: true });
   }
 
@@ -473,7 +473,7 @@ const seedBuild = Effect.gen(function* seedBuild() {
   yield* fs.writeFileString("../core/dist/wire.js", "export {}");
 
   for (const file of [...siteAssets(Theme).fixed, chunk]) {
-    yield* fs.writeFileString(`../web/dist/${file}`, file);
+    yield* fs.writeFileString(`../../apps/web/dist/${file}`, file);
   }
 
   return fs;
@@ -489,12 +489,12 @@ it.effect(
 
       for (const file of [
         "../core/dist/wire.js",
-        "../web/dist/app.js",
-        "../web/dist/sculpture.js",
-        `../web/dist/${chunk}`,
-        "../web/dist/themes.webp",
-        "../web/dist/theme-40.css",
-        "../web/dist/theme-64-bg.webp",
+        "../../apps/web/dist/app.js",
+        "../../apps/web/dist/sculpture.js",
+        `../../apps/web/dist/${chunk}`,
+        "../../apps/web/dist/themes.webp",
+        "../../apps/web/dist/theme-40.css",
+        "../../apps/web/dist/theme-64-bg.webp",
       ]) {
         const original = yield* fs.readFile(file);
         yield* fs.writeFile(file, new Uint8Array([0, 1, 128, 255]));
@@ -516,13 +516,13 @@ it.effect(
         const error = yield* Effect.flip(buildRevision);
         expect(error).toBeInstanceOf(VerificationError);
         expect(error.message).toContain(
-          "Unexpected or missing files in packages/web/dist"
+          "Unexpected or missing files in apps/web/dist"
         );
       });
 
-      yield* fs.writeFileString("../web/dist/stale.js", "stale");
+      yield* fs.writeFileString("../../apps/web/dist/stale.js", "stale");
       yield* rejectSite;
-      yield* fs.remove("../web/dist/stale.js");
+      yield* fs.remove("../../apps/web/dist/stale.js");
 
       for (const file of [
         chunk,
@@ -530,9 +530,9 @@ it.effect(
         "theme-64-bg.webp",
         "licenses.txt",
       ]) {
-        yield* fs.remove(`../web/dist/${file}`);
+        yield* fs.remove(`../../apps/web/dist/${file}`);
         yield* rejectSite;
-        yield* fs.writeFileString(`../web/dist/${file}`, file);
+        yield* fs.writeFileString(`../../apps/web/dist/${file}`, file);
       }
 
       yield* fs.remove("../core/dist/wire.js");

@@ -28,6 +28,33 @@
         "vitest": "catalog:testing",
       },
     },
+    "apps/web": {
+      "name": "@word-rally/web",
+      "dependencies": {
+        "@fontsource-variable/nunito": "5.2.7",
+        "@fontsource/lilita-one": "5.2.6",
+        "@typeonce/effect-machine": "catalog:effect",
+        "@word-rally/core": "workspace:*",
+        "effect": "catalog:effect",
+        "qrcode-generator": "2.0.4",
+        "three": "0.183.2",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "catalog:effect",
+        "@effect/vitest": "catalog:testing",
+        "@tanstack/oracles": "catalog:testing",
+        "@types/bun": "catalog:typescript",
+        "@types/pngjs": "6.0.5",
+        "@types/three": "0.183.1",
+        "@word-rally/test-support": "workspace:*",
+        "axe-core": "4.11.1",
+        "fast-check": "catalog:testing",
+        "pixelmatch": "7.1.0",
+        "playwright-core": "1.58.2",
+        "pngjs": "7.0.0",
+        "vitest": "catalog:testing",
+      },
+    },
     "packages/core": {
       "name": "@word-rally/core",
       "version": "0.0.0",
@@ -42,6 +69,7 @@
         "@word-rally/test-support": "workspace:*",
         "effect": "catalog:effect",
         "fast-check": "catalog:testing",
+        "typescript": "catalog:typescript",
         "vitest": "catalog:testing",
       },
       "peerDependencies": {
@@ -49,7 +77,7 @@
       },
     },
     "packages/infra": {
-      "name": "word-rally-infra",
+      "name": "@word-rally/infra",
       "devDependencies": {
         "@alchemy.run/cloudflare": "catalog:infrastructure",
         "@alchemy.run/rivet": "catalog:infrastructure",
@@ -70,7 +98,7 @@
       },
     },
     "packages/puzzle-compiler": {
-      "name": "puzzle-compiler",
+      "name": "@word-rally/puzzle-compiler",
       "version": "0.0.0",
       "dependencies": {
         "@effect/platform-bun": "catalog:effect",
@@ -94,33 +122,6 @@
         "@effect/vitest": "catalog:testing",
         "@types/bun": "catalog:typescript",
         "effect": "catalog:effect",
-        "vitest": "catalog:testing",
-      },
-    },
-    "packages/web": {
-      "name": "word-rally-web",
-      "dependencies": {
-        "@fontsource-variable/nunito": "5.2.7",
-        "@fontsource/lilita-one": "5.2.6",
-        "@typeonce/effect-machine": "catalog:effect",
-        "@word-rally/core": "workspace:*",
-        "effect": "catalog:effect",
-        "qrcode-generator": "2.0.4",
-        "three": "0.183.2",
-      },
-      "devDependencies": {
-        "@effect/platform-bun": "catalog:effect",
-        "@effect/vitest": "catalog:testing",
-        "@tanstack/oracles": "catalog:testing",
-        "@types/bun": "catalog:typescript",
-        "@types/pngjs": "6.0.5",
-        "@types/three": "0.183.1",
-        "@word-rally/test-support": "workspace:*",
-        "axe-core": "4.11.1",
-        "fast-check": "catalog:testing",
-        "pixelmatch": "7.1.0",
-        "playwright-core": "1.58.2",
-        "pngjs": "7.0.0",
         "vitest": "catalog:testing",
       },
     },
@@ -839,7 +840,13 @@
 
     "@word-rally/core": ["@word-rally/core@workspace:packages/core"],
 
+    "@word-rally/infra": ["@word-rally/infra@workspace:packages/infra"],
+
+    "@word-rally/puzzle-compiler": ["@word-rally/puzzle-compiler@workspace:packages/puzzle-compiler"],
+
     "@word-rally/test-support": ["@word-rally/test-support@workspace:packages/test-support"],
+
+    "@word-rally/web": ["@word-rally/web@workspace:apps/web"],
 
     "@xstate/effect": ["@xstate/effect@1.0.0-alpha.12", "", { "peerDependencies": { "@oxlint/plugins": "^1.76.0", "effect": "^4.0.0", "xstate": "^6.0.0-alpha.73" }, "optionalPeers": ["@oxlint/plugins"] }, "sha512-D72whH2VWGnvMefc3CrylVwgqu2Ph2jfA861RG3gbLOk0mkXH8ZUn9h+IZO//xRKaCPFfKMXkXnqy4aIED1THg=="],
 
@@ -1167,8 +1174,6 @@
 
     "pure-rand": ["pure-rand@8.4.2", "", {}, "sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng=="],
 
-    "puzzle-compiler": ["puzzle-compiler@workspace:packages/puzzle-compiler"],
-
     "qrcode-generator": ["qrcode-generator@2.0.4", "", {}, "sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g=="],
 
     "qs": ["qs@6.17.2", "", { "dependencies": { "es-define-property": "^1.0.1", "side-channel": "^1.1.1" } }, "sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw=="],
@@ -1294,10 +1299,6 @@
     "which-command": ["which-command@0.1.0", "", { "bin": { "which-command": "cli.js" } }, "sha512-XZyoF5/5hZtXitIwzrU4NKK+Wtbb9aB9CezUEw2Q0wlYK8NUYQxC1rRXgNueYLtBAJwXIb+/tFVk4dozciNJMA=="],
 
     "why-is-node-running": ["why-is-node-running@3.2.1", "", { "bin": { "why-is-node-running": "cli.js" } }, "sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ=="],
-
-    "word-rally-infra": ["word-rally-infra@workspace:packages/infra"],
-
-    "word-rally-web": ["word-rally-web@workspace:packages/web"],
 
     "workerd": ["workerd@1.20261117.1", "", { "optionalDependencies": { "@cloudflare/workerd-darwin-64": "1.20261117.1", "@cloudflare/workerd-darwin-arm64": "1.20261117.1", "@cloudflare/workerd-linux-64": "1.20261117.1", "@cloudflare/workerd-linux-arm64": "1.20261117.1", "@cloudflare/workerd-windows-64": "1.20261117.1" }, "hasInstallScript": true, "bin": { "workerd": "bin/workerd" } }, "sha512-iakDbGVtJRiErpWSM5fYT0z3spJ2Mo1x/POsEajBNLqUbTRwm8vMqbB7g8zPN2tzs6eZYNiO5ECyEnAXO9Foxw=="],
 

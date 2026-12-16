@@ -31,7 +31,7 @@ const StageName = Schema.Union([PermanentStage, PreviewStage]);
 export class Target extends Schema.Class<
   Target,
   { readonly brand: unique symbol }
->("word-rally-infra/Target")({
+>("@word-rally/infra/Target")({
   stage: StageName,
   hostname: Schema.NonEmptyString,
   worker: Schema.NonEmptyString,

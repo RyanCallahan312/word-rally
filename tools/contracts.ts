@@ -32,12 +32,19 @@ const Package = Schema.Literals(["core", "web", "infra", "puzzle-compiler"]);
 
 type PackageName = typeof Package.Type;
 
+const packageDir: Record<PackageName, string> = {
+  core: "packages/core",
+  web: "apps/web",
+  infra: "packages/infra",
+  "puzzle-compiler": "packages/puzzle-compiler",
+};
+
 class ContractMutationFailed extends Schema.TaggedError<
   ContractMutationFailed,
   { readonly brand: unique symbol }
 >()("ContractMutationFailed", { code: Schema.Int, pkg: Package }) {
   override get message() {
-    return `mutant-cafe failed in packages/${this.pkg} (exit ${this.code})`;
+    return `mutant-cafe failed in ${packageDir[this.pkg]} (exit ${this.code})`;
   }
 
   override get [Runtime.errorExitCode]() {
@@ -81,11 +88,23 @@ const parsePackageFromPath = (
   filePath: string
 ): { readonly pkg: PackageName; readonly relative: string } | undefined => {
   const normalized = normalizeFile(filePath);
-  const match = /^packages\/(?<name>[^/]+)\/(?<rest>.+)$/su.exec(normalized);
+
+  const match =
+    /^(?<parent>apps|packages)\/(?<name>[^/]+)\/(?<rest>.+)$/su.exec(
+      normalized
+    );
+
+  const parent = match?.groups?.["parent"];
   const name = match?.groups?.["name"];
   const rest = match?.groups?.["rest"];
 
-  if (name !== undefined && rest !== undefined && Schema.is(Package)(name)) {
+  if (
+    parent !== undefined &&
+    name !== undefined &&
+    rest !== undefined &&
+    Schema.is(Package)(name) &&
+    packageDir[name] === `${parent}/${name}`
+  ) {
     return { pkg: name, relative: rest };
   }
 
@@ -97,7 +116,7 @@ const rewriteFileArgs = (
   pkg: PackageName,
   summaryFile: string
 ): readonly string[] => {
-  const prefix = `packages/${pkg}/`;
+  const prefix = `${packageDir[pkg]}/`;
   const rewritten: string[] = [];
 
   for (let index = 0; index < args.length; index += 1) {
@@ -225,7 +244,7 @@ const runPackage = Effect.fn("Contracts.runPackage")(function* runPackage(
   const paths = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-  const pkgDir = paths.join(repoRoot, "packages", pkg);
+  const pkgDir = paths.join(repoRoot, packageDir[pkg]);
   const cacheDir = paths.join(pkgDir, ".cache");
 
   yield* fs.makeDirectory(cacheDir, { recursive: true });
@@ -303,7 +322,7 @@ const runPackage = Effect.fn("Contracts.runPackage")(function* runPackage(
 
   if (Result.isFailure(list)) {
     yield* Console.error(
-      `Invalid mutant-cafe JSON in packages/${pkg}: ${list.failure.message}`
+      `Invalid mutant-cafe JSON in ${packageDir[pkg]}: ${list.failure.message}`
     );
 
     return { code: code || 1, body, entries: [] };
@@ -394,7 +413,7 @@ export const main = Effect.fn("Contracts.main")(function* main(
     }
 
     if (body) {
-      sections.push(`## packages/${pkg}\n\n${body}`);
+      sections.push(`## ${packageDir[pkg]}\n\n${body}`);
     }
 
     for (const entry of result.success.entries) {

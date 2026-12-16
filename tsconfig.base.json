@@ -84,7 +84,7 @@
             }
           },
           {
-            "include": ["**/packages/web/**/*.ts", "packages/web/**/*.ts"],
+            "include": ["**/apps/web/**/*.ts", "apps/web/**/*.ts"],
             "options": { "allowedExperimentalApis": ["effect/ui"] }
           }
         ]

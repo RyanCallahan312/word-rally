@@ -1,10 +1,10 @@
 # Live-Browser LTL, Cross-Browser E2E, Visual Theme QA & Release Verification
 
-Run `bun run build` before `test:e2e`, `test:browser`, `test:matrix`, `qa:themes`, or `record:themes`—they load built `packages/web/dist/` and `packages/core/dist/` outputs and silently test stale bundles if you skip rebuilding.
+Run `bun run build` before `test:e2e`, `test:browser`, `test:matrix`, `qa:themes`, or `record:themes`—they load built `apps/web/dist/` and `packages/core/dist/` outputs and silently test stale bundles if you skip rebuilding.
 
 ## 1. Live-Browser LTL Explorer (`bun run test:ui:bombadil`)
 
-`packages/web/test/bombadil/{runner,spec}.ts` runs a Bombadil-style state-capture → LTL (`always`, `next`, `eventually`) → weighted-action loop over real headless Edge, the rebuilt web bundle, and a disposable local Rivet container (implemented in Effect + Playwright because `@antithesishq/bombadil` npm binaries target Linux/macOS only).
+`apps/web/test/bombadil/{runner,spec}.ts` runs a Bombadil-style state-capture → LTL (`always`, `next`, `eventually`) → weighted-action loop over real headless Edge, the rebuilt web bundle, and a disposable local Rivet container (implemented in Effect + Playwright because `@antithesishq/bombadil` npm binaries target Linux/macOS only).
 
 - **Scope:** Real-browser hydration, focus restoration (`Settings` opener button, `Escape` dismissal on `Settings` and mystery `.picker`), case-insensitive DOM/ARIA answer-leak checks, `Send`/`Start game` disabled invariants, viewport overflow (`scrollWidth <= innerWidth + 1`), zero console errors and warnings, live theme switching (including 3D sculpture themes `37`/`40` and shader `49`), forced offline/reconnect, reload, and bfcache history navigation.
 - **Boundary:** Keep server/Durable Object race atomicity proofs in `packages/infra/test/` with `Deferred` barriers—browser symptoms do not control server interleaving.
@@ -12,12 +12,12 @@ Run `bun run build` before `test:e2e`, `test:browser`, `test:matrix`, `qa:themes
 
 ## 2. Semantic E2E & Cross-Browser Matrix (`test:e2e`, `test:browser`, `test:matrix`)
 
-- **`bun run test:e2e`** (`packages/web/test/e2e.ts`): Connects to `localOrigin` (`http://127.0.0.1:6351` by default; use `bun run --cwd packages/infra dev --e2e` or `bun run verify` to spin up an isolated Podman/Rivet stack automatically). Assert semantic roles, labels, alerts, and controls rather than brittle full-tree `ariaSnapshot()` YAML or descriptive copy paragraphs.
-- **`bun run test:browser`** (`packages/web/test/campaign.ts`): Full 5-level campaign against `localOrigin` (including level-5 9-tile rack and mystery picker).
-- **`bun run test:matrix`** (`packages/web/test/matrix.ts`): Runs against `localOrigin` across **Chromium, Firefox, and WebKit** plus visual screenshot baselines (`visual.ts`, `0.1%` anti-aliasing tolerance).
+- **`bun run test:e2e`** (`apps/web/test/e2e.ts`): Connects to `localOrigin` (`http://127.0.0.1:6351` by default; use `bun run --cwd packages/infra dev --e2e` or `bun run verify` to spin up an isolated Podman/Rivet stack automatically). Assert semantic roles, labels, alerts, and controls rather than brittle full-tree `ariaSnapshot()` YAML or descriptive copy paragraphs.
+- **`bun run test:browser`** (`apps/web/test/campaign.ts`): Full 5-level campaign against `localOrigin` (including level-5 9-tile rack and mystery picker).
+- **`bun run test:matrix`** (`apps/web/test/matrix.ts`): Runs against `localOrigin` across **Chromium, Firefox, and WebKit** plus visual screenshot baselines (`visual.ts`, `0.1%` anti-aliasing tolerance).
   - **WebKit value:** Cross-browser console checks caught WebKit-only warnings (such as `rel="modulepreload"` on `/sculpture.js`, resolved with `rel="prefetch"`).
-  - **Browser binaries:** Install missing local browsers via `bun run --cwd packages/web playwright-core install chromium --only-shell firefox webkit`.
-  - **Baseline parity:** Regenerate `packages/web/test/screenshots/*.png` with the exact Playwright Chromium binary (Edge differs by ~38px on rounded corners). Refresh `packages/web/artwork/experiments/themes.webp` and `settings.png` after theme polish, renames, or retirements.
+  - **Browser binaries:** Install missing local browsers via `bun run --cwd apps/web playwright-core install chromium --only-shell firefox webkit`.
+  - **Baseline parity:** Regenerate `apps/web/test/screenshots/*.png` with the exact Playwright Chromium binary (Edge differs by ~38px on rounded corners). Refresh `apps/web/artwork/experiments/themes.webp` and `settings.png` after theme polish, renames, or retirements.
 
 ## 3. Parallel Visual Theme QA & Simulation Review Theater (`qa:themes`, `record:themes`)
 

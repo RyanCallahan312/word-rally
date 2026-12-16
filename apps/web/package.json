@@ -1,5 +1,5 @@
 {
-  "name": "word-rally-web",
+  "name": "@word-rally/web",
   "private": true,
   "type": "module",
   "imports": {

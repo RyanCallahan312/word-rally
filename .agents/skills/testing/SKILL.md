@@ -41,5 +41,5 @@ Choose the narrowest gate that proves the change; keep Turbo's cache warm betwee
 
 **Two operational boundaries:**
 
-1. **Build before browser/visual harnesses:** `qa:themes`, `record:themes`, `test:e2e`, `test:browser`, and `test:matrix` load built `packages/web/dist/` and `packages/core/dist/` artifacts. Run `bun run build` after `src/` edits so those harnesses do not silently test stale bundles.
+1. **Build before browser/visual harnesses:** `qa:themes`, `record:themes`, `test:e2e`, `test:browser`, and `test:matrix` load built `apps/web/dist/` and `packages/core/dist/` artifacts. Run `bun run build` after `src/` edits so those harnesses do not silently test stale bundles.
 2. **Deploys stay decoupled from `verify`:** `bun run deploy:staging` and `bun run deploy:production` run build, artifact fingerprinting, and Alchemy (via Varlock) without running the test suite. When asked for a "quick deploy," deploy directly rather than re-running `verify`.

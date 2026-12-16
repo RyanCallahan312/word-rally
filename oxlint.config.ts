@@ -16,11 +16,14 @@ export default defineConfig({
   ],
   overrides: [
     {
-      files: ["packages/*/test/**/*.test.ts", "packages/*/test/**/*.oracle.ts"],
+      files: [
+        "{apps,packages}/*/test/**/*.test.ts",
+        "{apps,packages}/*/test/**/*.oracle.ts",
+      ],
       rules: { "package-tests/no-vitest-patching": "error" },
     },
     {
-      files: ["packages/*/test/**/*.test.ts"],
+      files: ["{apps,packages}/*/test/**/*.test.ts"],
       rules: {
         "package-tests/no-manual-runner": "error",
         "package-tests/no-redundant-scope": "error",
@@ -54,12 +57,9 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/web/src/**/*.{ts,tsx}"],
+      files: ["apps/web/src/**/*.{ts,tsx}"],
       rules: {
-        "strict/prefer-source-imports": [
-          "error",
-          { rootDir: "packages/web/src" },
-        ],
+        "strict/prefer-source-imports": ["error", { rootDir: "apps/web/src" }],
       },
     },
     {

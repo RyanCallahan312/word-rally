@@ -13,6 +13,8 @@ test("compares the merge base to HEAD and excludes deleted sources", () => {
     "--diff-filter=ACMRT",
     "release...HEAD",
     "--",
+    "apps/*/src/**",
+    "apps/*/test/*.oracle.ts",
     "packages/*/src/**",
     "packages/*/test/*.oracle.ts",
   ]);

@@ -1,5 +1,5 @@
 {
-  "name": "puzzle-compiler",
+  "name": "@word-rally/puzzle-compiler",
   "version": "0.0.0",
   "private": true,
   "description": "Offline algorithmic puzzle generator and LLM quality-review compiler for Word Rally.",

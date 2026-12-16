@@ -277,7 +277,7 @@ const make = Effect.gen(function* makeRivetClusters() {
 export class RivetClusters extends Context.Service<
   RivetClusters,
   Effect.Success<typeof make>
->()("word-rally-infra/RivetClusters") {
+>()("@word-rally/infra/RivetClusters") {
   static readonly make = make;
 
   static readonly layer = Layer.effect(this, this.make);

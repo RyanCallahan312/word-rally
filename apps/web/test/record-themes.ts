@@ -36,7 +36,7 @@ import {
 import type { Numbered } from "../src/theme/surface.ts";
 import { playwright } from "./browser.ts";
 
-// Run after building core and web. Paths are web-relative or absolute; packages/web/ is also accepted.
+// Run after building core and web. Paths are web-relative or absolute; apps/web/ is also accepted.
 const started = performance.now();
 
 const elapsed = (start: number) =>
@@ -67,7 +67,7 @@ assert.ok(opts.out, "--out <dir> is required");
 const web = path.resolve(import.meta.dirname, "..");
 
 const resolveDir = (dir: string) =>
-  path.resolve(web, dir.replace(/^packages[\\/]web[\\/]/u, ""));
+  path.resolve(web, dir.replace(/^apps[\\/]web[\\/]/u, ""));
 
 const out = resolveDir(opts.out);
 const theme = Schema.Literals(numberedThemes);

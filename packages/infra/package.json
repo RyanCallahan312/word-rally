@@ -1,5 +1,5 @@
 {
-  "name": "word-rally-infra",
+  "name": "@word-rally/infra",
   "private": true,
   "type": "module",
   "imports": {

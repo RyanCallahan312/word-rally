@@ -101,13 +101,13 @@ const extractMarkdownLinks = (
 describe("repository doc and metadata contracts", () => {
   const rootManifest = readPackage(path.join(repoRoot, "package.json"));
 
-  const workspacePackages = readdirSync(path.join(repoRoot, "packages"), {
-    withFileTypes: true,
-  })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) =>
-      readPackage(path.join(repoRoot, "packages", entry.name, "package.json"))
-    );
+  const workspacePackages = ["apps", "packages"].flatMap((dir) =>
+    readdirSync(path.join(repoRoot, dir), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) =>
+        readPackage(path.join(repoRoot, dir, entry.name, "package.json"))
+      )
+  );
 
   test("every turbo.json task resolves to a root or workspace script", () => {
     const turbo = Schema.decodeSync(TurboJsonSchema)(

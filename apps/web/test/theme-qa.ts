@@ -118,10 +118,7 @@ const assets = new Map(
   ])
 );
 
-assert.ok(
-  assets.has("index.html"),
-  "Run bun run --cwd packages/web build first"
-);
+assert.ok(assets.has("index.html"), "Run bun run --cwd apps/web build first");
 
 const serve = () =>
   Bun.serve({

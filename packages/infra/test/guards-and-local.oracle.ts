@@ -1612,8 +1612,8 @@ oracleProperty({
       root: fc.constantFrom(
         "src",
         "../core/src",
-        "../web/src",
-        "../web/artwork/experiments"
+        "../../apps/web/src",
+        "../../apps/web/artwork/experiments"
       ),
       path: fc.constantFrom(
         "foo.ts",
@@ -2077,7 +2077,7 @@ oracleProperty({
           background: "theme-61-bg.webp",
           chunk: "chunk-1234abcd.js",
         },
-        file.slice("../web/dist/".length)
+        file.slice("../../apps/web/dist/".length)
       )
     );
   },
@@ -2130,7 +2130,7 @@ oracleProperty({
       ...base,
       files: [
         [
-          `../web/dist/${p.path === "/" ? "index.html" : p.path.slice(1)}`,
+          `../../apps/web/dist/${p.path === "/" ? "index.html" : p.path.slice(1)}`,
           "no-store",
         ],
       ],

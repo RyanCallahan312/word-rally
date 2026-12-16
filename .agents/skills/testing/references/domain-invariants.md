@@ -22,20 +22,20 @@ Concrete invariants and historical bug classes guarded across Word Rally's four 
   - Verify `Create` grants emit `player: null`, non-GET static requests return `405` with `allow: "GET"`, missing assets return `404`, and `release.ts` rejects detached HEAD (`""`) and option-like (`"-bad"`) branch names with redacted `ReleaseError` causes.
   - Verify `previewStage` avoids invalid `xn--` Punycode ACE preview hostnames (Bun's WHATWG `new URL()` rejects invalid `xn--` labels that Node accepts).
 
-## 3. Web Client, Session & Mounted UI (`packages/web`)
+## 3. Web Client, Session & Mounted UI (`apps/web`)
 
 - **Decoy disposal on reveal & tap:** `Tap` ignores revealed decoy tiles (`src/room/app.ts`) and `keepDraft` prunes previously picked tiles that become revealed decoys (`src/room/model.ts`) so stale decoys cannot be submitted.
 - **Per-round reveal & find announcements (`model.ts`):** Diff only within the current round, and keep already-found slots silent (`previous.slots[i]?.finder !== null` does not re-announce on later boards).
 - **Session & connection lifecycle (`connection.ts`, `session.ts`):**
   - Cover all 5 `Control` variants (`StartCampaign`, `NextLevel`, `PlayAgain`, `Leave`, `SetTheme`), including `4001` seat displacement during `Confirming(Leave)` and write-lock unlock after `deny` or non-Leave `confirm`.
   - Exercise HTTP refusal status diversity (`400`/`401`/`404`/`409`/`429`/`500` + malformed error bodies) and HTTP `409` (`"Try again"` / `"Too many attempts"`) through `Stream.retry(backoff)`, not only transport-level `HttpClientError` (`Offline`).
-- **Bundle & SSR guardrails (`packages/infra/test/release.test.ts`, `packages/web/test/landing.ssr.test.ts`):**
-  - Keep `packages/web/dist/app.js` lean (`< 10 KB` raw progressive prerendered `<main class="home">` shell), verify `release.test.ts` SHA-256 build fingerprinting & manifest completeness, and verify `HtmlServer.renderToHtml(Landing, ...)` SSR parity.
+- **Bundle & SSR guardrails (`packages/infra/test/release.test.ts`, `apps/web/test/landing.ssr.test.ts`):**
+  - Keep `apps/web/dist/app.js` lean (`< 10 KB` raw progressive prerendered `<main class="home">` shell), verify `release.test.ts` SHA-256 build fingerprinting & manifest completeness, and verify `HtmlServer.renderToHtml(Landing, ...)` SSR parity.
 
 ## 4. Puzzle Compiler & Catalog (`packages/puzzle-compiler`)
 
 - **Algorithm vs LLM division of labor:** The algorithm computes exact sub-anagrams from `ENABLE1 ∩ Norvig 30k` (`data/words.txt`) minus `data/denylist.txt` using Effect `Random.withSeed`; the offline LLM pass only writes `keep`/`trim`/`drop` verdicts into `data/reviews.json` (LLMs miscount letters and miss valid words when enumerating anagrams). Pass `bun run compile:puzzles -- --strict-review` to enforce strict review approval.
-- **Pairwise runtime board collision guard (`canCollideAtRuntime`):** Because hidden (`?`) and decoy tiles are randomized at `deal` time, unique playable bags alone do not prevent indistinguishable initial boards (such as `CENTRAL` vs `CERTAIN` and `SERIALQ` vs `LINEARQ`). Cover 2-face roots, shared-double + exclusive surplus faces, non-prefix `hidden` indices, and cross-level pairs (`a.level !== b.level`), alongside the exhaustive catalog collision test in `packages/web/test/browser.test.ts`.
+- **Pairwise runtime board collision guard (`canCollideAtRuntime`):** Because hidden (`?`) and decoy tiles are randomized at `deal` time, unique playable bags alone do not prevent indistinguishable initial boards (such as `CENTRAL` vs `CERTAIN` and `SERIALQ` vs `LINEARQ`). Cover 2-face roots, shared-double + exclusive surplus faces, non-prefix `hidden` indices, and cross-level pairs (`a.level !== b.level`), alongside the exhaustive catalog collision test in `apps/web/test/browser.test.ts`.
 - **Review integrity & extras consistency:**
   - Skip `popularizeAnswers` backfill on reviewed candidates under `--strict-review` so an invalid `< 8`-answer trim fails as `trimmedInvalid` instead of pulling in unreviewed words.
   - Clearing `extras` in `attachExtras` omits `extras` (not `[]`) and resets `totalSubWords` to `spec.answers.length`.

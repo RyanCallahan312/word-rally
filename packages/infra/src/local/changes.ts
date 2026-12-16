@@ -7,8 +7,8 @@ const isDependencyDirectory = Schema.is(Schema.Literal("node_modules"));
 const sources = [
   "src",
   "../core/src",
-  "../web/src",
-  "../web/artwork/experiments",
+  "../../apps/web/src",
+  "../../apps/web/artwork/experiments",
 ];
 
 export const changes = Stream.unwrap(

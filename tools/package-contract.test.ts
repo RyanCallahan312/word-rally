@@ -162,7 +162,7 @@ describe("package artifact and runtime contract", () => {
               'if (!mod.advance || points("PLANT") !== 7 || !catalog.length || !wire.Command || "catalog" in wire) throw new Error("Invalid game exports");',
             ]
           : [
-              'const {cli} = await import("puzzle-compiler/cli");',
+              'const {cli} = await import("@word-rally/puzzle-compiler/cli");',
               'if (!cli || mod.defaultPlan().length !== 5) throw new Error("Invalid compiler exports");',
             ];
 

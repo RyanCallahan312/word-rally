@@ -7,10 +7,10 @@ const targets = [
   "packages/core/src/scoring/points.ts",
   "packages/core/src/protocol/wire.ts",
   "packages/core/src/puzzle/rack.ts",
-  "packages/web/src/home/entry.ts",
-  "packages/web/src/player/{controller,draft}.ts",
-  "packages/web/src/room/{admission,app,connection,link,model,session}.ts",
-  "packages/web/src/theme/{browser,picker,preload,scene,styles,surface}.ts",
+  "apps/web/src/home/entry.ts",
+  "apps/web/src/player/{controller,draft}.ts",
+  "apps/web/src/room/{admission,app,connection,link,model,session}.ts",
+  "apps/web/src/theme/{browser,picker,preload,scene,styles,surface}.ts",
   "packages/infra/src/rooms/{actor,broker,game-room,play,probe,seats}.ts",
   "packages/infra/src/deployment/{release,smoke,target,verification}.ts",
   "packages/infra/src/local/{changes,site}.ts",
@@ -22,7 +22,7 @@ const targets = [
 const scope = process.env["WORD_RALLY_MUTATION_SCOPE"];
 
 const scopePrefix = scope
-  ? `packages/${scope.replace("/", "/src/")}/`
+  ? `${scope === "web" || scope.startsWith("web/") ? "apps" : "packages"}/${scope.replace("/", "/src/")}/`
   : undefined;
 
 const mutate = scopePrefix

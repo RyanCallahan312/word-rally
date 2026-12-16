@@ -55,7 +55,7 @@ const make = Effect.gen(function* makePodman() {
 export class Podman extends Context.Service<
   Podman,
   Effect.Success<typeof make>
->()("word-rally-infra/Podman") {
+>()("@word-rally/infra/Podman") {
   static readonly make = make;
 
   static readonly layer = Layer.effect(this, this.make);

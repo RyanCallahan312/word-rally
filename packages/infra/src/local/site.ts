@@ -98,7 +98,7 @@ export const site = Effect.fn("Local.site")(function* site(
       return HttpServerResponse.empty({ status: 404 });
     }
 
-    return yield* HttpServerResponse.file(`../web/dist/${file}`, {
+    return yield* HttpServerResponse.file(`../../apps/web/dist/${file}`, {
       headers: { "cache-control": "no-store" },
     }).pipe(
       Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 404 }))

@@ -80,7 +80,9 @@ it.effect.prop(
 
       const fs = FileSystem.layerNoop({
         watch: (root) =>
-          root === "../web/src" ? Stream.fromQueue(edits) : Stream.empty,
+          root === "../../apps/web/src"
+            ? Stream.fromQueue(edits)
+            : Stream.empty,
       });
 
       const watcher = yield* changes.pipe(
