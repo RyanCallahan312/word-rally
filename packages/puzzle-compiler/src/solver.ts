@@ -5,14 +5,13 @@ import {
   Array as Arr,
   Effect,
   Function as Fn,
-  Number as Num,
   Option,
   Order,
   Random,
   pipe,
 } from "effect";
 
-import { findSubWords, letterCounts } from "#lexicon";
+import { findSubWords, letterCounts, sortedBag } from "#lexicon";
 import type { IndexedWord, LexiconIndex } from "#lexicon";
 import { CandidateSpec } from "#schema";
 import type {
@@ -80,22 +79,6 @@ export const defaultPlan = (perLevel = 50): readonly LevelPlanData[] => {
   ];
 };
 
-const targetAnswerCap = (level: number, maxAnswers: number): number => {
-  const caps = [11, 12, 13, 14, 15];
-  const preferred = caps[level - 1] ?? 12;
-
-  return Math.min(maxAnswers, preferred);
-};
-
-const decoyCountFor = (level: number, rootLength: number): number =>
-  Option.match(difficulty(level), {
-    onNone: () => 0,
-    onSome: (rule) =>
-      Num.clamp({ minimum: rule.minDecoys, maximum: rule.maxDecoys })(
-        rule.maxSize - rootLength
-      ),
-  });
-
 export const visibleSignature = (
   rack: string,
   hidden: readonly number[]
@@ -105,20 +88,44 @@ export const visibleSignature = (
   return pipe(masked, Arr.sortWith(Fn.identity, Order.String), Arr.join(""));
 };
 
-const multisetDiff = (a: Uint8Array, b: Uint8Array): number => {
-  let diff = 0;
+/**
+ * The deal hides at most one copy per surplus face. Only a face absent
+ * from the other root can also be matched by a single decoy there.
+ */
+const surplus = (a: Uint8Array, b: Uint8Array) => {
+  let tiles = 0;
+  let faces = 0;
+  let exclusive = 0;
+  let matched = 0;
 
-  for (let i = 0; i < 26; i += 1) {
-    const countA = a[i] ?? 0;
-    const countB = b[i] ?? 0;
+  for (const [i, copies] of a.entries()) {
+    const other = b[i] ?? 0;
 
-    if (countA > countB) {
-      diff += countA - countB;
+    if (copies > other) {
+      const difference = copies - other;
+      const absent = Number(other === 0);
+
+      if (difference > 1 + absent) {
+        return;
+      }
+
+      tiles += difference;
+      faces += 1;
+      exclusive += absent;
+    } else if (copies > 0 && copies === other) {
+      matched += 1;
     }
   }
 
-  return diff;
+  return { tiles, faces, exclusive, matched };
 };
+
+const slotLengths = (answers: readonly string[]) =>
+  Arr.sortWith(
+    answers.map((answer) => answer.length),
+    Fn.identity,
+    Order.Number
+  ).join(",");
 
 /**
  * Checks whether two same-level puzzles can ever produce an indistinguishable
@@ -130,16 +137,10 @@ export const canCollideAtRuntime = (
 ): boolean => {
   if (
     a.level !== b.level ||
-    a.rack.length !== b.rack.length ||
-    a.answers.length !== b.answers.length
+    a.root.length !== b.root.length ||
+    slotLengths(a.answers) !== slotLengths(b.answers)
   ) {
     return false;
-  }
-
-  for (const [index, answer] of a.answers.entries()) {
-    if (answer.length !== b.answers[index]?.length) {
-      return false;
-    }
   }
 
   const rule = difficulty(a.level);
@@ -157,12 +158,25 @@ export const canCollideAtRuntime = (
 
   const countsA = letterCounts(a.root);
   const countsB = letterCounts(b.root);
-  const diffAB = multisetDiff(countsA, countsB);
-  const diffBA = multisetDiff(countsB, countsA);
+  const left = surplus(countsA, countsB);
+  const right = surplus(countsB, countsA);
+
+  if (!left || !right) {
+    return false;
+  }
+
+  /**
+   * Equal root sizes imply equal surplus totals. Hide as many surplus
+   * faces as both sides allow; spare masks must hide the same matched
+   * faces. Each remaining surplus needs a distinct opposite decoy.
+   */
   const { hidden } = rule.value;
+  const masks = Math.min(hidden, left.faces, right.faces);
+  const swaps = left.tiles - masks;
 
   return (
-    diffAB <= hidden + b.decoys.length && diffBA <= hidden + a.decoys.length
+    hidden - masks <= left.matched &&
+    swaps <= Math.min(a.decoys.length, left.exclusive, right.exclusive)
   );
 };
 
@@ -214,72 +228,61 @@ export const selectAnswers = (
   );
 };
 
-const countExtraWords = (
-  rootCounts: Uint8Array,
-  maxLength: number,
-  code: number,
-  index: LexiconIndex
-): number => {
-  const extended = new Uint8Array(rootCounts);
-  extended[code] = (extended[code] ?? 0) + 1;
+/**
+ * Generation looks up thousands of racks in the same dictionary. A rack
+ * has at most nine tiles, so it has at most 512 sub-bags. Skip duplicate
+ * choices of the same face at each depth, retaining all its anagrams.
+ */
+const makeBagLookup = (index: LexiconIndex) => {
+  const groups = Arr.groupBy(index.entries, (entry) => entry.bag);
 
-  let extraWords = 0;
+  return (bag: string) => {
+    const matches: IndexedWord[] = [];
 
-  for (const entry of index.entries) {
-    if (entry.length > maxLength || (entry.counts[code] ?? 0) === 0) {
-      continue;
-    }
+    const visit = (prefix: string, offset: number) => {
+      const words = groups[prefix];
 
-    let fits = true;
-
-    for (const c of entry.unique) {
-      if ((entry.counts[c] ?? 0) > (extended[c] ?? 0)) {
-        fits = false;
-        break;
+      if (words) {
+        matches.push(...words);
       }
-    }
 
-    if (fits) {
-      extraWords += 1;
-    }
-  }
+      for (let i = offset; i < bag.length; i += 1) {
+        if (i === offset || bag[i] !== bag[i - 1]) {
+          visit(prefix + bag.charAt(i), i + 1);
+        }
+      }
+    };
 
-  return extraWords;
+    visit("", 0);
+
+    return matches;
+  };
 };
 
 const pickDecoys = Effect.fnUntraced(function* pickDecoys(
   root: string,
   count: number,
-  index: LexiconIndex
+  lookup: ReturnType<typeof makeBagLookup>
 ) {
   if (count <= 0) {
     return "";
   }
 
-  const rootSet = new Set(root);
-  const rootCounts = letterCounts(root);
   const candidates: { readonly letter: string; readonly score: number }[] = [];
 
   for (const letter of alphabet) {
-    if (rootSet.has(letter)) {
+    if (root.includes(letter)) {
       continue;
     }
 
-    const code = (letter.codePointAt(0) ?? 65) - 65;
-
-    const extraWords = countExtraWords(
-      rootCounts,
-      root.length + 1,
-      code,
-      index
-    );
-
+    // Why: All decoys share the same base words, so comparing extended totals ranks only the new words.
+    const extendedWords = lookup(sortedBag(root + letter)).length;
     const rarePenalty = "QJXZWV".includes(letter) ? 4 : 0;
     const jitter = (yield* Random.next) * 6;
 
     candidates.push({
       letter,
-      score: extraWords + rarePenalty + jitter,
+      score: extendedWords + rarePenalty + jitter,
     });
   }
 
@@ -293,8 +296,7 @@ const pickDecoys = Effect.fnUntraced(function* pickDecoys(
 });
 
 const pickHidden = Effect.fnUntraced(function* pickHidden(
-  rack: string,
-  decoys: string,
+  root: string,
   count: number,
   answers: readonly string[]
 ) {
@@ -302,19 +304,13 @@ const pickHidden = Effect.fnUntraced(function* pickHidden(
     return Arr.empty<number>();
   }
 
-  const decoySet = new Set(decoys);
-
   const playable: {
     readonly face: string;
     readonly index: number;
     readonly score: number;
   }[] = [];
 
-  for (const [index, face] of [...rack].entries()) {
-    if (decoySet.has(face)) {
-      continue;
-    }
-
+  for (const [index, face] of [...root].entries()) {
     const occurrences = answers.filter((word) => word.includes(face)).length;
     const jitter = (yield* Random.next) * 3;
 
@@ -384,6 +380,7 @@ const scoreRoot = (
 
 const buildScoredPools = (
   index: LexiconIndex,
+  lookup: ReturnType<typeof makeBagLookup>,
   minAnswers: number,
   maxAnswers: number
 ) => {
@@ -414,7 +411,7 @@ const buildScoredPools = (
         continue;
       }
 
-      const subWords = findSubWords(entry.word, index);
+      const subWords = pipe(lookup(entry.bag), Arr.sortBy(byRankOrder));
 
       if (subWords.length < minAnswers) {
         continue;
@@ -458,11 +455,18 @@ export const popularizeAnswers = (
     return spec;
   }
 
-  const next = CandidateSpec.makeOption({
-    ...spec,
-    answers: [...answers.value],
+  const { extras = [], ...board } = spec;
+  const remaining = extras.filter((word) => !answers.value.includes(word));
+
+  const updated = {
+    ...board,
+    answers: answers.value,
     totalSubWords: Math.max(spec.totalSubWords, subWords.length),
-  }).pipe(
+  };
+
+  const next = CandidateSpec.makeOption(
+    remaining.length > 0 ? { ...updated, extras: remaining } : updated
+  ).pipe(
     Option.flatMap((candidate) => Option.as(toCorePuzzle(candidate), candidate))
   );
 
@@ -482,17 +486,14 @@ export const attachExtras = (
     Arr.map((entry) => entry.word)
   );
 
+  const { extras: previous, ...board } = spec;
+
+  const totalSubWords = spec.answers.length + extras.length;
+
   const next =
     extras.length > 0
-      ? {
-          ...spec,
-          extras: [...extras],
-          totalSubWords: spec.answers.length + extras.length,
-        }
-      : {
-          ...spec,
-          totalSubWords: Math.max(spec.totalSubWords, spec.answers.length),
-        };
+      ? { ...board, extras, totalSubWords }
+      : { ...board, totalSubWords };
 
   return CandidateSpec.makeOption(next).pipe(
     Option.flatMap((candidate) => Option.as(toCorePuzzle(candidate), candidate))
@@ -516,13 +517,14 @@ export const toCorePuzzle = (
 const assembleCandidate = Effect.fnUntraced(function* assembleCandidate(
   level: number,
   hiddenCount: number,
+  decoyCount: number,
   cap: number,
   minAnswers: number,
   item: {
     readonly entry: IndexedWord;
     readonly subWords: readonly IndexedWord[];
   },
-  index: LexiconIndex
+  lookup: ReturnType<typeof makeBagLookup>
 ) {
   const answers = selectAnswers(item.entry, item.subWords, minAnswers, cap);
 
@@ -530,15 +532,10 @@ const assembleCandidate = Effect.fnUntraced(function* assembleCandidate(
     return Option.none<CandidateSpecData>();
   }
 
-  const decoyCount = decoyCountFor(level, item.entry.length);
-  const decoys = yield* pickDecoys(item.entry.word, decoyCount, index);
-
-  if (decoys.length !== decoyCount) {
-    return Option.none<CandidateSpecData>();
-  }
+  const decoys = yield* pickDecoys(item.entry.word, decoyCount, lookup);
 
   const rack = `${item.entry.word}${decoys}`;
-  const hidden = yield* pickHidden(rack, decoys, hiddenCount, answers.value);
+  const hidden = yield* pickHidden(item.entry.word, hiddenCount, answers.value);
 
   return CandidateSpec.makeOption({
     id: `L${String(level)}-${item.entry.word}`,
@@ -564,23 +561,20 @@ const generateCandidatesWithRandom = Effect.fn(
   const minAnswers = options.minAnswers ?? 8;
   const maxAnswers = options.maxAnswers ?? 16;
   const plan = defaultPlan(perLevel);
-  const poolsByLength = buildScoredPools(index, minAnswers, maxAnswers);
+  const lookup = makeBagLookup(index);
+  const poolsByLength = buildScoredPools(index, lookup, minAnswers, maxAnswers);
   const usedBags = new Set<string>();
-  const candidatesByLevel = new Map<number, CandidateSpecData[]>();
   const candidates: CandidateSpecData[] = [];
 
   for (const levelPlan of plan) {
-    const rule = difficulty(levelPlan.level);
-
-    if (Option.isNone(rule)) {
-      continue;
-    }
-
-    const levelList = candidatesByLevel.get(levelPlan.level) ?? [];
-    candidatesByLevel.set(levelPlan.level, levelList);
-    const cap = targetAnswerCap(levelPlan.level, maxAnswers);
+    const rule = Option.getOrThrow(difficulty(levelPlan.level));
+    const levelList: CandidateSpecData[] = [];
+    const cap = Math.min(10 + levelPlan.level, maxAnswers);
 
     for (const quota of levelPlan.quotas) {
+      // Invariant: Every planned root already leaves room for the required decoys.
+      const decoyCount = Math.min(rule.maxDecoys, rule.maxSize - quota.length);
+
       const targetCount = Math.ceil(quota.count * reserveMultiplier);
       const pool = poolsByLength.get(quota.length) ?? [];
       let added = 0;
@@ -596,11 +590,12 @@ const generateCandidatesWithRandom = Effect.fn(
 
         const spec = yield* assembleCandidate(
           levelPlan.level,
-          rule.value.hidden,
+          rule.hidden,
+          decoyCount,
           cap,
           minAnswers,
           item,
-          index
+          lookup
         );
 
         if (Option.isNone(spec)) {

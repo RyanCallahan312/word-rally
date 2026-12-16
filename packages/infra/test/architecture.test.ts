@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 
+import { it } from "@effect/vitest";
+import { Effect, Result } from "effect";
 import { SyntaxKind } from "typescript/unstable/ast";
 import type { Statement } from "typescript/unstable/ast";
 import {
@@ -10,7 +12,6 @@ import {
 } from "typescript/unstable/ast/is";
 import { API } from "typescript/unstable/async";
 import type { Project } from "typescript/unstable/async";
-import { test } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "..");
 const src = path.join(root, "src");
@@ -131,20 +132,28 @@ const checkGraph = async ({ program }: Project) => {
   }
 };
 
-test("keeps runtime imports acyclic and inside slice boundaries", async () => {
-  const api = new API({ cwd: root });
+it.effect("keeps runtime imports acyclic and inside slice boundaries", () =>
+  Effect.gen(function* checkArchitecture() {
+    const api = yield* Effect.acquireRelease(
+      Effect.sync(() => new API({ cwd: root })),
+      (client) =>
+        Effect.tryPromise(() => client.close()).pipe(
+          Effect.result,
+          Effect.map(Result.getOrThrow)
+        )
+    );
 
-  try {
-    const snapshot = await api.updateSnapshot({ openProjects: [config] });
+    const snapshot = yield* Effect.acquireRelease(
+      Effect.tryPromise(() => api.updateSnapshot({ openProjects: [config] })),
+      (current) =>
+        Effect.tryPromise(() => current.dispose()).pipe(
+          Effect.result,
+          Effect.map(Result.getOrThrow)
+        )
+    );
 
-    try {
-      const project = snapshot.getProject(config);
-      assert.ok(project);
-      await checkGraph(project);
-    } finally {
-      await snapshot.dispose();
-    }
-  } finally {
-    await api.close();
-  }
-});
+    const project = snapshot.getProject(config);
+    assert.ok(project);
+    yield* Effect.tryPromise(() => checkGraph(project));
+  })
+);

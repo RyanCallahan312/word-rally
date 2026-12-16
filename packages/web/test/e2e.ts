@@ -23,41 +23,71 @@ import {
   waitFor,
 } from "./browser.ts";
 
-const emptyLobby = (code: typeof Code.Type, address: string) =>
-  `- heading "Scan to join" [level=2]
-- img "Join room ${code}"
-- paragraph: Or enter this code at ${address}
-- strong: ${code}
-- heading "Your team · 0/8" [level=2]
-- text: Waiting for players
-- paragraph: Join from at least one phone to start.
-- button "Start game →" [disabled]`;
+const emptyLobby = Effect.fn("E2E.emptyLobby")(function* emptyLobby(
+  lobby: Locator,
+  code: typeof Code.Type
+) {
+  yield* waitFor(
+    lobby.getByRole("heading", { name: "Scan to join", level: 2, exact: true })
+  );
+  yield* waitFor(
+    lobby.getByRole("img", { name: `Join room ${code}`, exact: true })
+  );
+  yield* waitFor(lobby.getByText(code, { exact: true }));
+  yield* waitFor(
+    lobby.getByRole("heading", {
+      name: "Your team · 0/8",
+      level: 2,
+      exact: true,
+    })
+  );
+  yield* waitFor(lobby.getByText("Waiting for players", { exact: true }));
 
-const readyPhone = `- heading "You're in, Kai!" [level=2]
-- paragraph: Look up at the shared screen. The host starts the round.
-- list:
-  - listitem: K Kai Ready`;
+  yield* waitFor(
+    lobby.getByRole("button", {
+      name: "Start game →",
+      exact: true,
+      disabled: true,
+    })
+  );
+  assert.equal(yield* playwright(() => lobby.getByRole("listitem").count()), 0);
+});
 
-const nameTaken = (code: typeof Code.Type) =>
-  `- main:
-  - heading "Word Rally!" [level=1]:
-    - img "Word Rally!"
-  - heading "Room ${code}" [level=2]
-  - text: Your nickname
-  - textbox "Nickname":
-    - /placeholder: Name
-    - text: kai
-  - button "Join game"
-  - alert: Name taken
-  - button "Change room"
-  - button "How to play"`;
+const nameTaken = Effect.fn("E2E.nameTaken")(function* nameTaken(
+  page: Page,
+  code: typeof Code.Type
+) {
+  const main = page.getByRole("main");
+  yield* waitFor(
+    main.getByRole("alert").and(main.getByText("Name taken", { exact: true }))
+  );
+  yield* waitFor(
+    main
+      .getByRole("heading", { name: "Word Rally!", level: 1, exact: true })
+      .getByRole("img", { name: "Word Rally!", exact: true })
+  );
+  yield* waitFor(
+    main.getByRole("heading", { name: `Room ${code}`, level: 2, exact: true })
+  );
+  yield* waitFor(main.getByText("Your nickname", { exact: true }));
+
+  const nickname = main
+    .getByRole("textbox", { name: "Nickname", exact: true })
+    .and(main.getByPlaceholder("Name", { exact: true }));
+
+  assert.equal(yield* playwright(() => nickname.inputValue()), "kai");
+
+  for (const name of ["Join game", "Change room", "How to play"]) {
+    yield* waitFor(
+      main.getByRole("button", { name, exact: true, disabled: false })
+    );
+  }
+});
 
 const feedback = (page: Page, message: string) =>
   waitFor(
     page.getByRole("alert").and(page.getByText(message, { exact: true }))
   );
-
-const snapshot = (locator: Locator) => playwright(() => locator.ariaSnapshot());
 
 const themed = (page: Page, id: ThemeData) =>
   waitFor(page.locator(`.room[data-theme="${id}"]`));
@@ -130,7 +160,14 @@ const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
 });
 
 const ready = Effect.fn("E2E.ready")(function* ready(page: Page) {
-  yield* waitFor(page.getByRole("heading", { name: "You're in, Kai!" }));
+  const panel = page.locator(".ready");
+  yield* waitFor(
+    panel.getByRole("heading", {
+      name: "You're in, Kai!",
+      level: 2,
+      exact: true,
+    })
+  );
   yield* themed(page, "07");
   assert.equal(
     yield* playwright(() =>
@@ -138,7 +175,19 @@ const ready = Effect.fn("E2E.ready")(function* ready(page: Page) {
     ),
     0
   );
-  assert.equal(yield* snapshot(page.locator(".ready")), readyPhone);
+  yield* waitFor(
+    panel.getByText(
+      "Look up at the shared screen. The host starts the round.",
+      { exact: true }
+    )
+  );
+  const member = panel.getByRole("list").getByRole("listitem");
+
+  for (const text of ["K", "Kai", "Ready"]) {
+    yield* waitFor(member.getByText(text, { exact: true }));
+  }
+
+  assert.equal(yield* playwright(() => member.count()), 1);
 });
 
 const validate = Effect.fn("E2E.validate")(function* validate(
@@ -187,8 +236,7 @@ const transfer = Effect.fn("E2E.transfer")(function* transfer(page: Page) {
 });
 
 const exercise = Effect.gen(function* exercise() {
-  const target = yield* localOrigin;
-  const { origin } = target;
+  const { origin } = yield* localOrigin;
   const edge = yield* browser;
   const diagnostics = MutableList.make<string>();
   const admissions = MutableList.make<number>();
@@ -249,7 +297,7 @@ const exercise = Effect.gen(function* exercise() {
   const code = yield* readCode(host);
 
   const lobby = host.locator(".lobby");
-  assert.equal(yield* snapshot(lobby), emptyLobby(code, target.host));
+  yield* emptyLobby(lobby, code);
   yield* themed(host, "classic");
   yield* selectTheme(host, "Desert Highway", "07");
 
@@ -261,15 +309,13 @@ const exercise = Effect.gen(function* exercise() {
   yield* validate(other, code);
   assert.deepEqual(MutableList.toArray(admissions), [200]);
   yield* join(other, "kai");
-  yield* feedback(other, "Name taken");
-  assert.equal(yield* snapshot(other.getByRole("main")), nameTaken(code));
+  yield* nameTaken(other, code);
 
   const replacement = yield* transfer(first);
   assert.equal(yield* playwright(() => host.getByRole("listitem").count()), 1);
   yield* click(replacement, "Leave");
   yield* waitFor(replacement.getByLabel("Room code"));
-  yield* waitFor(host.getByText("Waiting for players"));
-  assert.equal(yield* snapshot(lobby), emptyLobby(code, target.host));
+  yield* emptyLobby(lobby, code);
 
   yield* join(other, "Kai");
   yield* ready(other);
@@ -295,7 +341,7 @@ BunRuntime.runMain(
     Effect.provide(BunStdio.layer),
     Effect.andThen(
       Console.log(
-        "Host and phone snapshots, shared themes, draft preservation, validation, seat transfer, nickname reuse, late join and closure passed."
+        "Host and phone accessibility checks, shared themes, draft preservation, validation, seat transfer, nickname reuse, late join and closure passed."
       )
     )
   )

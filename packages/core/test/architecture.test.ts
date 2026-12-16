@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
 import { SyntaxKind } from "typescript/unstable/ast";
 import type { Node, SourceFile } from "typescript/unstable/ast";
 import {
@@ -15,7 +17,7 @@ import {
 import { API } from "typescript/unstable/async";
 import type { Project } from "typescript/unstable/async";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
-import { describe, test } from "vitest";
+import { describe } from "vitest";
 
 const packageRoot = path.resolve(import.meta.dirname, "..");
 const sourceRoot = path.join(packageRoot, "src");
@@ -215,10 +217,7 @@ const eagerCycles = (edges: readonly Edge[]): readonly string[] => {
   return cycles;
 };
 
-const withProject = async <T>(
-  overrides: Readonly<Record<string, string>> | undefined,
-  run: (project: Project) => Promise<T>
-): Promise<T> => {
+const createApi = (overrides?: Readonly<Record<string, string>>) => {
   const virtualFiles: Record<string, string> = {};
 
   if (overrides) {
@@ -244,58 +243,71 @@ const withProject = async <T>(
     }
   }
 
-  const api = overrides
+  return overrides
     ? new API({
         cwd: packageRoot,
         fs: createVirtualFileSystem(virtualFiles),
       })
     : new API({ cwd: packageRoot });
-
-  try {
-    const snapshot = await api.updateSnapshot({
-      openProjects: [packageTsconfig],
-    });
-
-    try {
-      const project = snapshot.getProject(packageTsconfig);
-      assert.ok(project, "configured TypeScript project must open");
-
-      return await run(project);
-    } finally {
-      await snapshot.dispose();
-    }
-  } finally {
-    await api.close();
-  }
 };
 
-describe("resolved source module graph", () => {
-  test("packages/core/src has no eager module cycles", async () => {
-    await withProject(undefined, async (project) => {
-      const edges = await resolvedEdges(project, sourceRoot);
-      assert.deepEqual(eagerCycles(edges), []);
-    });
+class TypeScriptApiError extends Schema.TaggedError<
+  TypeScriptApiError,
+  { readonly brand: unique symbol }
+>()("TypeScriptApiError", { cause: Schema.Defect() }) {}
+
+const fromApi = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) => new TypeScriptApiError({ cause }),
   });
 
-  test("detects eager cycles including preserved inline type imports under verbatimModuleSyntax", async () => {
-    await withProject(
-      {
-        "cycle-a.ts": [
-          'import { type B } from "./cycle-b.ts";',
-          "export type A = B;",
-        ].join("\n"),
-        "cycle-b.ts": [
-          'export { type A } from "./cycle-a.ts";',
-          "export type B = string;",
-        ].join("\n"),
-        "lazy.ts": 'export const load = () => import("./cycle-a.ts");\n',
-        "pure-type.ts": [
-          'import type { A } from "./cycle-a.ts";',
-          "export type Alias = A;",
-        ].join("\n"),
-      },
-      async (project) => {
-        const edges = await resolvedEdges(project, sourceRoot);
+const projectEdges = Effect.fnUntraced(function* readProjectEdges(
+  overrides?: Readonly<Record<string, string>>
+) {
+  const api = yield* Effect.acquireRelease(
+    Effect.sync(() => createApi(overrides)),
+    (client) => fromApi(() => client.close()).pipe(Effect.orDie)
+  );
+
+  const snapshot = yield* Effect.acquireRelease(
+    fromApi(() => api.updateSnapshot({ openProjects: [packageTsconfig] })),
+    (current) => fromApi(() => current.dispose()).pipe(Effect.orDie)
+  );
+
+  const project = snapshot.getProject(packageTsconfig);
+  assert.ok(project, "configured TypeScript project must open");
+
+  return yield* fromApi(() => resolvedEdges(project, sourceRoot));
+});
+
+describe("resolved source module graph", () => {
+  it.effect("packages/core/src has no eager module cycles", () =>
+    Effect.gen(function* checkCoreGraph() {
+      const edges = yield* projectEdges();
+      assert.deepEqual(eagerCycles(edges), []);
+    })
+  );
+
+  it.effect(
+    "detects eager cycles including preserved inline type imports under verbatimModuleSyntax",
+    () =>
+      Effect.gen(function* checkFixtureGraph() {
+        const edges = yield* projectEdges({
+          "cycle-a.ts": [
+            'import { type B } from "./cycle-b.ts";',
+            "export type A = B;",
+          ].join("\n"),
+          "cycle-b.ts": [
+            'export { type A } from "./cycle-a.ts";',
+            "export type B = string;",
+          ].join("\n"),
+          "lazy.ts": 'export const load = () => import("./cycle-a.ts");\n',
+          "pure-type.ts": [
+            'import type { A } from "./cycle-a.ts";',
+            "export type Alias = A;",
+          ].join("\n"),
+        });
 
         assert.deepEqual(eagerCycles(edges), [
           "Eager module cycle: cycle-a.ts -> cycle-b.ts -> cycle-a.ts",
@@ -316,7 +328,6 @@ describe("resolved source module graph", () => {
               edge.kind === "lazy"
           )
         );
-      }
-    );
-  });
+      })
+  );
 });

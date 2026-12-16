@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 
+import { it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
 import { SyntaxKind } from "typescript/unstable/ast";
 import type { Statement } from "typescript/unstable/ast";
 import {
@@ -10,7 +12,6 @@ import {
 } from "typescript/unstable/ast/is";
 import { API } from "typescript/unstable/async";
 import type { Project } from "typescript/unstable/async";
-import { test } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "..");
 const src = path.join(root, "src");
@@ -144,20 +145,31 @@ const checkGraph = async ({ program }: Project) => {
   }
 };
 
-test("keeps runtime imports acyclic and inside pure/boundary layers", async () => {
-  const api = new API({ cwd: root });
+class TypeScriptApiError extends Schema.TaggedError<
+  TypeScriptApiError,
+  { readonly brand: unique symbol }
+>()("TypeScriptApiError", { cause: Schema.Defect() }) {}
 
-  try {
-    const snapshot = await api.updateSnapshot({ openProjects: [config] });
+const fromApi = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) => new TypeScriptApiError({ cause }),
+  });
 
-    try {
-      const project = snapshot.getProject(config);
-      assert.ok(project);
-      await checkGraph(project);
-    } finally {
-      await snapshot.dispose();
-    }
-  } finally {
-    await api.close();
-  }
-});
+it.effect("keeps runtime imports acyclic and inside pure/boundary layers", () =>
+  Effect.gen(function* checkImports() {
+    const api = yield* Effect.acquireRelease(
+      Effect.sync(() => new API({ cwd: root })),
+      (instance) => fromApi(() => instance.close()).pipe(Effect.orDie)
+    );
+
+    const snapshot = yield* Effect.acquireRelease(
+      fromApi(() => api.updateSnapshot({ openProjects: [config] })),
+      (current) => fromApi(() => current.dispose()).pipe(Effect.orDie)
+    );
+
+    const project = snapshot.getProject(config);
+    assert.ok(project);
+    yield* fromApi(() => checkGraph(project));
+  })
+);

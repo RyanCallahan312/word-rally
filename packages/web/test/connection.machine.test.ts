@@ -5,25 +5,32 @@ import { LocalMachine, Machine } from "@typeonce/effect-machine";
 import { MachineTest } from "@typeonce/effect-machine/testing";
 import { lobby, snapshot } from "@word-rally/core/game";
 import { Code, Command, Receipt } from "@word-rally/core/protocol";
+import { sleepWitness } from "@word-rally/test-support/sync";
 import {
+  Arbitrary,
   DateTime,
-  Deferred,
+  Duration,
   Effect,
-  Option,
+  Equal,
+  Match,
+  Predicate,
   Queue,
-  Ref,
   Schema,
   Stream,
-  Struct,
 } from "effect";
-import { TestClock } from "effect/testing";
 
-import { unavailable } from "../src/room/admission.ts";
-import { Events, Link, Signal, connection } from "../src/room/connection.ts";
-import type { Input } from "../src/room/connection.ts";
+import { Link, Signal, connection } from "../src/room/connection.ts";
+import type { Control, Input } from "../src/room/connection.ts";
 
-const action = Command.cases.Leave.make({ id: "exit", campaign: "day" });
-const leave = Events.Control({ action });
+const fields = { id: "current", campaign: "day" };
+
+const actions = [
+  Command.cases.Leave.make(fields),
+  Command.cases.StartCampaign.make(fields),
+  Command.cases.NextLevel.make({ ...fields, round: "day.1" }),
+  Command.cases.PlayAgain.make(fields),
+  Command.cases.SetTheme.make({ ...fields, theme: "classic" }),
+] as const;
 
 const board = Signal.Board({
   board: snapshot(lobby("day"), 1, DateTime.makeUnsafe(0)),
@@ -43,99 +50,207 @@ const answer = (id: string, outcome: "Slow down" | "Left") =>
     }),
   });
 
-it.effect(
-  "only Online accepts Leave and a denial cancels its timer and outstanding write",
-  () =>
+const commands = MachineTest.runtimeCommands(
+  connection(Stream.never, () => Effect.never),
+  {
+    minCommands: 1,
+    maxCommands: 3,
+    includeStop: false,
+    advanceArbitrary: Arbitrary.schema(
+      Schema.Literals([1, 1000, 4999, 5000, 5001])
+    ),
+  }
+);
+
+it.effect.prop(
+  "connection plans agree with live controls across frames, deadlines and shutdown",
+  [
+    commands.arbitrary,
+    commands.arbitrary,
+    commands.arbitrary,
+    commands.arbitrary,
+  ],
+  ([beforeBoard, onlineCommands, confirming, terminal]) =>
     Effect.gen(function* controls() {
       const frames = yield* Queue.bounded<Input>(4);
-      const writes = yield* Ref.make(0);
-      const interrupted = yield* Deferred.make<undefined>();
+      const writes = yield* Queue.unbounded<typeof Control.Type>();
+      const interrupted = yield* Queue.unbounded<string>();
+      const witness = yield* sleepWitness();
 
-      const machine = connection(Stream.fromQueue(frames), () =>
-        Ref.update(writes, (n) => n + 1).pipe(
+      const machine = connection(Stream.fromQueue(frames), (control) =>
+        Queue.offer(writes, control).pipe(
           Effect.andThen(Effect.never),
-          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined))
+          Effect.onInterrupt(() => Queue.offer(interrupted, control.id))
         )
       );
 
-      const ref = yield* LocalMachine.start(machine);
+      const ref = yield* LocalMachine.start(machine).pipe(witness.provide);
       const probe = yield* MachineTest.probe(machine, ref);
-      assert.equal(ref.id, "RoomConnection");
-      assert.equal((yield* probe.sendAndAwait(leave)).handled, false);
-      assert.equal(yield* Ref.get(writes), 0);
+      const laws = MachineTest.runtimeInvariants(machine);
+
+      const verify = Effect.fnUntraced(function* checkCommands(
+        ...sequence: MachineTest.RuntimeCommand<
+          Machine.Machine.InputEvent<typeof machine>
+        >[]
+      ) {
+        const transcript = yield* MachineTest.verifyCausalCommands(
+          probe,
+          sequence,
+          {
+            invariants: [
+              laws.command(
+                "only online controls start confirmation",
+                ({ result, previous, snapshot: current }) =>
+                  Match.value(result).pipe(
+                    Match.tag(
+                      "SendProcessed",
+                      ({ step }) =>
+                        previous?.snapshot.status !== "stopped" &&
+                        step.handled ===
+                          Link.matches(step.before, "Socket.Online") &&
+                        (!step.handled ||
+                          Link.matches(step.after, "Socket.Confirming"))
+                    ),
+                    Match.tag(
+                      "SendRejected",
+                      () => current.status === "stopped"
+                    ),
+                    Match.orElse(() => true)
+                  )
+              ),
+              laws.snapshot(
+                "a live socket retains its board or latest answer",
+                ({ snapshot: current }) =>
+                  current.status !== "failed" &&
+                  Link.matches(current.state, "Socket.AwaitingBoard") ===
+                    (current.state.value.frame === null)
+              ),
+            ],
+          }
+        );
+
+        yield* MachineTest.assertPlannerRuntimeAgreement(machine, transcript);
+
+        return transcript.final;
+      });
+
+      const [controlSchema] = Machine.inputEventSchemas(machine);
+      assert.ok(controlSchema);
+
+      const send = MachineTest.sendCommand(
+        yield* controlSchema.makeEffect({ action: actions[0] })
+      );
+
+      yield* witness.awaitArmed("12 seconds");
+
+      const waiting = yield* verify(
+        ...beforeBoard.slice(0, 2),
+        send,
+        MachineTest.advanceCommand("1 second")
+      );
+
+      assert.ok(Link.matches(waiting.state, "Socket.AwaitingBoard"));
+      assert.equal(yield* Queue.size(writes), 0);
+
       yield* Queue.offer(frames, board);
       yield* Machine.waitFor(ref, ({ state }) =>
         Link.matches(state, "Socket.Online")
       );
-      const accepted = yield* probe.sendAndAwait(leave);
-      assert.ok(accepted.handled);
-      assert.ok(Link.matches(accepted.after, "Socket.Confirming"));
-      assert.equal((yield* probe.sendAndAwait(leave)).handled, false);
-      assert.equal(yield* Ref.get(writes), 1);
 
-      yield* Queue.offer(frames, answer("previous", "Slow down"));
-      yield* Machine.waitFor(ref, ({ state }) => {
-        const { frame } = state.value;
+      for (const action of actions) {
+        const submit = MachineTest.sendCommand(
+          yield* controlSchema.makeEffect({ action })
+        );
 
-        return Signal.is("Answer")(frame) && frame.receipt.id === "previous";
-      });
-      assert.ok(Link.matches(yield* ref.state, "Socket.Confirming"));
-      yield* Queue.offer(frames, answer(action.id, "Slow down"));
-      yield* Deferred.await(interrupted);
-      yield* TestClock.adjust("15 seconds");
-      assert.ok(Link.matches(yield* ref.state, "Socket.Online"));
-      assert.equal(yield* Ref.get(writes), 1);
-    })
-);
+        yield* verify(MachineTest.checkpointCommand("board"), submit);
+        yield* witness.awaitArmed("5 seconds");
+        assert.deepEqual(yield* Queue.take(writes), action);
 
-it.effect(
-  "a failed leave write ends locally and does not forget the seat",
-  () =>
-    Effect.gen(function* failedLeave() {
-      const machine = connection(
-        Stream.concat(Stream.make(board), Stream.never),
-        () => Effect.fail(unavailable(true))
-      );
+        const stale = answer("previous", "Slow down");
+        yield* Queue.offer(frames, stale);
+        yield* Machine.waitFor(ref, ({ state }) =>
+          Equal.equals(state.value.frame, stale)
+        );
 
-      const ref = yield* LocalMachine.start(machine);
-      const probe = yield* MachineTest.probe(machine, ref);
-      yield* Machine.waitFor(ref, ({ state }) =>
-        Link.matches(state, "Socket.Online")
-      );
-      assert.ok((yield* probe.sendAndAwait(leave)).handled);
-      yield* ref.join;
-      const ended = Link.get(yield* ref.state, "Ended");
-      assert.ok(Option.isSome(ended));
-      assert.equal(ended.value.forget, false);
-      assert.match(ended.value.reason, /could not be confirmed/u);
-    })
-);
+        const pending = yield* verify(
+          send,
+          ...confirming.filter(
+            (command) => !Predicate.isTagged(command, "Advance")
+          ),
+          MachineTest.advanceCommand("1 second")
+        );
 
-it.effect("an unexpected clean end still requests a fresh connection", () =>
-  Effect.gen(function* cleanClose() {
-    const machine = connection(Stream.make(board), () => Effect.void);
-    const ref = yield* LocalMachine.start(machine);
-    yield* ref.join;
-    const end = Link.get(yield* ref.state, "Disconnected");
-    assert.ok(Option.isSome(end));
-    assert.equal(end.value.failure.retryable, true);
-  })
-);
+        assert.ok(Link.matches(pending.state, "Socket.Confirming"));
+        assert.deepEqual(pending.state.value.frame, stale);
+        assert.equal(yield* Queue.size(writes), 0);
 
-it.effect(
-  "server expiry ends the session and preserves the reason for the player",
-  () =>
-    Effect.gen(function* roomExpired() {
-      const closed = Signal.End({ reason: "Room closed" });
-      assert.ok(!Schema.is(Signal)(Struct.omit(closed, ["reason"])));
+        const denied = answer(action.id, "Slow down");
+        yield* Queue.offer(frames, denied);
+        assert.equal(yield* Queue.take(interrupted), action.id);
 
-      const machine = connection(Stream.make(closed), () => Effect.void);
+        const online = yield* verify(
+          MachineTest.checkpointCommand("denied"),
+          MachineTest.advanceCommand("15 seconds")
+        );
 
-      const ref = yield* LocalMachine.start(machine);
-      yield* ref.join;
-      const end = Link.get(yield* ref.state, "Ended");
-      assert.ok(Option.isSome(end));
-      assert.equal(end.value.forget, true);
-      assert.equal(end.value.reason, "Room closed");
-    })
+        assert.ok(Link.matches(online.state, "Socket.Online"));
+        assert.deepEqual(online.state.value.frame, denied);
+      }
+
+      // One generated command may win the window; otherwise the fallback opens it.
+      yield* verify(...onlineCommands.slice(0, 1), send);
+      yield* witness.awaitArmed("5 seconds");
+      const accepted = yield* Queue.take(writes);
+      let elapsed = 0;
+
+      for (const command of confirming) {
+        if (Predicate.isTagged(command, "Advance")) {
+          elapsed += Duration.toMillis(
+            Duration.fromInputUnsafe(command.duration)
+          );
+        }
+
+        const result = yield* verify(command);
+
+        if (elapsed >= 5000) {
+          assert.equal(result.status, "done");
+          assert.ok(
+            Link.matches(
+              result.state,
+              Command.guards.Leave(accepted) ? "Ended" : "Disconnected"
+            )
+          );
+          break;
+        }
+
+        assert.equal(result.status, "active");
+        assert.ok(Link.matches(result.state, "Socket.Confirming"));
+      }
+
+      const expired = elapsed >= 5000;
+
+      if (!expired) {
+        yield* verify(MachineTest.stopCommand());
+      }
+
+      // Causal verification only classifies StoppedError as rejection after
+      // explicit stop. A naturally completed attempt rejects at the ref too.
+      for (const command of [
+        ...terminal,
+        MachineTest.advanceCommand("5 seconds"),
+        send,
+      ]) {
+        if (expired && Predicate.isTagged(command, "Send")) {
+          const error = yield* Effect.flip(probe.sendAndAwait(command.event));
+          assert.ok(Predicate.isTagged(error, "StoppedError"));
+        } else {
+          const final = yield* verify(command);
+          assert.equal(final.status, expired ? "done" : "stopped");
+        }
+      }
+
+      assert.equal(yield* Queue.take(interrupted), accepted.id);
+      assert.equal(yield* Queue.size(writes), 0);
+    }),
+  { arbitrary: { seed: "connection-controls", runs: 12 } }
 );

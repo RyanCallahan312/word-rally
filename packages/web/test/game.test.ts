@@ -4,6 +4,7 @@ import { it } from "@effect/vitest";
 import { lobby, snapshot } from "@word-rally/core/game";
 import { Code, Receipt, Snapshot } from "@word-rally/core/protocol";
 import { DateTime, Effect } from "effect";
+import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator, Story } from "effect/ui/testing";
 
@@ -62,6 +63,7 @@ it.effect("a shuffled draft survives a reveal and the previous receipt", () =>
     s.given({ ...s.model, pending: [{ id: "last", word: "TEAM" }] });
     s.send(Msg.Tap({ id: 1, face: "?" }))
       .send(Msg.Tap({ id: 1, face: "E" }))
+      .resolve(HtmlCommand.Focus, { found: true })
       .send(Msg.Shuffle());
     const { order } = s.model.draft;
     s.loaded("room", board(2)).send(Msg.Typed({ value: "EAT" }));
@@ -221,6 +223,7 @@ it.effect(
         .expect(picker)
         .toExist()
         .click(HtmlLocator.role("button", { name: "E" }))
+        .resolve(HtmlCommand.Focus, { found: true })
         .expect(picker)
         .toBeAbsent()
         .expect(HtmlLocator.label("Your guess"))

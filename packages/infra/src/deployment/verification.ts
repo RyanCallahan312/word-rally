@@ -194,13 +194,18 @@ export const prepare = Effect.fn("Verification.prepare")(function* prepare(
   const output = yield* build;
 
   const unchanged = Effect.gen(function* unchanged() {
-    if ((yield* source) !== revision || (yield* build) !== output) {
-      return yield* new VerificationError({
-        message:
-          "Source or build outputs changed during verification. Run the release again.",
-      });
-    }
-  });
+    return (yield* source) === revision && (yield* build) === output;
+  }).pipe(
+    Effect.filterOrFail(
+      Boolean,
+      () =>
+        new VerificationError({
+          message:
+            "Source or build outputs changed during verification. Run the release again.",
+        })
+    ),
+    Effect.asVoid
+  );
 
   return { unchanged };
 });
@@ -212,6 +217,8 @@ export const verify = Effect.fn("Verification.verify")(function* verify(
   const { unchanged } = yield* prepare(checks, true);
 
   yield* run(["--cwd", root, "check"], { TURBO_FORCE: "true" });
+  yield* unchanged;
+  yield* run(["--cwd", root, "test:oracles"], { ORACLE_SEED: "42" });
   yield* unchanged;
   yield* exercise;
   yield* unchanged;

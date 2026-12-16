@@ -22,8 +22,17 @@ import { container, Podman, readCommand, runScript } from "#platform/platform";
 import { GameRoom, poolName } from "#rooms/rooms";
 
 const environment = process.env;
-const Mode = Schema.Literals(["dev", "lan", "test", "verify"]);
-const testing = Schema.is(Mode.pick(["test", "verify"]));
+
+const Mode = Schema.Literals([
+  "dev",
+  "lan",
+  "test",
+  "verify",
+  "bombadil",
+  "e2e",
+]);
+
+const testing = Schema.is(Mode.pick(["test", "verify", "bombadil", "e2e"]));
 
 const engine = "docker.io/rivetdev/engine:3.1.3";
 const image = "localhost/word-rally-node:3.1.3";
@@ -175,6 +184,16 @@ const run = Effect.fn("Local.run")(function* runLocal(
     )
   );
 
+  if (Schema.is(Mode.pick(["bombadil", "e2e"]))(mode)) {
+    const relay = yield* site(connection, 16_352, false, true);
+
+    return yield* Schema.is(Mode.pick(["bombadil"]))(mode)
+      ? browser("test/bombadil/runner.ts", relay)
+      : runScript(["--cwd", "../..", "test:e2e", relay]).pipe(
+          Effect.timeout("4 minutes")
+        );
+  }
+
   const restart = podman("restart", ["--time", "5", node]).pipe(
     Effect.andThen(ready)
   );
@@ -236,8 +255,9 @@ const launch = Effect.fn("Local.launch")(function* launch(
 export const verifyStack = launch("verify");
 
 if (import.meta.main) {
-  const development = Bun.argv.includes("--lan") ? "lan" : "dev";
-  BunRuntime.runMain(
-    launch(Bun.argv.includes("--test") ? "test" : development)
+  const mode = Mode.pick(["test", "bombadil", "e2e", "lan"]).literals.find(
+    (candidate) => Bun.argv.includes(`--${candidate}`)
   );
+
+  BunRuntime.runMain(launch(mode ?? "dev"));
 }

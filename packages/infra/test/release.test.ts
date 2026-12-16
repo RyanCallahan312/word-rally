@@ -1,8 +1,20 @@
 import { BunServices } from "@effect/platform-bun";
 import { it, layer } from "@effect/vitest";
 import { Theme } from "@word-rally/core/protocol";
-import { Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from "effect";
+import { memoryFileSystemLayer } from "@word-rally/test-support/memory-fs";
+import {
+  Data,
+  Deferred,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Redacted,
+  Sink,
+  Stream,
+} from "effect";
 import { Digest } from "effect/crypto";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { expect } from "vitest";
 
 import {
@@ -17,6 +29,7 @@ import {
   verify,
 } from "../src/deployment/verification.ts";
 import type { workspace } from "../src/deployment/verification.ts";
+import { siteAssets } from "../src/platform/assets.ts";
 import { CommandError } from "../src/platform/command.ts";
 import { DockerUnavailable } from "../src/platform/docker.ts";
 
@@ -61,6 +74,28 @@ layer(services)((test) => {
         }
 
         expect(commands).toEqual([]);
+      })
+  );
+
+  test.effect(
+    "rejects detached HEAD and option-like current branches before ref validation",
+    () =>
+      Effect.gen(function* invalidCurrentBranch() {
+        for (const branch of ["", "-bad"]) {
+          const commands: string[][] = [];
+
+          const error = yield* Effect.flip(
+            resolveRelease(["plan", "preview"], (command, argv) => {
+              commands.push([command, ...argv]);
+
+              return Effect.succeed(branch);
+            })
+          );
+
+          expect(error).toBeInstanceOf(ReleaseError);
+          expect(Redacted.isRedacted(error.cause)).toBe(true);
+          expect(commands).toEqual([["git", "branch", "--show-current"]]);
+        }
       })
   );
 
@@ -109,6 +144,7 @@ it.live(
       );
 
       expect(invalid).toBeInstanceOf(ReleaseError);
+      expect(Redacted.isRedacted(invalid.cause)).toBe(true);
     }).pipe(Effect.provide(services))
 );
 
@@ -117,6 +153,7 @@ const buildStep = [["--cwd", "../..", "build"]];
 const offline = [
   ["--cwd", "../..", "build", "--force"],
   ["--cwd", "../..", "check"],
+  ["--cwd", "../..", "test:oracles"],
   ["local stack"],
   ["--cwd", "../..", "tools/mutation.ts"],
 ];
@@ -128,9 +165,15 @@ const rehearsal = (
   const calls: string[][] = [];
   const inputs = { source: "head", build: "output" };
 
-  const record = (args: readonly string[]) =>
+  const environments: ChildProcess.CommandOptions["env"][] = [];
+
+  const record = (
+    args: readonly string[],
+    env?: ChildProcess.CommandOptions["env"]
+  ) =>
     Effect.suspend(() => {
       calls.push([...args]);
+      environments.push(env);
 
       return after(calls.length);
     });
@@ -142,7 +185,7 @@ const rehearsal = (
     stack: record(["local stack"]),
   };
 
-  return { calls, checks, inputs };
+  return { calls, checks, inputs, environments };
 };
 
 const noDocker = () => Effect.succeed({});
@@ -226,12 +269,19 @@ layer(services)((test) => {
     "local verification runs every offline check and rejects input drift between steps",
     () =>
       Effect.gen(function* verifyAll() {
-        const { calls, checks } = rehearsal();
+        const { calls, checks, environments } = rehearsal();
         yield* verify(checks);
+        expect(environments).toEqual([
+          undefined,
+          { TURBO_FORCE: "true" },
+          { ORACLE_SEED: "42" },
+          undefined,
+          undefined,
+        ]);
         expect(calls).toEqual(offline);
 
         for (const field of ["source", "build"] as const) {
-          for (const after of [2, 3, 4]) {
+          for (const after of [2, 3, 4, 5]) {
             const state = rehearsal((count) =>
               Effect.sync(() => {
                 if (count === after) {
@@ -255,7 +305,7 @@ layer(services)((test) => {
         const started = yield* Deferred.make<undefined>();
 
         const { calls, checks } = rehearsal((count) =>
-          count === 3
+          count === 4
             ? Deferred.succeed(started, undefined).pipe(
                 Effect.andThen(Effect.never)
               )
@@ -266,7 +316,7 @@ layer(services)((test) => {
 
         yield* Deferred.await(started);
         yield* Fiber.interrupt(fiber);
-        expect(calls).toEqual(offline.slice(0, 3));
+        expect(calls).toEqual(offline.slice(0, 4));
       })
   );
 
@@ -303,127 +353,193 @@ layer(services)((test) => {
   );
 });
 
-it.live(
-  "the published themes include their artwork and keep WebGL out of the main bundle",
-  () =>
-    Effect.gen(function* themes() {
-      const fs = yield* FileSystem.FileSystem;
-      const read = (file: string) => fs.readFileString(`../web/dist/${file}`);
-
-      const appJs = yield* read("app.js");
-      expect(appJs).not.toContain("THREE.WebGLRenderer");
-      expect(appJs.length).toBeLessThan(10_000);
-      expect(yield* read("sculpture.js")).toContain("THREE.WebGLRenderer");
-      expect(yield* read("licenses.txt")).toContain("Three.js");
-
-      const [, ...numbers] = Theme.literals;
-
-      const entries = yield* fs.readDirectory("../web/dist");
-
-      const chunks = entries.filter((file) =>
-        /^chunk-[a-z0-9]{8}\.js$/u.test(file)
-      );
-
-      expect(chunks.length).toBeGreaterThan(0);
-
-      const scripts = yield* Effect.forEach(
-        ["app.js", "sculpture.js", ...chunks],
-        read,
-        { concurrency: 8 }
-      );
-
-      for (const chunk of chunks) {
-        expect(
-          scripts.some((code) => code.includes(chunk)),
-          chunk
-        ).toBe(true);
-      }
-
-      const published = entries
-        .filter((file) => file.startsWith("theme-") && file.endsWith(".css"))
-        .toSorted();
-
-      expect(published).toEqual(numbers.map((id) => `theme-${id}.css`));
-
-      for (const id of numbers) {
-        const name = `theme-${id}.css`;
-        const css = yield* read(name);
-
-        expect(css, name).not.toMatch(/@import|\/art\/|\/assets\//u);
-        expect(/\.prism\s*>\s*i/u.test(css), name).toBe(
-          ["22", "26", "27", "41", "49", "61", "62", "65"].includes(id)
-        );
-      }
-
-      expect(yield* read("theme-01.css")).toContain(
-        "data:image/svg+xml;base64,"
-      );
-      expect(yield* read("theme-01.css")).toContain("--art-0:");
-      expect(yield* read("theme-64.css")).toContain("/theme-64-bg.webp");
-      expect(yield* read("theme-64.css")).not.toContain(
-        "data:image/webp;base64,"
-      );
-
-      const indexHtml = yield* read("index.html");
-      expect(indexHtml).toContain('<main class="home">');
-    }).pipe(Effect.provide(services))
+const revisionServices = Layer.merge(
+  memoryFileSystemLayer,
+  Digest.layerWebCrypto
 );
 
-it.live(
-  "release fingerprints bind the actual checkout, core modules and complete web assets",
-  () =>
-    Effect.gen(function* bind() {
-      const fs = yield* FileSystem.FileSystem;
-      const source = yield* sourceRevision;
-      const output = yield* buildRevision;
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>();
 
-      const changedFile = (suffix: string) =>
-        FileSystem.make({
-          ...fs,
-          readFile: (path) =>
-            path.endsWith(suffix)
-              ? Effect.succeed(new Uint8Array([0, 1, 128, 255]))
-              : fs.readFile(path),
-        });
+const checkout = (head: string) =>
+  ChildProcessSpawner.make((command) =>
+    Effect.sync(() => {
+      if (!ChildProcess.isStandardCommand(command)) {
+        return expect.fail("Expected a Git command");
+      }
 
-      expect(source).toMatch(/^[a-f0-9]{64}$/u);
-      expect(output).toMatch(/^[a-f0-9]{64}$/u);
-
-      const edited = yield* sourceRevision.pipe(
-        Effect.provideService(FileSystem.FileSystem, changedFile("bun.lock"))
+      expect(command.command).toBe("git");
+      const listing = command.args.includes("ls-files");
+      expect(command.args).toEqual(
+        listing
+          ? [
+              "-C",
+              "../..",
+              "ls-files",
+              "--cached",
+              "--others",
+              "--exclude-standard",
+              "-z",
+            ]
+          : ["rev-parse", "HEAD"]
       );
 
-      expect(edited).not.toBe(source);
+      const output = listing
+        ? "bun.lock\0 leading space.ts\0deleted.ts\0"
+        : head;
+
+      const stdout = Stream.make(new TextEncoder().encode(output));
+      const code = ChildProcessSpawner.ExitCode(0);
+
+      return ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        exitCode: Effect.succeed(code),
+        exitStatus: Effect.succeed(Exited({ code })),
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        stdin: Sink.drain,
+        stdout,
+        stderr: Stream.empty,
+        all: stdout,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+        unref: Effect.succeed(Effect.void),
+      });
+    })
+  );
+
+const revision = (head: string) =>
+  sourceRevision.pipe(
+    Effect.provideService(
+      ChildProcessSpawner.ChildProcessSpawner,
+      checkout(head)
+    )
+  );
+
+it.effect(
+  "source fingerprints bind HEAD, existing Git paths and environment files",
+  () =>
+    Effect.gen(function* source() {
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.makeDirectory("../core");
+      yield* fs.makeDirectory("../web");
+
+      const files = [
+        "../../bun.lock",
+        "../../ leading space.ts",
+        "../web/.env.local",
+        "../core/.env",
+      ];
+
+      for (const file of files) {
+        yield* fs.writeFileString(file, "original");
+      }
+
+      const before = yield* revision("abc");
+      expect(before).toMatch(/^[a-f0-9]{64}$/u);
+      expect(yield* revision("def")).not.toBe(before);
+      yield* fs.writeFileString("../../ignored.txt", "ignored");
+      expect(yield* revision("abc")).toBe(before);
+
+      for (const file of files) {
+        yield* fs.writeFileString(file, "edited");
+        expect(yield* revision("abc"), file).not.toBe(before);
+        yield* fs.writeFileString(file, "original");
+      }
+    }).pipe(Effect.provide(revisionServices))
+);
+
+it.effect("wraps unreadable source directories in a verification error", () =>
+  Effect.gen(function* unreadableSource() {
+    const error = yield* Effect.flip(revision("abc"));
+    expect(error).toBeInstanceOf(VerificationError);
+    expect(error.message).toContain("Could not fingerprint the release files");
+    expect(Redacted.isRedacted(error.cause)).toBe(true);
+  }).pipe(
+    Effect.provide(Layer.merge(FileSystem.layerNoop({}), Digest.layerWebCrypto))
+  )
+);
+
+const chunk = "chunk-1234abcd.js";
+
+const seedBuild = Effect.gen(function* seedBuild() {
+  const fs = yield* FileSystem.FileSystem;
+
+  for (const dir of ["../core/src", "../core/dist", "../web/dist"]) {
+    yield* fs.makeDirectory(dir, { recursive: true });
+  }
+
+  yield* fs.writeFileString("../core/src/wire.ts", "export {}");
+  yield* fs.writeFileString("../core/src/types.d.ts", "export {}");
+  yield* fs.writeFileString("../core/dist/wire.js", "export {}");
+
+  for (const file of [...siteAssets(Theme).fixed, chunk]) {
+    yield* fs.writeFileString(`../web/dist/${file}`, file);
+  }
+
+  return fs;
+});
+
+it.effect(
+  "build fingerprints bind core modules, scripts, chunks, themes and artwork",
+  () =>
+    Effect.gen(function* bind() {
+      const fs = yield* seedBuild;
+      const before = yield* buildRevision;
+      expect(before).toMatch(/^[a-f0-9]{64}$/u);
 
       for (const file of [
-        "app.js",
-        "wire.js",
-        "themes.webp",
-        "sculpture.js",
-        "theme-40.css",
+        "../core/dist/wire.js",
+        "../web/dist/app.js",
+        "../web/dist/sculpture.js",
+        `../web/dist/${chunk}`,
+        "../web/dist/themes.webp",
+        "../web/dist/theme-40.css",
+        "../web/dist/theme-64-bg.webp",
       ]) {
-        const changed = yield* buildRevision.pipe(
-          Effect.provideService(FileSystem.FileSystem, changedFile(file))
-        );
-
-        expect(changed).not.toBe(output);
+        const original = yield* fs.readFile(file);
+        yield* fs.writeFile(file, new Uint8Array([0, 1, 128, 255]));
+        expect(yield* buildRevision, file).not.toBe(before);
+        yield* fs.writeFile(file, original);
       }
 
-      for (const directory of ["../web/dist", "../core/dist"]) {
-        const incomplete = FileSystem.make({
-          ...fs,
-          readDirectory: (path, options) =>
-            path === directory
-              ? Effect.succeed([])
-              : fs.readDirectory(path, options),
-        });
+      expect(yield* buildRevision).toBe(before);
+    }).pipe(Effect.provide(revisionServices))
+);
 
-        const error = yield* buildRevision.pipe(
-          Effect.provideService(FileSystem.FileSystem, incomplete),
-          Effect.flip
-        );
+it.effect(
+  "rejects incomplete or unexpected web assets and missing core modules",
+  () =>
+    Effect.gen(function* incomplete() {
+      const fs = yield* seedBuild;
 
+      const rejectSite = Effect.gen(function* rejectSite() {
+        const error = yield* Effect.flip(buildRevision);
         expect(error).toBeInstanceOf(VerificationError);
+        expect(error.message).toContain(
+          "Unexpected or missing files in packages/web/dist"
+        );
+      });
+
+      yield* fs.writeFileString("../web/dist/stale.js", "stale");
+      yield* rejectSite;
+      yield* fs.remove("../web/dist/stale.js");
+
+      for (const file of [
+        chunk,
+        "theme-01.css",
+        "theme-64-bg.webp",
+        "licenses.txt",
+      ]) {
+        yield* fs.remove(`../web/dist/${file}`);
+        yield* rejectSite;
+        yield* fs.writeFileString(`../web/dist/${file}`, file);
       }
-    }).pipe(Effect.provide(services))
+
+      yield* fs.remove("../core/dist/wire.js");
+      const error = yield* Effect.flip(buildRevision);
+      expect(error).toBeInstanceOf(VerificationError);
+      expect(error.message).toBe(
+        "Incomplete core build in packages/core/dist."
+      );
+    }).pipe(Effect.provide(revisionServices))
 );

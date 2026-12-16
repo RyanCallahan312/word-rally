@@ -1,13 +1,16 @@
+import assert from "node:assert/strict";
+
 import { it } from "@effect/vitest";
 import { Code, Snapshot } from "@word-rally/core/protocol";
 import { Effect, Layer, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { Query } from "effect/ui";
-import { HtmlPlay } from "effect/ui/html/testing";
-import { Locator, TestHost } from "effect/ui/testing";
+import { HtmlLocator, TestHtmlHost } from "effect/ui/html/testing";
+import { Locator, TestHost, TestQuery } from "effect/ui/testing";
 
-import { Game } from "../src/room/app.ts";
 import { Frames, Send, Sent, Signal } from "../src/room/session.ts";
+import { mountGame } from "./room.ts";
+
+const button = (name: string) => HtmlLocator.role("button", { name });
 
 const frame = Signal.Board({
   code: Code.make("ABCD"),
@@ -34,28 +37,59 @@ const frame = Signal.Board({
 });
 
 const runtime = Layer.mergeAll(
-  TestHost.layer(),
-  Query.layer(),
+  TestHtmlHost.layer(),
+  TestQuery.layer(),
   Frames.toLayer(() => Stream.make(frame)),
   Send.toLayer(({ action }) =>
     Effect.succeed(Sent.Sent({ id: action.id, ok: true }))
   )
-);
+).pipe(Layer.provideMerge(TestHost.layer()));
 
-it.effect(
-  "shows the shared countdown from the stream with a scoped clock",
-  () =>
-    Effect.gen(function* play() {
-      const p = yield* HtmlPlay.make(Game, {
-        origin: "https://example.test",
-        restore: false,
-        code: "",
-        tab: "ui",
-      });
+it.layer(runtime, { buildPerTest: true })((suite) => {
+  suite.effect(
+    "shows the shared countdown from the stream with a scoped clock",
+    () =>
+      Effect.gen(function* play() {
+        const p = yield* mountGame({
+          origin: "https://example.test",
+          restore: false,
+          code: "",
+          tab: "ui",
+        });
 
-      yield* p.click("Host a game →");
-      yield* p.expect(Locator.tag("strong")).toHaveText("3");
-      yield* TestClock.adjust("1 second");
-      yield* p.expect(Locator.tag("strong")).toHaveText("2");
-    }).pipe(Effect.provide(runtime))
-);
+        yield* p.click("Host a game →");
+        yield* p.expect(Locator.tag("strong")).toHaveText("3");
+        yield* TestClock.adjust("1 second");
+        yield* p.expect(Locator.tag("strong")).toHaveText("2");
+        assert.deepEqual(
+          (yield* TestQuery.fetches).map((fetch) => fetch.query),
+          ["web/Frames"]
+        );
+      })
+  );
+
+  suite.effect(
+    "settings focuses its first control and returns focus to the opener",
+    () =>
+      Effect.gen(function* settings() {
+        const host = yield* TestHtmlHost.TestHtmlHost;
+
+        const p = yield* mountGame({
+          origin: "https://example.test",
+          restore: false,
+          code: "",
+          tab: "host",
+        });
+
+        yield* p.click("Host a game →");
+        yield* p.click(button("Settings"));
+        assert.equal(host.activeElement(), p.root.get(button("Select all")));
+        yield* p.click(button("Grand Prix"));
+        assert.equal(host.activeElement(), p.root.get(button("Grand Prix")));
+        yield* p.expect(button("Done")).toBeDisabled(false);
+        yield* p.click(button("Done"));
+        yield* p.expect(Locator.tag("dialog")).toBeAbsent();
+        assert.equal(host.activeElement(), p.root.get(button("Settings")));
+      })
+  );
+});

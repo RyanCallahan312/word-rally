@@ -94,7 +94,7 @@ export interface WatchdogOptions {
  */
 export const checkpoints = Effect.sync(() => {
   const seen: string[] = [];
-  const openGates = new Set<string>();
+  const openCounts = new Map<string, number>();
 
   const record = (name: string) => {
     seen.push(name);
@@ -102,7 +102,7 @@ export const checkpoints = Effect.sync(() => {
 
   const snapshot = (): CheckpointSnapshot => ({
     checkpointsSeen: [...seen],
-    openGates: [...openGates],
+    openGates: [...openCounts.keys()],
   });
 
   const diagnostics: CheckpointDiagnostics = { snapshot };
@@ -171,7 +171,6 @@ export const checkpoints = Effect.sync(() => {
         const settled = Deferred.doneUnsafe(decision, Exit.succeed(outcome));
 
         if (settled) {
-          openGates.delete(name);
           record(`${name}:${outcome}`);
         }
       });
@@ -179,14 +178,20 @@ export const checkpoints = Effect.sync(() => {
     yield* Effect.addFinalizer(() => settle(onClose));
 
     const enter: Effect.Effect<GateOutcome> = Effect.suspend(() => {
-      openGates.add(name);
+      openCounts.set(name, (openCounts.get(name) ?? 0) + 1);
       record(`${name}:entered`);
       Deferred.doneUnsafe(entered, Exit.succeed(true));
 
       return Deferred.await(decision).pipe(
         Effect.ensuring(
           Effect.sync(() => {
-            openGates.delete(name);
+            const remaining = (openCounts.get(name) ?? 1) - 1;
+
+            if (remaining === 0) {
+              openCounts.delete(name);
+            } else {
+              openCounts.set(name, remaining);
+            }
           })
         )
       );
@@ -198,7 +203,7 @@ export const checkpoints = Effect.sync(() => {
       entered: Deferred.await(entered),
       isEntered: Deferred.isDone(entered),
       isEnteredUnsafe: () => Deferred.isDoneUnsafe(entered),
-      isOpen: Effect.sync(() => openGates.has(name)),
+      isOpen: Effect.sync(() => openCounts.has(name)),
       name,
       release: settle("released"),
     };
@@ -225,7 +230,10 @@ export interface ArmedSleep {
  * Wraps the active `TestClock` so every `Clock.sleep` registers on `TestClock` first and
  * announces its duration, letting tests prove a deadline is armed before calling `TestClock.adjust`.
  */
-export const sleepWitness = (diagnostics?: CheckpointDiagnostics) =>
+export const sleepWitness = (
+  diagnostics?: CheckpointDiagnostics,
+  watchdogClock: Clock.Clock = Clock.Clock.defaultValue()
+) =>
   TestClock.testClockWith((clock) =>
     Effect.gen(function* witness() {
       const armed = yield* Queue.unbounded<ArmedSleep>();
@@ -247,13 +255,14 @@ export const sleepWitness = (diagnostics?: CheckpointDiagnostics) =>
           }),
       };
 
-      const takeArmed = (
+      const bounded = (
+        wait: Effect.Effect<ArmedSleep>,
         label: string,
         duration: Duration.Input = "5 seconds"
       ) =>
         Effect.raceFirst(
-          Queue.take(armed),
-          liveSleep(duration).pipe(
+          wait,
+          watchdogClock.sleep(Duration.fromInputUnsafe(duration)).pipe(
             Effect.andThen(
               Effect.failSync(() =>
                 harnessWatchdogError({
@@ -272,19 +281,21 @@ export const sleepWitness = (diagnostics?: CheckpointDiagnostics) =>
       ) => {
         const duration = Duration.fromInputUnsafe(expected);
 
-        const waitForExpected: Effect.Effect<ArmedSleep, HarnessWatchdogError> =
-          Effect.gen(function* next() {
-            const sleep = yield* takeArmed(
-              `sleep:${Duration.toMillis(duration)}ms`,
-              timeout
-            );
+        const waitForExpected = Effect.gen(function* next() {
+          let sleep = yield* Queue.take(armed);
 
-            return Duration.equals(sleep.duration, duration)
-              ? sleep
-              : yield* waitForExpected;
-          });
+          while (!Duration.equals(sleep.duration, duration)) {
+            sleep = yield* Queue.take(armed);
+          }
 
-        return waitForExpected;
+          return sleep;
+        });
+
+        return bounded(
+          waitForExpected,
+          `sleep:${Duration.toMillis(duration)}ms`,
+          timeout
+        );
       };
 
       return {
@@ -292,7 +303,7 @@ export const sleepWitness = (diagnostics?: CheckpointDiagnostics) =>
         clear: Queue.clear(armed).pipe(Effect.asVoid),
         clock: watchedClock,
         nextArmed: (timeout?: Duration.Input) =>
-          takeArmed("sleep:any", timeout),
+          bounded(Queue.take(armed), "sleep:any", timeout),
         provide: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           effect.pipe(Effect.provideService(Clock.Clock, watchedClock)),
       };

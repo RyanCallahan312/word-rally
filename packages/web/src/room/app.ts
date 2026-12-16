@@ -88,14 +88,14 @@ const send = (make: (data: ReturnType<typeof fields>) => CommandData) =>
     );
   });
 
-const changeTheme = App.update(($, msg) => {
+const changeTheme = App.update("SetTheme", ($, msg) => {
   const { player, board } = $.model;
+  const { theme, themes } = msg;
 
-  if (!Msg.guards.SetTheme(msg) || player !== null || !board) {
+  if (player !== null || !board || (themes && !themes.includes(theme))) {
     return $.model;
   }
 
-  const { theme, themes } = msg;
   const pool = themes && themes.length > 1 ? themes : undefined;
 
   if (
@@ -112,6 +112,10 @@ const changeTheme = App.update(($, msg) => {
       pool ? { ...choice, themes: pool } : choice
     );
   })($, msg);
+});
+
+const focusGuess = HtmlCommand.focus(Field, () => Msg.Focused(), {
+  preventScroll: true,
 });
 
 const submit = App.update("SubmitGuess", ($) => {
@@ -135,9 +139,7 @@ const submit = App.update("SubmitGuess", ($) => {
     draft: clearDraft,
   })
     .run(Send.make({ action }))
-    .run(
-      HtmlCommand.focus(Field, () => Msg.Focused(), { preventScroll: true })
-    );
+    .run(focusGuess);
 });
 
 export const Game = App.make({
@@ -206,11 +208,14 @@ export const Game = App.make({
       const tile = $.model.board?.tiles[id];
       const picking = tile?.value === null && $.model.draft.picker === id;
 
-      if (tile?.face !== face && !picking) {
+      if (tile?.decoy || (tile?.face !== face && !picking)) {
         return $.model;
       }
 
-      return $.evolve({ draft: (draft) => tap(draft, id, face) });
+      const draft = tap($.model.draft, id, face);
+      const next = $.evolve({ draft });
+
+      return picking && draft.picker === null ? next.run(focusGuess) : next;
     },
     Undo: ($) =>
       $.evolve({ draft: UiStruct.evolve({ picked: Arr.dropRight(1) }) }),

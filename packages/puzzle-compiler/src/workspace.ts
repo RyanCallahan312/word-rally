@@ -261,6 +261,53 @@ const make = Effect.fnUntraced(function* makeWorkspace(
     }
   );
 
+  const regularFile = Schema.is(Schema.Literal("File"));
+
+  /** Only generated files belong to the batch set, never directories or symlinks. */
+  const prunePromptBatches = Effect.fn("PuzzleWorkspace.prunePromptBatches")(
+    function* prunePromptBatches(batchCount: number) {
+      const entries = yield* fs.readDirectory(promptsDir).pipe(
+        Effect.catchReason("PlatformError", "NotFound", () =>
+          Effect.succeed([])
+        ),
+        Effect.mapError(
+          (cause) =>
+            new WorkspaceIoError({
+              operation: "list",
+              path: promptsDir,
+              cause,
+            })
+        )
+      );
+
+      for (const name of entries) {
+        const batchNumber = /^batch-(?<number>0[1-9]|[1-9]\d+)\.md$/u.exec(
+          name
+        )?.[1];
+
+        if (!batchNumber || Number(batchNumber) <= batchCount) {
+          continue;
+        }
+
+        const target = path.join(promptsDir, name);
+
+        yield* fs.lstat(target).pipe(
+          Effect.flatMap((info) =>
+            regularFile(info.type) ? fs.remove(target) : Effect.void
+          ),
+          Effect.mapError(
+            (cause) =>
+              new WorkspaceIoError({
+                operation: "remove stale batch",
+                path: target,
+                cause,
+              })
+          )
+        );
+      }
+    }
+  );
+
   const writeCatalog = Effect.fn("PuzzleWorkspace.writeCatalog")(
     function* writeCatalog(source: string, outPath: Option.Option<string>) {
       const destination = Option.match(outPath, {
@@ -300,6 +347,7 @@ const make = Effect.fnUntraced(function* makeWorkspace(
     loadManifest,
     writeManifest,
     writePromptBatch,
+    prunePromptBatches,
     writeCatalog,
     writeReviewFile,
   };

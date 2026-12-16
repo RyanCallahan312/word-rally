@@ -67,10 +67,22 @@
       "outputs": []
     },
     "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/run-vitest.ts",
+        "$TURBO_ROOT$/tools/vitest-reporter.ts",
+        "$TURBO_ROOT$/packages/test-support/*.ts"
+      ],
       "dependsOn": ["build"],
       "outputs": []
     },
     "word-rally-infra#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/run-vitest.ts",
+        "$TURBO_ROOT$/tools/vitest-reporter.ts",
+        "$TURBO_ROOT$/packages/test-support/*.ts"
+      ],
       "dependsOn": ["build", "word-rally-web#build"],
       "outputs": []
     }

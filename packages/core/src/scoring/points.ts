@@ -8,27 +8,20 @@ const groups = [
   [10, "QZ"],
 ] as const;
 
-const scores = new Uint8Array(26);
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const scores = new Uint8Array(alphabet.length);
 
 for (const [value, letters] of groups) {
-  for (let i = 0; i < letters.length; i += 1) {
-    const code = (letters.codePointAt(i) ?? 0) - 65;
-
-    if (code >= 0 && code < 26) {
-      scores[code] = value;
-    }
+  for (const letter of letters) {
+    scores[alphabet.indexOf(letter)] = value;
   }
 }
 
 export const points = (word: string) => {
   let sum = 0;
 
-  for (let i = 0; i < word.length; i += 1) {
-    const code = (word.codePointAt(i) ?? 0) - 65;
-
-    if (code >= 0 && code < 26) {
-      sum += scores[code] ?? 0;
-    }
+  for (const letter of word) {
+    sum += scores[alphabet.indexOf(letter)] ?? 0;
   }
 
   return sum;
@@ -41,5 +34,6 @@ export const target = (words: readonly string[], percent: number) => {
     sum += points(word);
   }
 
-  return Math.ceil((sum * percent) / 100);
+  // Why: Adding positive zero normalizes a rounded -0 without changing negative scores.
+  return Math.ceil((sum * percent) / 100) + 0;
 };

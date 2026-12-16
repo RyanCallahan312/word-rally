@@ -1,0 +1,22 @@
+{
+  "name": "@word-rally/test-support",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./env": "./env.ts",
+    "./logs": "./logs.ts",
+    "./memory-fs": "./memory-fs.ts",
+    "./schema-coverage": "./schema-coverage.ts",
+    "./sync": "./sync.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:testing",
+    "@types/bun": "catalog:typescript",
+    "effect": "catalog:effect",
+    "vitest": "catalog:testing"
+  }
+}

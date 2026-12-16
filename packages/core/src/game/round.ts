@@ -89,6 +89,30 @@ export const round = {
 export const Standings = Schema.TaggedStruct("Standings", standings);
 export const Round = Schema.TaggedStruct("Round", round);
 
+// Invariant: A live bag can spend each selected ID once, including the active draw.
+export const validThemes = Schema.makeFilter<
+  Schema.Struct.Type<typeof standings>
+>(
+  ({ theme, themes, themeQueue = [] }) => {
+    if (!themes) {
+      return themeQueue.length === 0;
+    }
+
+    const remaining = new Set(themes);
+
+    return (
+      remaining.size === themes.length &&
+      theme !== undefined &&
+      remaining.delete(theme) &&
+      themeQueue.every((id) => remaining.delete(id))
+    );
+  },
+  {
+    message:
+      "The active and pending themes must be distinct members of the selection",
+  }
+);
+
 export const canAdvance = ({
   score,
   target: goal,
@@ -267,11 +291,10 @@ export const drawTheme = (
   }
 
   const current = root.theme ?? "classic";
-  const queue = themeQueue.filter((id) => themes.includes(id));
   const seed = `${root.campaign}:${level}:${DateTime.toEpochMillis(now)}:${current}`;
 
-  const [theme, ...rest] = Arr.isArrayNonEmpty(queue)
-    ? queue
+  const [theme, ...rest] = Arr.isReadonlyArrayNonEmpty(themeQueue)
+    ? themeQueue
     : shuffled(themes, seed, current);
 
   const next = { ...Struct.omit(root, ["themeQueue"]), theme };

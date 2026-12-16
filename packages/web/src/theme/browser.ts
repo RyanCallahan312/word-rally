@@ -1,10 +1,79 @@
 import { Array as Arr, Effect, Schema } from "effect";
+import { HtmlSubscription } from "effect/ui/html";
 
 import type * as Sculpture from "#theme/sculpture";
 import type * as Shader49 from "#theme/shader49";
 import type { Numbered } from "#theme/surface";
 
 type Renderer = ReturnType<typeof Sculpture.createSculpture>;
+
+const reducedMotion = "(prefers-reduced-motion: reduce)";
+
+// Why: HtmlSubscription supplies a continuous frame source. Keep one listener only
+// while the screen asks for another frame, including requests made while drawing.
+export const motionSource = Effect.gen(function* motionSource() {
+  const frames = yield* HtmlSubscription.AnimationFrames;
+  const media = yield* HtmlSubscription.MediaQueries;
+  const events = yield* HtmlSubscription.GlobalEvents;
+
+  return (
+    event: "blur" | "resize",
+    onEvent: () => void,
+    onMotion: () => void,
+    draw: (time: number) => void
+  ) => {
+    let reduced = media.matches(reducedMotion) ?? false;
+    let stop: (() => void) | undefined;
+    let requested = false;
+    let closed = false;
+
+    const cancel = () => {
+      stop?.();
+      stop = undefined;
+      requested = false;
+    };
+
+    const tick = (time: number) => {
+      requested = false;
+      draw(time);
+
+      if (!requested) {
+        cancel();
+      }
+    };
+
+    const offWindow = events.listen(
+      "window",
+      event,
+      { capture: false },
+      onEvent
+    );
+
+    const offMedia = media.listen(reducedMotion, (matches) => {
+      reduced = matches;
+      onMotion();
+    });
+
+    return {
+      reduced: () => reduced,
+      request: () => {
+        if (!closed) {
+          requested = true;
+          stop ??= frames.listen(tick);
+        }
+      },
+      cancel,
+      close: () => {
+        closed = true;
+        offWindow();
+        offMedia();
+        cancel();
+      },
+    };
+  };
+}).pipe(Effect.withSpan("Theme.motionSource"));
+
+type Motion = Effect.Success<typeof motionSource>;
 
 const set = (node: HTMLElement, name: string, value: string | number) => {
   const text = String(value);
@@ -44,26 +113,22 @@ const coordinates = (win: Window) => {
       request();
     };
 
-    const clear = () => {
-      targetX = 0;
-      targetY = 0;
-      hovered = null;
-      request();
-    };
-
     win.addEventListener("pointermove", move);
     win.addEventListener("pointerdown", move);
-    win.addEventListener("blur", clear);
 
     return () => {
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointerdown", move);
-      win.removeEventListener("blur", clear);
     };
   };
 
   return {
     listen,
+    clear: () => {
+      targetX = 0;
+      targetY = 0;
+      hovered = null;
+    },
     read: (tiles: readonly HTMLElement[], still: boolean, t: number) => {
       const dt = Math.min(t - previous, 32);
       previous = t;
@@ -312,20 +377,15 @@ const playFinish = (board: Element, first: ReturnType<typeof capture>) => {
 
 // Why: Classic never attaches a sheet. Observe handoffs for the screen's lifetime,
 // but only sample finish geometry while a numbered sheet owns the FLIP layout.
-const watchBoard = (win: Window) => {
+const watchBoard = (win: Window, motion: Motion) => {
   const doc = win.document;
-  const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
-  let frame: number | undefined;
   let countdown: ReturnType<typeof countdownFrame> | undefined;
   let start: ReturnType<typeof playStart> | undefined;
   let boxes: ReturnType<typeof capture> | undefined;
   let animations: Animation[] = [];
 
   const cancel = () => {
-    if (frame !== undefined) {
-      win.cancelAnimationFrame(frame);
-      frame = undefined;
-    }
+    frame.cancel();
 
     start?.cancel();
     start = undefined;
@@ -340,8 +400,6 @@ const watchBoard = (win: Window) => {
   };
 
   const sample = () => {
-    frame = undefined;
-
     if (start && !start.running()) {
       start = undefined;
     }
@@ -354,7 +412,7 @@ const watchBoard = (win: Window) => {
 
     // Why: Poll each frame only during the countdown handoff; steady play refreshes on mutations/resize.
     if (start) {
-      frame = win.requestAnimationFrame(sample);
+      frame.request();
     }
   };
 
@@ -378,14 +436,14 @@ const watchBoard = (win: Window) => {
     }
 
     if (boxes || start) {
-      frame = win.requestAnimationFrame(sample);
+      frame.request();
     }
   };
 
   const update = () => {
     const room = doc.querySelector<HTMLElement>(".room");
 
-    if (motion.matches || !room) {
+    if (frame.reduced() || !room) {
       cancel();
 
       return;
@@ -430,31 +488,20 @@ const watchBoard = (win: Window) => {
     if (!start && boxes?.[0]?.node !== board) {
       enter(room, board);
     } else if (boxes) {
-      frame ??= win.requestAnimationFrame(sample);
+      frame.request();
     }
   };
 
+  const frame = motion("resize", update, update, sample);
   const changes = new MutationObserver(update);
   changes.observe(doc.body, {
     subtree: true,
     childList: true,
     attributeFilter: ["class", "data-theme"],
   });
-  motion.addEventListener("change", update);
-  win.addEventListener("resize", update);
   update();
-  win.addEventListener(
-    "pagehide",
-    () => {
-      changes.disconnect();
-      motion.removeEventListener("change", update);
-      win.removeEventListener("resize", update);
-      cancel();
-    },
-    { once: true }
-  );
 
-  return (sheet: HTMLLinkElement) => {
+  const attach = (sheet: HTMLLinkElement) => {
     doc.documentElement.toggleAttribute("data-flip", true);
     sheet.addEventListener("load", update);
     update();
@@ -465,20 +512,28 @@ const watchBoard = (win: Window) => {
       cancel();
     };
   };
+
+  return {
+    attach,
+    close: () => {
+      changes.disconnect();
+      frame.close();
+      cancel();
+    },
+  };
 };
 
 const animate = (
   win: Window,
+  motion: Motion,
   create?: (request: () => void) => Renderer | undefined
 ) => {
   const doc = win.document;
   const root = doc.documentElement;
-  const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
   let lastCount = 0;
   let lastPicked = 0;
   let hit = -10_000;
   let press = -10_000;
-  let token: number | undefined;
   let dirty = true;
   let count = 0;
   let total = 0;
@@ -503,8 +558,6 @@ const animate = (
   };
 
   const draw = (t: number) => {
-    token = undefined;
-
     if (dirty) {
       syncDom();
       set(root, "--found", count);
@@ -530,7 +583,7 @@ const animate = (
 
     lastPicked = picked;
     lastCount = count;
-    const still = motion.matches;
+    const still = frame.reduced();
     const { x, y, focus, moving } = pointer.read(tiles, still, t);
     set(root, "--mx", x.toFixed(3));
     set(root, "--my", y.toFixed(3));
@@ -556,13 +609,17 @@ const animate = (
     });
 
     if (renderer?.active || moving || hitting || pressing) {
-      token = win.requestAnimationFrame(draw);
+      frame.request();
     }
   };
 
-  const request = () => {
-    token ??= win.requestAnimationFrame(draw);
+  const blur = () => {
+    pointer.clear();
+    frame.request();
   };
+
+  const frame = motion("blur", blur, () => frame.request(), draw);
+  const { request } = frame;
 
   const invalidate = () => {
     dirty = true;
@@ -580,18 +637,12 @@ const animate = (
     attributeFilter: ["data-found", "data-total", "disabled"],
   });
   doc.addEventListener("input", invalidate);
-  motion.addEventListener("change", request);
   invalidate();
 
   return () => {
     changes.disconnect();
     doc.removeEventListener("input", invalidate);
-    motion.removeEventListener("change", request);
-
-    if (token !== undefined) {
-      win.cancelAnimationFrame(token);
-    }
-
+    frame.close();
     close();
     renderer?.destroy();
     delete root.dataset["hit"];
@@ -682,8 +733,11 @@ const createAsyncShader49 = (win: Window, request: () => void): Renderer => {
   };
 };
 
-export const browserScreen = (win: Window) => {
-  const watch = watchBoard(win);
+export const browserScreen = (
+  win: Window,
+  motion: Motion,
+  watch: ReturnType<typeof watchBoard>["attach"]
+) => {
   let current: Numbered | undefined;
   let retiring: HTMLLinkElement | undefined;
 
@@ -729,6 +783,7 @@ export const browserScreen = (win: Window) => {
     animate: () =>
       animate(
         win,
+        motion,
         current === "49"
           ? (request) => createAsyncShader49(win, request)
           : undefined
@@ -737,9 +792,22 @@ export const browserScreen = (win: Window) => {
       Effect.map(
         ({ createSculpture }) =>
           (id: number) =>
-            animate(win, () => createSculpture(id, win.document))
+            animate(win, motion, () => createSculpture(id, win.document))
       ),
       Effect.orElseSucceed(() => null)
     ),
   };
 };
+
+export const observeScreen = Effect.fn("Theme.observeScreen")(
+  function* observeScreen(win: Window) {
+    const motion = yield* motionSource;
+
+    const board = yield* Effect.acquireRelease(
+      Effect.sync(() => watchBoard(win, motion)),
+      (watch) => Effect.sync(watch.close)
+    );
+
+    return browserScreen(win, motion, board.attach);
+  }
+);

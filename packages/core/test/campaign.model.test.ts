@@ -8,7 +8,15 @@ import { Command } from "../src/protocol/wire.ts";
 import type { CommandData, OutcomeData } from "../src/protocol/wire.ts";
 import { catalog } from "../src/puzzle/catalog.ts";
 import type { PuzzleData } from "../src/puzzle/rack.ts";
-import { wordValue } from "./support/letter-values.ts";
+import {
+  expectedSlots,
+  expectedTiles,
+  firstClaim,
+  goal,
+  standing,
+  sum,
+} from "./support/claim-ledger.ts";
+import type { Claim } from "./support/claim-ledger.ts";
 
 const seats = ["June", "Jay", "Bea"] as const;
 const player = Schema.Literals(seats);
@@ -16,6 +24,7 @@ const slot = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 15 }));
 
 const Turn = Schema.TaggedUnion({
   Guess: { player, slot },
+  Extra: { player, slot },
   Stale: {},
   Leave: {},
   Midpoint: {},
@@ -28,24 +37,8 @@ const Round = Schema.Struct({
   finish: Schema.Literals(["timeout", "target", "perfect"]),
 });
 
-const Claim = Schema.Struct({ player, word: Schema.String, level: Schema.Int });
-
-type Credit = typeof Claim.Type;
-
-const sum = (claims: readonly Credit[]) =>
-  wordValue(claims.map(({ word }) => word).join(""));
-
-const roster = (claims: readonly Credit[], left: boolean) =>
-  seats.map((name) => {
-    const personal = claims.filter((credit) => credit.player === name);
-
-    return {
-      name,
-      online: name !== "Bea" || !left,
-      points: sum(personal),
-      finds: personal.length,
-    };
-  });
+const roster = (claims: readonly Claim[], left: boolean) =>
+  seats.map((name) => standing(claims, name, name !== "Bea" || !left));
 
 const select = ({ rack }: Pick<typeof Round.Type, "rack">, index: number) => {
   const puzzle = catalog.filter(({ level }) => level === index + 1)[rack];
@@ -54,41 +47,13 @@ const select = ({ rack }: Pick<typeof Round.Type, "rack">, index: number) => {
   return puzzle;
 };
 
-// A hidden copy becomes visible when a single word needs more copies than
-// initially visible plus any earlier hidden copies of that letter.
-const expectedTiles = (
-  { tiles }: PuzzleData,
-  finds: readonly Credit[],
-  halfway: boolean,
-  finished: boolean
-) =>
-  tiles.map(({ face, hidden, decoy }, id) => {
-    const earlier = tiles.filter(
-      (tile, i) => tile.face === face && (!tile.hidden || i < id)
-    ).length;
-
-    const needed = finds.some(
-      ({ word }) =>
-        [...word].filter((letter) => letter === face).length > earlier
-    );
-
-    const visible = !hidden || halfway || finished || needed;
-
-    return {
-      id,
-      face: visible ? face : "?",
-      value: visible ? wordValue(face) : null,
-      decoy: (finished || halfway) && decoy,
-    };
-  });
-
 // The model only stores first claims and a departure. Recompute both scoreboards
 // from that history after each command, without reading engine state to plan moves.
 const campaign = Effect.fnUntraced(function* campaign(
   deck: readonly PuzzleData[],
   checkpoint: (state: Game.State) => Game.State = identity
 ) {
-  const claims: Credit[] = [];
+  let claims: readonly Claim[] = [];
   let left = false;
   let state = Game.lobby("day", roster([], false));
   let now = 123;
@@ -141,11 +106,13 @@ const campaign = Effect.fnUntraced(function* campaign(
     const start = now + 3000;
     const end = start + puzzle.seconds * 1000;
 
-    const target = Math.ceil(
-      (wordValue(answers.join("")) * puzzle.percent) / 100
-    );
+    const target = goal(puzzle);
 
     const finds = () => claims.filter((claim) => claim.level === level);
+
+    const allFound = () =>
+      answers.every((word) => finds().some((find) => find.word === word));
+
     const score = () => sum(finds());
 
     const nextLevel = () =>
@@ -174,27 +141,10 @@ const campaign = Effect.fnUntraced(function* campaign(
     const checkSlots = (finished: boolean) => {
       const board = view();
 
-      const winners = new Map(
-        finds().map(({ word, player: seat }) => [word, seat])
-      );
-
-      assert.deepEqual(
-        board.slots,
-        answers.map((answer) => {
-          const finder = winners.get(answer) ?? null;
-          const visible = finished || finder !== null;
-
-          return {
-            length: answer.length,
-            word: visible ? answer : null,
-            points: visible ? wordValue(answer) : 0,
-            finder,
-          };
-        })
-      );
+      assert.deepEqual(board.slots, expectedSlots(answers, finds(), finished));
       const midpoint = (start + end) / 2;
       const halfway = now >= midpoint;
-      const tiles = expectedTiles(puzzle, finds(), halfway, finished);
+      const tiles = expectedTiles(puzzle, finds(), halfway || finished);
       const hasDecoy = puzzle.tiles.some(({ decoy }) => decoy);
 
       const waiting =
@@ -216,17 +166,20 @@ const campaign = Effect.fnUntraced(function* campaign(
       word: string
     ) {
       const command = guess(` ${word.toLowerCase()} `);
-      const prior = finds().find((claim) => claim.word === word);
 
       if (seat === "Bea" && left) {
         yield* send(seat, command, "Wrong role");
-      } else if (!answers.includes(word)) {
-        yield* send(seat, command, "Outside puzzle");
-      } else if (prior) {
-        yield* send(seat, command, "Already found", prior.player);
       } else {
-        claims.push({ player: seat, word, level });
-        yield* send(seat, command, "Scored", seat, wordValue(word));
+        const { claims: updated, reply } = firstClaim(
+          claims,
+          puzzle,
+          seat,
+          word
+        );
+
+        claims = updated;
+        const { outcome, finder, points } = reply;
+        yield* send(seat, command, outcome, finder, points);
       }
 
       assert.equal(view().score, score());
@@ -234,6 +187,8 @@ const campaign = Effect.fnUntraced(function* campaign(
 
     const act = (turn: typeof Turn.Type) =>
       Turn.match(turn, {
+        Extra: ({ player: seat, slot: index }) =>
+          submit(seat, puzzle.extras?.[index] ?? "ZZZ"),
         Guess: ({ player: seat, slot: index }) =>
           submit(seat, answers[index] ?? "ZZZ"),
         Leave: () => {
@@ -260,7 +215,7 @@ const campaign = Effect.fnUntraced(function* campaign(
     for (const turn of plan.turns) {
       yield* act(turn);
 
-      if (finds().length === answers.length) {
+      if (allFound()) {
         break;
       }
 
@@ -273,17 +228,17 @@ const campaign = Effect.fnUntraced(function* campaign(
     for (const [index, word] of answers.entries()) {
       if (
         plan.finish === "timeout" ||
-        finds().length === answers.length ||
+        allFound() ||
         (plan.finish === "target" && score() >= target)
       ) {
         break;
       }
 
       yield* submit(index % 2 ? "June" : "Jay", word);
-      checkSlots(finds().length === answers.length);
+      checkSlots(allFound());
     }
 
-    const finished = finds().length === answers.length;
+    const finished = allFound();
     const final = level === 5 || score() < target;
     const result = final ? "Final" : "Results";
     assert.equal(view().phase, finished ? result : "Playing");
@@ -303,7 +258,7 @@ const campaign = Effect.fnUntraced(function* campaign(
   });
 
   const replay = Effect.gen(function* replay() {
-    claims.length = 0;
+    claims = [];
     yield* send(null, Command.cases.PlayAgain.make(request()), "OK");
     assert.equal(view().phase, "Lobby");
     assert.equal(view().campaign, "night");

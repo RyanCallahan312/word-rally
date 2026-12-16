@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "stryker": {
+      "command": "bun",
+      "args": ["run", "mutate:mcp"]
+    }
+  }
+}

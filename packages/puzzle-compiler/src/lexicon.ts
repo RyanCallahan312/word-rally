@@ -20,8 +20,10 @@ export const letterCounts = (word: string): Uint8Array => {
   for (let i = 0; i < word.length; i += 1) {
     const code = (word.codePointAt(i) ?? 0) - charA;
 
-    if (code >= 0 && code < alphabetSize) {
-      counts[code] = (counts[code] ?? 0) + 1;
+    const previous = counts[code];
+
+    if (previous !== undefined) {
+      counts[code] = previous + 1;
     }
   }
 
@@ -46,11 +48,7 @@ export const parseDenylist = (text: string): ReadonlySet<string> => {
       continue;
     }
 
-    const token = Str.toUpperCase(line.split(/\s+/u)[0] ?? "");
-
-    if (token) {
-      denied.add(token);
-    }
+    denied.add(Str.toUpperCase(line.split(/\s+/u)[0] ?? ""));
   }
 
   return denied;

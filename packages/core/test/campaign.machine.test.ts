@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { it } from "@effect/vitest";
 import { Machine } from "@typeonce/effect-machine";
 import { MachineTest } from "@typeonce/effect-machine/testing";
-import { DateTime, Effect, Equal, Schema, Struct } from "effect";
+import {
+  Arbitrary,
+  Data,
+  DateTime,
+  Effect,
+  Equal,
+  pipe,
+  Schema,
+  Struct,
+} from "effect";
 import { expect } from "vitest";
 
 import * as Game from "../src/game/campaign.ts";
@@ -15,10 +24,16 @@ import { wordValue } from "./support/letter-values.ts";
 const players = [{ name: "June", online: true, points: 0, finds: 0 }];
 const campaign = "day";
 const input = { campaign, players };
+
+const multiplayerInput = {
+  campaign,
+  players: [...players, { name: "Jay", online: true, points: 0, finds: 0 }],
+};
+
 const round = "day.2";
 
 const deck = [
-  make(2, "ORANGES", "", [0], "AGE EAR GAS RAN SON ORANGES"),
+  make(2, "ORANGES", "", [0], "AGE EAR GAS RAN SON ORANGES", "ROSE"),
   make(
     3,
     "TPALXEN",
@@ -39,6 +54,7 @@ const submit = (player: string, word: string) =>
 
 const events = [
   Events.SetTheme({ theme: "01" }),
+  Events.SetTheme({ theme: "01", themes: ["classic", "01"] }),
   Events.StartCampaign({ now: dealt, deck }),
   Events.StartCampaign({ now: dealt, deck: [] }),
   Events.Wake({ now: open }),
@@ -68,15 +84,19 @@ const invariants = [
     "changing theme preserves the board, clock, roster and points",
     ({ event, before, after }) => {
       if ("theme" in event) {
+        const fixed = {
+          ...Struct.omit(before.value, ["themes", "themeQueue"]),
+          theme: event.theme,
+        };
+
+        const expected =
+          event.themes && event.themes.length > 1
+            ? { ...fixed, themes: event.themes }
+            : fixed;
+
         return (
           Equal.equals(before.state, after.state) &&
-          Equal.equals(
-            {
-              ...Struct.omit(before.value, ["themes", "themeQueue"]),
-              ...Struct.pick(event, ["theme", "themes"]),
-            },
-            after.value
-          )
+          Equal.equals(expected, after.value)
         );
       }
 
@@ -142,6 +162,95 @@ const invariants = [
   ),
 ];
 
+it("has no unreachable states or dead transitions", () => {
+  assert.deepEqual(MachineTest.analyze(Campaign), []);
+});
+
+it.effect("conserves credit through repeated guesses, timeout and expiry", () =>
+  Effect.gen(function* histories() {
+    const words = Arbitrary.array(
+      Arbitrary.schema(Schema.Literals(["SON", "ORANGES", "MISS"])),
+      { minLength: 1, maxLength: 6 }
+    );
+
+    // Scenario generators consume decoded events, not deferred constructors.
+    const event =
+      Data.taggedEnum<Machine.Machine.InputEvent<typeof Campaign>>();
+
+    const generated = MachineTest.scenarios(Campaign, {
+      inputArbitrary: Arbitrary.Constant(multiplayerInput),
+      eventsArbitrary: words.pipe(
+        Arbitrary.map((guesses) => {
+          const remaining = guesses.includes("SON")
+            ? ["AGE", "EAR", "GAS", "RAN", "ORANGES"]
+            : [];
+
+          return [
+            event.SetTheme({ theme: "01", themes: ["01"] }),
+            event.SetTheme({ theme: "01", themes: ["classic", "01"] }),
+            event.StartCampaign({ now: dealt, deck }),
+            event.Wake({ now: open }),
+            ...guesses.map((word) =>
+              event.SubmitGuess({ player: "June", round, word })
+            ),
+            event.SubmitGuess({ player: "Jay", round, word: "ROSE" }),
+            ...remaining.map((word) =>
+              event.SubmitGuess({ player: "Jay", round, word })
+            ),
+            event.Wake({ now: end }),
+            event.Expire(),
+          ];
+        })
+      ),
+    });
+
+    const samples = yield* Arbitrary.sampleEffect(generated.arbitrary, {
+      count: 24,
+      seed: 42,
+    });
+
+    const traces = yield* pipe(
+      samples,
+      Effect.forEach((scenario) => MachineTest.run(Campaign, scenario))
+    );
+
+    for (const trace of traces) {
+      yield* MachineTest.assertInvariants(Campaign, trace, invariants);
+    }
+
+    // A timeout can also enter Results. Require a submission to close a board
+    // that already has a bonus, and check both players' credit on that turn.
+    const completion = traces
+      .flatMap((trace) => trace.steps)
+      .find(
+        ({ before, after }) =>
+          before.state.path === "Playing" &&
+          after.state.path === "Results" &&
+          after.state.value.finds.length > before.state.value.finds.length &&
+          after.state.value.finds.some(
+            (find) => find.word === "ROSE" && find.finder === "Jay"
+          )
+      );
+
+    assert.ok(completion);
+    assert.equal(completion.after.state.path, "Results");
+    const { finds, puzzle } = completion.after.state.value;
+    assert.deepEqual(
+      new Set(finds.map((find) => find.word)),
+      new Set([...puzzle.answers, "ROSE"])
+    );
+    assert.ok(
+      completion.after.value.players.every((player) => player.points > 0)
+    );
+
+    // Both a cleared board (Results) and a loss (Final) must occur.
+    assert.deepEqual(
+      MachineTest.coverage(Campaign, traces).states.activation.misses,
+      []
+    );
+  })
+);
+
 it.effect(
   "covers every campaign branch and conserves credit across wake, leave and replay",
   () =>
@@ -151,7 +260,7 @@ it.effect(
       const report = yield* MachineTest.check(Campaign, {
         input,
         events,
-        limits: { maxTransitions: 8192 },
+        limits: { maxStates: 512, maxTransitions: 12_288 },
         invariants,
       });
 
@@ -432,13 +541,7 @@ it.effect(
       const remaining = ["AGE", "EAR", "GAS", "RAN", "ORANGES"];
 
       const trace = yield* MachineTest.run(Campaign, {
-        input: {
-          campaign,
-          players: [
-            ...players,
-            { name: "Jay", online: true, points: 0, finds: 0 },
-          ],
-        },
+        input: multiplayerInput,
         events: [
           Events.StartCampaign({ now: dealt, deck }),
           Events.Wake({ now: open }),
@@ -604,38 +707,65 @@ it.effect(
       const beforeExit = trace.steps.at(-1)?.before;
       assert.ok(beforeExit);
       assert.equal(beforeExit.state.path, "Countdown");
-      const { puzzle, ...progress } = beforeExit.state.value;
-      assert.deepEqual(puzzle, deck[1]);
-      expect([beforeExit.value, progress]).toMatchInlineSnapshot(`
-        [
-          {
-            "_tag": "Standings",
-            "campaign": "day",
-            "players": [
-              {
-                "finds": 2,
-                "name": "June",
-                "online": true,
-                "points": 11,
-              },
-            ],
-            "total": 11,
-          },
-          {
-            "_tag": "Round",
-            "deck": [],
-            "end": 171000,
-            "finds": [],
-            "score": 0,
-            "start": 96000,
-            "target": 25,
-          },
-        ]
-      `);
       assert.ok(Machine.isFinal(Campaign, trace.final));
       assert.equal(trace.final.state.path, "Expired");
       assert.equal(trace.final.value.total, 0);
       assert.deepEqual(trace.final.value.players, []);
+    })
+);
+
+it.effect(
+  "a stale wake keeps the next board hidden and preserves cumulative credit",
+  () =>
+    Effect.gen(function* nextBoard() {
+      const first = yield* Game.decide(
+        Game.lobby(campaign, players),
+        null,
+        start,
+        dealt,
+        deck
+      );
+
+      const scored = yield* Game.decide(
+        first.state,
+        "June",
+        guess("SON"),
+        open
+      );
+
+      const cleared = yield* Game.decide(
+        scored.state,
+        "June",
+        guess("ORANGES"),
+        open
+      );
+
+      const second = yield* Game.decide(cleared.state, null, next, end);
+      assert.equal(second.outcome, "OK");
+
+      const waiting = yield* Game.advance(second.state, end);
+      expect(Game.snapshot(waiting, 2, end)).toMatchObject({
+        campaign,
+        phase: "Countdown",
+        round: "day.3",
+        level: 3,
+        players: [{ name: "June", online: true, finds: 2, points: 11 }],
+        total: 11,
+        score: 0,
+        start: 96_000,
+        end: 171_000,
+        tiles: [],
+        slots: [],
+        target: 0,
+      });
+
+      const now = DateTime.makeUnsafe(96_000);
+
+      const opened = Game.snapshot(yield* Game.advance(waiting, now), 3, now);
+      assert.equal(opened.phase, "Playing");
+      assert.equal(opened.target, 25);
+      assert.equal(opened.slots.length, 10);
+      assert.ok(opened.slots.every((slot) => !slot.finder));
     })
 );
 

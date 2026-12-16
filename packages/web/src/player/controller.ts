@@ -1,6 +1,6 @@
 import type { SnapshotData, TileData } from "@word-rally/core/protocol";
 import { Array as Arr, Match, Option, Order, Struct, pipe } from "effect";
-import { Html } from "effect/ui/html";
+import { Html, HtmlKeyboard } from "effect/ui/html";
 import { Button, Input } from "effect/ui/kit";
 
 import {
@@ -71,11 +71,21 @@ const tileButton = (h: UI, tile: TileData, disabled: boolean, depth: boolean) =>
       depth ? prism(h) : null
     );
 
+const dismissPicker = HtmlKeyboard.shortcuts([
+  { key: "Escape", message: Msg.Dismiss(), whileTyping: true },
+]);
+
 const controls = (h: UI, s: State, b: SnapshotData) => {
   const { draft } = s;
   const value = word(draft);
 
-  return h.section.class("phone card").children(
+  const panel = h.section
+    .class("phone card")
+    .on("keydown", (event) =>
+      draft.picker === null ? undefined : dismissPicker(event)
+    );
+
+  return panel.children(
     h.div
       .class("stats")
       .children(h.b(`Lv ${b.level}`), progress(h, b), clock(h, s, b)),

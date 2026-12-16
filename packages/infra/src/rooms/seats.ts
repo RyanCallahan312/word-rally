@@ -161,7 +161,7 @@ const seatFor = (
   request: AdmissionData,
   credential: string,
   now: DateTime.Utc
-): Member | FailureData => {
+): Omit<Member, "ticket"> | FailureData => {
   if (Admission.guards.Resume(request)) {
     const seat = room.seats.find((s) => s.credential === credential);
 
@@ -184,7 +184,6 @@ const seatFor = (
     player: Admission.guards.Join(request) ? request.name : null,
     credential,
     claimed: false,
-    ticket: null,
     socket: null,
     window: now,
     count: 0,

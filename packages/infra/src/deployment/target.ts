@@ -4,22 +4,28 @@ import { Digest } from "effect/crypto";
 export const stackName = "word-rally";
 export const zoneName = "devryan.io";
 
-// Why: The preview hostname suffix and Worker prefix each use 18 of 63 characters.
-const slug = /^[a-z0-9](?:[a-z0-9-]{0,43}[a-z0-9])?$/u;
 const suffix = /--[0-9a-f]{12}$/u;
 const separators = /[^a-z0-9]+/gu;
 const trailing = /-+$/u;
 const leading = /^-+/u;
+
+// Why: An empty stem starts the label with a hyphen; "xn" and the digest form xn--.
+const unsafeStem = /^(?:xn)?$/u;
 
 export const PermanentStage = Schema.Literals(["production", "staging"]);
 
 const isProduction = Schema.is(PermanentStage.pick(["production"]));
 const isStaging = Schema.is(PermanentStage.pick(["staging"]));
 
+/**
+ * The hostname suffix and Worker prefix each use 18 of 63 characters.
+ * URL parsers treat a hostname label starting with xn-- as Punycode.
+ */
 const PreviewStage = Schema.String.check(
-  Schema.isPattern(/^preview-[a-z0-9](?:[a-z0-9-]{0,43}[a-z0-9])?$/u)
+  Schema.isPattern(/^preview-(?!xn--)[a-z0-9](?:[a-z0-9-]{0,43}[a-z0-9])?$/u)
 ).pipe(Schema.brand("PreviewStage"));
 
+const isPreviewStage = Schema.is(PreviewStage);
 const StageName = Schema.Union([PermanentStage, PreviewStage]);
 
 export class Target extends Schema.Class<
@@ -56,9 +62,11 @@ const sha256 = (value: string) =>
 
 export const previewStage = Effect.fn("Deployment.previewStage")(
   function* previewStage(branch: string) {
+    const stage = `preview-${branch}`;
+
     // Why: A literal branch can look like the generated slug for another branch.
-    if (slug.test(branch) && !suffix.test(branch)) {
-      return PreviewStage.make(`preview-${branch}`);
+    if (isPreviewStage(stage) && !suffix.test(branch)) {
+      return stage;
     }
 
     const prefix = branch
@@ -68,11 +76,10 @@ export const previewStage = Effect.fn("Deployment.previewStage")(
       .slice(0, 31)
       .replace(trailing, "");
 
+    const stem = unsafeStem.test(prefix) ? "branch" : prefix;
     const hash = yield* sha256(branch);
 
-    return PreviewStage.make(
-      `preview-${prefix || "branch"}--${hash.slice(0, 12)}`
-    );
+    return PreviewStage.make(`preview-${stem}--${hash.slice(0, 12)}`);
   }
 );
 

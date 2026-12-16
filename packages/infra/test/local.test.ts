@@ -157,7 +157,7 @@ it.live("interruption revokes the published local session", () =>
     yield* Fiber.interrupt(fiber);
     expect(yield* fs.readDirectory(dir)).toEqual([]);
     yield* Effect.flip(readSession(file));
-  }).pipe(Effect.provide(BunServices.layer), Effect.scoped)
+  }).pipe(Effect.provide(BunServices.layer))
 );
 
 const network = (address: string) => [

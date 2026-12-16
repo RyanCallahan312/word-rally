@@ -1,18 +1,21 @@
 import { CloudflareEnvironment } from "@alchemy.run/cloudflare";
 import * as RivetCloud from "@alchemy.run/rivet/Cloud";
 import { it } from "@effect/vitest";
+import { memoryFileSystemLayer } from "@word-rally/test-support/memory-fs";
 import * as Alchemist from "alchemy/Alchemist";
-import { ProfileStore } from "alchemy/Auth";
+import { ProfileStore, ProfileStoreLive } from "alchemy/Auth";
 import { Stage } from "alchemy/Stage";
 import {
   ConfigProvider,
   Context,
   Effect,
   FileSystem,
+  Layer,
+  Predicate,
   Redacted,
   Schema,
 } from "effect";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 
 import { HostnameError } from "../src/cloudflare/host.ts";
 import { deploymentStack } from "../src/deployment/deployment.ts";
@@ -30,16 +33,10 @@ const explicitCredentials = {
   RIVET_ENGINE_ADMIN_TOKEN: "engine",
 };
 
-it.live(
+it.effect(
   "uses the dedicated Word Rally Cloudflare login without changing the caller's profile",
   () =>
     Effect.gen(function* checkCloudflareProfile() {
-      const fs = yield* FileSystem.FileSystem;
-      const home = yield* fs.makeTempDirectoryScoped();
-      yield* Effect.acquireRelease(
-        Effect.sync(() => vi.stubEnv("ALCHEMY_HOME", home)),
-        () => Effect.sync(() => vi.unstubAllEnvs())
-      );
       const profiles = yield* ProfileStore;
       const accountId = "a".repeat(32);
       yield* profiles.createProfile("word-rally");
@@ -61,12 +58,15 @@ it.live(
       expect((yield* profiles.current).name).toBe("shared");
     }).pipe(
       Effect.provideService(Stage, "staging"),
+      // Do not reuse the disk-backed ProfileStoreLive memoized by Alchemist.layer().
+      Effect.provide(
+        ProfileStoreLive.pipe(Layer.provide(memoryFileSystemLayer), Layer.fresh)
+      ),
       Effect.provideService(
         ConfigProvider.ConfigProvider,
         ConfigProvider.fromUnknown({ ...access, ALCHEMY_PROFILE: "shared" })
       ),
-      Effect.provide(Alchemist.layer()),
-      Effect.scoped
+      Effect.provide(Alchemist.layer())
     )
 );
 
@@ -132,12 +132,11 @@ it.live(
         ConfigProvider.fromUnknown({})
       ),
       Effect.provideService(Stage, "production"),
-      Effect.provide(Alchemist.layer()),
-      Effect.scoped
+      Effect.provide(Alchemist.layer())
     )
 );
 
-it.live(
+it.effect(
   "rejects missing or multi-address Access configuration before publication",
   () =>
     Effect.gen(function* failClosed() {
@@ -161,16 +160,16 @@ it.live(
           Effect.flip
         );
 
+        expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
         expect(failure.message).toContain("WORD_RALLY_ACCESS_");
       }
     }).pipe(
       Effect.provideService(Stage, "staging"),
-      Effect.provide(Alchemist.layer()),
-      Effect.scoped
+      Effect.provide(Alchemist.layer())
     )
 );
 
-it.live("compiles the preview without zone, route or sibling resources", () =>
+it.effect("compiles the preview without zone, route or sibling resources", () =>
   Effect.gen(function* checkPreview() {
     const { resources, output } = yield* deploymentStack(
       RivetCloud.getCluster,
@@ -218,12 +217,11 @@ it.live("compiles the preview without zone, route or sibling resources", () =>
       ConfigProvider.ConfigProvider,
       ConfigProvider.fromUnknown(access)
     ),
-    Effect.provide(Alchemist.layer()),
-    Effect.scoped
+    Effect.provide(Alchemist.layer())
   )
 );
 
-it.live(
+it.effect(
   "uses an explicit engine token without binding Cloud credentials to GameRoom",
   () => {
     const fixture = deploymentStack(
@@ -281,13 +279,12 @@ it.live(
         ConfigProvider.ConfigProvider,
         ConfigProvider.fromEnvRecord(explicitCredentials)
       ),
-      Effect.provide(Alchemist.layer()),
-      Effect.scoped
+      Effect.provide(Alchemist.layer())
     );
   }
 );
 
-it.live(
+it.effect(
   "refuses a conflicting hostname before resolving engine credentials",
   () =>
     Effect.gen(function* rejectConflict() {
@@ -309,6 +306,7 @@ it.live(
       ).pipe(Effect.flip);
 
       expect(lookups).toEqual([]);
+      expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
       expect(failure.message).toContain("Domain already in use");
     }).pipe(
       Effect.provideService(Stage, "staging"),
@@ -316,12 +314,11 @@ it.live(
         ConfigProvider.ConfigProvider,
         ConfigProvider.fromUnknown(explicitCredentials)
       ),
-      Effect.provide(Alchemist.layer()),
-      Effect.scoped
+      Effect.provide(Alchemist.layer())
     )
 );
 
-it.live("never binds an engine token to the wrong cluster", () =>
+it.effect("never binds an engine token to the wrong cluster", () =>
   Effect.gen(function* rejectMismatch() {
     const lookups: string[] = [];
 
@@ -356,6 +353,7 @@ it.live("never binds an engine token to the wrong cluster", () =>
         Effect.flip
       );
 
+      expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
       expect(failure.message).toContain("word-rally-staging");
       expect(failure.message).not.toContain("other.invalid");
     }
@@ -363,7 +361,6 @@ it.live("never binds an engine token to the wrong cluster", () =>
     expect(lookups).toEqual(["word-rally-staging"]);
   }).pipe(
     Effect.provideService(Stage, "staging"),
-    Effect.provide(Alchemist.layer()),
-    Effect.scoped
+    Effect.provide(Alchemist.layer())
   )
 );

@@ -18,8 +18,11 @@ import type {
   GrantData,
   MessageData,
 } from "@word-rally/core/protocol";
+import { checkpoints, scopedGate } from "@word-rally/test-support/sync";
 import {
+  Fiber,
   Cause,
+  Clock,
   ConfigProvider,
   Effect,
   Exit,
@@ -50,6 +53,23 @@ const database = () => {
   let writing = false;
   let abort = false;
   let interrupted = false;
+  let barrier = Effect.void;
+
+  const hold = Effect.fnUntraced(function* hold<A, E, R>(
+    task: Effect.Effect<A, E, R>
+  ) {
+    const gate = yield* scopedGate(
+      yield* Effect.scope,
+      yield* checkpoints,
+      "transaction"
+    );
+
+    barrier = Effect.asVoid(gate.enter);
+    const owner = yield* Effect.forkChild(task, { startImmediately: true });
+    yield* gate.entered;
+
+    return { release: gate.release.pipe(Effect.andThen(Fiber.join(owner))) };
+  });
 
   const storage: RoomStorage = {
     get: (key) => Effect.sync(() => rows.get(key)),
@@ -81,7 +101,11 @@ const database = () => {
         const wake = alarm;
         writing = true;
 
+        const wait = barrier;
+        barrier = Effect.void;
+
         return Effect.yieldNow.pipe(
+          Effect.andThen(wait),
           Effect.andThen(body),
           Effect.tap(() => {
             if (!abort) {
@@ -128,6 +152,7 @@ const database = () => {
 
   return {
     storage,
+    hold,
     read,
     idle,
     failCommit,
@@ -991,4 +1016,138 @@ it.effect("throttle, retry and changed input cross a rate window", () =>
     assert.equal(resumed.receipt().outcome, "Scored");
     assert.equal(db.size(), initial + 13);
   })
+);
+
+const enqueue = Effect.forkChild({ startImmediately: true });
+
+it.effect(
+  "Resume ahead of a queued guess cannot let Close erase its receipt",
+  () =>
+    Effect.gen(function* queuedResume() {
+      const { db, phone, alarm, admit, connect, guess, first, second, host } =
+        yield* game;
+
+      const command = guess("queued", first);
+      const before = db.read();
+      const entries = db.size();
+      phone.remove();
+      const { release } = yield* db.hold(alarm);
+      const resume = yield* enqueue(admit(phone.resume));
+      const message = yield* enqueue(phone.send(command));
+      const close = yield* enqueue(phone.close);
+      const stale = yield* enqueue(phone.send(guess("after", second)));
+      yield* release;
+      const grant = yield* Fiber.join(resume);
+      assert.ok(Schema.is(Grant)(grant));
+      yield* Fiber.join(message);
+      yield* Fiber.join(close);
+      yield* Fiber.join(stale);
+      const saved = db.read();
+      assert.ok(saved.game.total > 0);
+      assert.equal(saved.revision, before.revision + 2);
+      assert.equal(saved.game.players[0]?.online, false);
+      assert.equal(saved.seats.length, 2);
+      assert.equal(saved.seats[1]?.socket, null);
+      assert.equal(host.boards().at(-1)?.total, saved.game.total);
+      assert.equal(db.size(), entries + 1);
+      const current = yield* connect(grant);
+      const snapshot = db.snapshot();
+      yield* current.send(command);
+      assert.equal(current.receipt().outcome, "Scored");
+      assert.equal(current.receipt().points, saved.game.total);
+      assert.equal(current.receipt().revision, before.revision + 1);
+      assert.deepEqual(db.snapshot(), snapshot);
+    })
+);
+
+const join = (name: string) => Admission.cases.Join.make({ name });
+
+for (const { names, rival, failure } of [
+  { names: [], rival: "ADA", failure: "Name taken" },
+  {
+    names: ["Bo", "Cam", "Dan", "Eve", "Fran", "Gus", "Hal"],
+    rival: "Ian",
+    failure: "Room full",
+  },
+]) {
+  it.effect(`a competing Join sees the pending reservation: ${failure}`, () =>
+    Effect.gen(function* competingJoin() {
+      const { db, open, admit, connect, host } = yield* room;
+
+      for (const name of names) {
+        yield* open(join(name));
+      }
+
+      const { release } = yield* db.hold(admit(join("Ada")));
+      const other = yield* enqueue(admit(join(rival)));
+      const winner = yield* release;
+      assert.ok(Schema.is(Grant)(winner));
+      assert.equal(yield* Fiber.join(other), failure);
+      assert.deepEqual(
+        db.read().seats.map((seat) => seat.player),
+        [null, ...names, "Ada"]
+      );
+      const phone = yield* connect(winner);
+      assert.deepEqual(phone.closed, []);
+      assert.deepEqual(
+        host
+          .boards()
+          .at(-1)
+          ?.players.map((player) => player.name),
+        [...names, "Ada"]
+      );
+    })
+  );
+}
+
+it.effect(
+  "an alarm queued during Create cannot expire the reclaimed room",
+  () =>
+    Effect.gen(function* reclaim() {
+      const { db, admit, connect, alarm, campaign, host, phone } = yield* game;
+      assert.ok(db.size() > 1);
+      yield* TestClock.adjust("30 minutes");
+
+      const { release } = yield* db.hold(
+        admit(Admission.cases.Create.make({}))
+      );
+
+      const wake = yield* enqueue(alarm);
+      const grant = yield* release;
+      assert.ok(Schema.is(Grant)(grant));
+      yield* Fiber.join(wake);
+      assert.equal(db.size(), 1);
+      assert.notEqual(db.read().game.campaign, campaign);
+      assert.equal(db.read().seats.length, 1);
+      assert.ok(db.read().seats[0]?.ticket);
+      assert.deepEqual(host.closed, [4001]);
+      assert.deepEqual(phone.closed, [4001]);
+      const replacement = yield* connect(grant);
+      assert.equal(replacement.boards().at(-1)?.phase, "Lobby");
+      assert.equal(
+        yield* db.storage.getAlarm(),
+        (yield* Clock.currentTimeMillis) + 1_800_000
+      );
+    })
+);
+
+it.effect(
+  "interrupting a queued guess leaves the next command free to score",
+  () =>
+    Effect.gen(function* cancelGuess() {
+      const { db, phone, alarm, guess, first } = yield* game;
+      const before = db.snapshot();
+      const delivered = phone.messages();
+      const { release } = yield* db.hold(alarm);
+      const waiting = yield* enqueue(phone.send(guess("cancelled", first)));
+      yield* Fiber.interrupt(waiting);
+      assert.ok(Exit.hasInterrupts(yield* Fiber.await(waiting)));
+      yield* release;
+      assert.deepEqual(db.snapshot(), before);
+      assert.equal(phone.messages(), delivered);
+      yield* phone.send(guess("next", first));
+      assert.equal(phone.receipt().outcome, "Scored");
+      assert.equal(db.size(), before.rows.size + 1);
+      assert.equal(db.read().game.total, phone.receipt().points);
+    })
 );

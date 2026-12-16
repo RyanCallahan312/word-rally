@@ -4,8 +4,6 @@
 
 Open **Settings** on the host display to choose from [24 room themes](packages/web/artwork/experiments/README.md), including Classic. Select **Anime** for five illustrated themes, **Story** for seven score-driven scenes, or **3D** for ten dimensional designs. Story scenes change on the first score, at half the target, at the target and at 150% of the target. Each round starts a new scene. Each theme selection applies immediately to the display and all players, including anyone who joins later. Changing the theme keeps the clock running and preserves each player's draft. Select **Done** or press Escape to return to the game.
 
-See the [multiplayer game plan](PLAN.md) for gameplay, direct Rivet connections, the architecture review, and the rollout checks. The commands below describe the current implementation.
-
 ## Getting started
 
 Install the Bun version listed in `mise.toml` (or run `mise install` with mise activated). Run these commands from the repository root.
@@ -57,20 +55,24 @@ The [local launcher](packages/infra/src/local/dev.ts) runs both containers in th
 - **Properties and models.** Seeded generators exercise scoring, letter multiplicity, hidden tiles and phone input. The [campaign model](packages/core/test/campaign.model.test.ts) keeps an independent ledger of first discoveries, then compares points, reveals, deadlines and replays with the real game. A failure reports the generated case so it can be replayed. Ten additional campaigns play racks across all five levels, check each accepted word and restore a saved game after every decision. A fixture from commit `1ce51f6` checks that an older room can continue.
 - **Statecharts.** The [campaign checks](packages/core/test/campaign.machine.test.ts) explore the production chart with a fixed deck and event set. They require every declared branch to run and compare commands at the deadline with commands after a restored room wakes. The [phone model](packages/web/test/controller.model.test.ts) replays each reachable delivery against the real Effect UI, including obsolete boards, late receipts and reconnection. Run these with `bun run --cwd packages/core test -- test/campaign.machine.test.ts` and `bun run --cwd packages/web test -- test/controller.model.test.ts`.
 - **Integration and snapshots.** The [mounted web tests](packages/web/test/session.integration.test.ts) use the real session and game engine with in-memory HTTP, sockets and storage. The Effect test clock drives retries and deadlines. [Connection probes](packages/web/test/connection.machine.test.ts) check event admission and cancellation against a running machine. [Actor tests](packages/infra/test/actor.test.ts) exercise queued frames, rollback and receipt replay. [Wire snapshots](packages/core/test/protocol.snapshot.test.ts) pin countdown redaction and scoring receipts.
-- **Browser tests.** Start `bun run dev` and use a second terminal. Run `bun run test:e2e` for host and phone accessibility snapshots, invalid input, duplicate names, seat transfer, late joins and room closure. Run `bun run test:browser` for the full five-level game. Both use headless Microsoft Edge.
+- **Browser tests.** Start `bun run dev` and use a second terminal. Run `bun run test:e2e` for host and phone accessibility snapshots, invalid input, duplicate names, seat transfer, late joins and room closure. Run `bun run test:browser` for the full five-level game. Both use headless Microsoft Edge. To run the semantic E2E suite against a disposable stack after building, use `bun run --cwd packages/infra dev --e2e`.
+- **Live UI properties.** `bun run test:ui:bombadil` builds the site and drives a host and phone in headless Edge (Chromium). Bombadil 0.8.1 ships native binaries only for Linux x64/arm64 and macOS arm64. The [Effect + Playwright runner](packages/web/test/bombadil/runner.ts) implements a bounded version of its capture, temporal checks and weighted action loop on Windows. Set `BOMBADIL_SEED` to vary the action order (default `42`); the server deals the racks independently.
+  - The local stack owns the disposable Podman engine, actor and relay on loopback ports 16420 and 16352. The runner owns the browser. Both scopes close on failure or timeout.
+  - Each run waits for room readiness and uses real admissions and WebSockets. The [spec](packages/web/test/bombadil/spec.ts) checks every sampled state, compares consecutive states for modal focus restoration and gives feedback and theme changes six seconds to settle.
+  - The run covers two levels in up to two minutes, including a held reconnect with a sendable draft, navigation back to the phone, and Escape and letter selection on the second level's mystery tile.
 - **Cross-browser tests.** Run `bun run test:matrix` against the development server. Chromium, Firefox and WebKit each check host and phone layouts, run axe accessibility audits and drop an acknowledgement after a real score commits. They verify the draft and score after reconnecting. Four [Chromium screenshots](packages/web/test/screenshots/) cover the home screen and fixed level-five views. Review the actual captures and any pixel differences in `packages/web/.cache/matrix/`. The references were captured on Windows. Different font rendering on another OS may require review.
-- **Mutation tests.** Run `bun run test:mutation` or focus on one area with `bun run test:mutation web` or `bun run test:mutation infra/rooms`. Stryker mutates [selected game, protocol, client, actor and deployment modules](stryker.config.json) in disposable copies. Core, web, puzzle-compiler, rooms, Cloudflare, Rivet and deployment targets must each score at least 90%. Inspect the HTML and JSON reports under `coverage/mutation/` by package and infra slice. A mutation that prevents module loading is reported separately from a change caught by a test.
+- **Mutation tests.** Word Rally uses dual-layer Effect 4 mutation testing: [`stryker-js-effect`](stryker.config.ts) for fine-grained AST and Effect 4 concurrency mutations, and `mutant-cafe` for exported contract and typed error-channel verification. Run `bun run test:mutation` (or focus one slice with `bun run test:mutation web` / `bun run test:mutation infra/rooms`) for full slice suites, `bun run mutate:local` for diff-scoped incremental runs against `origin/main`, `bun run mutate:mcp` for the stdio MCP server, and `bun run mutate:contracts` (or `bun run mutate:contracts:list`) for exported Effect contracts. In PRs, missed exported contracts block core and puzzle-compiler; web and infra report advisory results. Inspect Stryker HTML and JSON reports under `reports/mutation/` and `mutant-cafe` diffs under `mutants.out/`.
 
 ### Before deployment
 
-Install Node.js 22.12 or newer, Microsoft Edge and Podman alongside Bun. Start the Podman machine. Install the Playwright engines once, then run the complete check from the repository root.
+Install Node.js 24 or newer, Microsoft Edge and Podman alongside Bun. Start the Podman machine. Install the Playwright engines once, then run the complete check from the repository root.
 
 ```sh
 bun run --cwd packages/web playwright-core install chromium --only-shell firefox webkit
 bun run verify
 ```
 
-[Verification](packages/infra/src/deployment/verification.ts) rebuilds the game, runs `bun run check` with Turbo cache reads disabled, starts an isolated Podman stack for the multiplayer and browser suites, then runs mutation testing. It does not need cloud credentials or a running development server. The first run may download container images. Leave ports 16420, 16351 and 16352 available. Wait for the run to finish before editing files or running another check.
+[Verification](packages/infra/src/deployment/verification.ts) rebuilds the game, runs `bun run check` with Turbo cache reads disabled, runs `bun run test:oracles` with `ORACLE_SEED=42`, starts an isolated Podman stack for the multiplayer and browser suites, then runs mutation testing. It does not need cloud credentials or a running development server. The first run may download container images. Leave ports 16420, 16351 and 16352 available. Wait for the run to finish before editing files or running another check.
 
 The release runner compares SHA-256 fingerprints of Git HEAD, tracked and nonignored untracked files, local environment files and built core and web outputs between steps. Failed checks, missing assets and changed inputs stop the release. It keeps no reusable approval. These checks do not lock the checkout or pin external provider state.
 
@@ -176,8 +178,13 @@ Run `bun run --cwd packages/infra test` for offline stack checks. See the [Alche
 | `bun run dev:lan` | Serve the game and relay on one private network adapter. |
 | `bun run test:browser` | Play a five-level campaign in Edge against a running site. |
 | `bun run test:e2e` | Check local multiplayer admission and seat lifecycle in Edge. |
+| `bun run test:ui:bombadil` | Build and explore live UI properties on a disposable local room stack. |
 | `bun run test:matrix` | Exercise desktop and mobile layouts, accessibility and reconnects in three browser engines. |
-| `bun run test:mutation` | Check mutation detection for core, web and infra separately. |
+| `bun run test:mutation` | Run `stryker-js-effect` mutation suites across core, web, infra, and puzzle-compiler slices. |
+| `bun run mutate:local` | Run diff-scoped incremental `stryker-js-effect` mutations against `origin/main`. |
+| `bun run mutate:contracts` | Run `mutant-cafe` exported contract and Effect error-channel checks against `origin/main...HEAD`. |
+| `bun run mutate:mcp` | Start the `stryker-js-effect` stdio MCP server (`mcp.json`). |
+| `bun run stryker` | Invoke the `stryker-js-effect` CLI (`run`, `annotate`, `feedback`, `mcp`, etc.) on Node 24. |
 | `bun run verify` | Run the pre-deployment checks locally without publishing. |
 | `bun run infra:env` | Validate `packages/infra/.env.schema` and verify Proton Pass secret resolution with Varlock. |
 | `bun run dev:room ABCD` | Call a local GameRoom by code. |
@@ -188,7 +195,9 @@ Run `bun run --cwd packages/infra test` for offline stack checks. See the [Alche
 | `bun run lint` | Check formatting and [shared Oxlint rules](https://github.com/RyanCallahan312/oxlint-rules) with zero warnings allowed. |
 | `bun run fix` | Format files and apply automatic lint fixes. |
 | `bun run typecheck` | Check packages, tools, and root configs with `@effect/tsgo`. |
-| `bun run test` | Run package and tooling suites with Vitest and `@effect/vitest` on Bun. |
+| `bun run test` | Run package and tooling suites on Bun. Every selected test must pass, with no stderr or unexpected logs. |
+| `bun run test:oracles` | Run all four oracle suites. CI and release verification set `ORACLE_SEED=42`. |
+| `bun run oracle:gaps:changed` | Check directly and transitively owned sources changed in `origin/main...HEAD`, plus sources owned by changed oracle files, with seed 42. Override the comparison branch with `--base <ref>`. |
 | `bun run check:effect-skill` | Validate skill links, installed APIs, executable examples, and the validators themselves. |
 
 Turbo runs lint, type checks, and Effect skill checks in parallel. The tooling tests temporarily write invalid fixtures into the core source tree, so they run after the package tests and the other checks. Set `TURBO_FORCE=true` in the environment to bypass cached results.

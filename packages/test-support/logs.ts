@@ -4,6 +4,12 @@ import { inspect } from "node:util";
 import { Cause, Effect, LogLevel, Logger, Predicate } from "effect";
 import { onTestFinished } from "vitest";
 
+const matches = (pattern: RegExp, entry: string) => {
+  pattern.lastIndex = 0;
+
+  return pattern.test(entry);
+};
+
 export interface RecordedLog {
   readonly level: LogLevel.LogLevel;
   readonly text: string;
@@ -76,10 +82,12 @@ export const createLogCapture = () => {
     assert.deepEqual(
       {
         missing: patterns
-          .filter((pattern) => !warnings.some((entry) => pattern.test(entry)))
+          .filter(
+            (pattern) => !warnings.some((entry) => matches(pattern, entry))
+          )
           .map(String),
         unexpected: warnings.filter(
-          (entry) => !patterns.some((pattern) => pattern.test(entry))
+          (entry) => !patterns.some((pattern) => matches(pattern, entry))
         ),
       },
       { missing: [], unexpected: [] },
@@ -89,6 +97,7 @@ export const createLogCapture = () => {
 
   return {
     expectWarnings,
+    log: memoryLogger.log,
     layer,
     provide: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(Effect.provide(layer)),

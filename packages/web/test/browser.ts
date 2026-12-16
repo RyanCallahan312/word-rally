@@ -32,10 +32,15 @@ export const playwright = <A>(run: () => Promise<A>) =>
     catch: (cause) => new PlaywrightError({ cause }),
   });
 
-export const browser = Effect.acquireRelease(
-  playwright(() => chromium.launch({ channel: "msedge", headless: true })),
-  (edge) => playwright(() => edge.close()).pipe(Effect.orDie)
-);
+export const launchBrowser = (ignoreDefaultArgs: string[] = []) =>
+  Effect.acquireRelease(
+    playwright(() =>
+      chromium.launch({ channel: "msedge", headless: true, ignoreDefaultArgs })
+    ),
+    (edge) => playwright(() => edge.close()).pipe(Effect.orDie)
+  );
+
+export const browser = launchBrowser();
 
 export const localOrigin = Effect.gen(function* localOrigin() {
   const stdio = yield* Stdio.Stdio;

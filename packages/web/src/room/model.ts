@@ -185,11 +185,7 @@ export const join = (state: State) =>
     },
   });
 
-const announce = (previous: SnapshotData | null, board: SnapshotData) => {
-  if (previous?.phase !== board.phase) {
-    return board.phase;
-  }
-
+const announce = (previous: SnapshotData, board: SnapshotData) => {
   const found = Arr.findFirst(
     board.slots,
     (slot, i) => slot.finder !== null && !previous.slots[i]?.finder
@@ -253,9 +249,13 @@ export const settleCommand = (
 };
 
 const keepDraft = (draft: State["draft"], board: SnapshotData) =>
-  draft.picker !== null && board.tiles[draft.picker]?.value !== null
-    ? UiStruct.evolve(draft, { picker: null })
-    : draft;
+  UiStruct.evolve(draft, {
+    picked: (picked) => picked.filter(({ id }) => !board.tiles[id]?.decoy),
+    picker:
+      draft.picker !== null && board.tiles[draft.picker]?.value === null
+        ? draft.picker
+        : null,
+  });
 
 const isClassic = Schema.is(Theme.pick(["classic"]));
 
@@ -307,7 +307,9 @@ export const receive = (state: State, signal: typeof Signal.Type): State =>
         draft: keep ? keepDraft(state.draft, board) : fresh(board.tiles),
         pending: keep ? state.pending : [],
         feedback: samePhase && state.online ? state.feedback : "",
-        announcement: announce(state.board, board) || state.announcement,
+        announcement: samePhase
+          ? announce(state.board, board) || state.announcement
+          : board.phase,
       });
     },
   });

@@ -92,19 +92,16 @@ export const Landing = Html.component({
 
       return JoinCheck.match(validateJoin($.model), {
         Invalid: ({ feedback }) => $.evolve({ feedback }),
-        NeedName: ({ code }) =>
+        // Invariant: Code normalizes manual input; invitations start at naming with Join already warm.
+        NeedName: () =>
           $.evolve({
-            code,
             joining: true,
-            feedback: "",
             warmEntry: warmEntry($.model.warmEntry, "join"),
           }),
         Ready: ({ code, name }) =>
           $.evolve({
             code,
             name,
-            feedback: "",
-            warmEntry: warmEntry($.model.warmEntry, "join"),
             connecting: true,
           }).emit(Launch.Join({ code, name })),
       });

@@ -30,7 +30,7 @@
     "build": "tsc -b --force && bun dist/puzzle/catalog.js",
     "dev": "tsc -b --watch",
     "typecheck": "tsc --noEmit --tsBuildInfoFile .cache/typecheck.tsbuildinfo && tsc -p tsconfig.test.json",
-    "test": "vitest run",
+    "test": "bun ../../tools/run-vitest.ts",
     "prepack": "bun run build"
   },
   "dependencies": {
@@ -39,8 +39,11 @@
   "devDependencies": {
     "@effect/platform-bun": "catalog:effect",
     "@effect/vitest": "catalog:testing",
+    "@tanstack/oracles": "catalog:testing",
     "@types/bun": "catalog:typescript",
+    "@word-rally/test-support": "workspace:*",
     "effect": "catalog:effect",
+    "fast-check": "catalog:testing",
     "vitest": "catalog:testing"
   },
   "peerDependencies": {

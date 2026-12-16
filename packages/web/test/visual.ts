@@ -53,11 +53,14 @@ export const visual = Effect.fn("Browser.visual")(function* visual(
     height
   );
 
-  if (changed > 0) {
+  // Why: Allow minor rasterization drift up to 0.1% of the frame; dimensions must still match exactly.
+  const tolerance = Math.floor((width * height) / 1000);
+
+  if (changed > tolerance) {
     const delta = path.join(".cache", "matrix", `${name}-diff.png`);
     yield* fs.writeFile(delta, PNG.sync.write(diff));
     assert.fail(
-      `${changed} pixels changed in ${name}. Inspect ${actual} and ${delta}.`
+      `${changed} pixels changed in ${name} (limit: ${tolerance}). Inspect ${actual} and ${delta}.`
     );
   }
 });

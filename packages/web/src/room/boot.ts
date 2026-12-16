@@ -1,17 +1,17 @@
 import { Code, Nickname } from "@word-rally/core/protocol";
-import { Effect, Layer, Option, Result, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Option, Result, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 import { Socket } from "effect/socket";
-import { Query } from "effect/ui";
+import { Component, Query } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 
 import { Entry } from "#room/admission";
 import type { Preflight, RequestData } from "#room/admission";
 import { Game } from "#room/app";
 import { canResume, services } from "#room/session";
-import { browserScreen } from "#theme/browser";
+import { observeScreen } from "#theme/browser";
 import { Screen } from "#theme/surface";
 
 const storage = Layer.suspend(() =>
@@ -51,8 +51,14 @@ const launch = (
       const restore = entry ? false : yield* canResume(code);
       document.body.replaceChildren();
 
+      const screen = Layer.effectContext(
+        observeScreen(window).pipe(
+          Effect.map((value) => Context.make(Screen, value))
+        )
+      );
+
       yield* BrowserHost.mountEffect(
-        Game,
+        Component.provide(Game, [screen]),
         {
           origin,
           code,
@@ -67,7 +73,6 @@ const launch = (
       return yield* transition("pagehide");
     }).pipe(
       Effect.scoped,
-      Effect.provideService(Screen, browserScreen(window)),
       Effect.provide([
         room(origin, preflight),
         Query.layer(),

@@ -1,63 +1,32 @@
-<!-- intent-skills:start -->
+# Word Rally Agent Context
 
-## Skill Loading
+## Environment & Tooling
 
-Use the repository’s installed Intent. If it is unavailable, report the missing dependency instead of downloading a replacement. Before editing files for a substantial task:
+- Install dependencies with `bun install --frozen-lockfile`. Invoke project scripts and installed binaries from the repository root with `bun run` rather than `bun x` or hardcoded `node_modules/.bin` paths.
+- In a fresh worktree with an unchanged `bun.lock`, run `bun run worktree:warm` before builds or tests to link main-checkout `node_modules` instead of cold-installing. Remove shared links before changing dependencies.
+- Prefer installed `node_modules/effect` source and declarations over upstream examples when APIs differ. Public APIs exported by installed `effect` and `@effect/*` packages—including APIs marked unstable—are permitted by the shared TypeScript config across app code, tests, tools, and skill examples.
+- For Effect code, use [`.agents/skills/effect-ts/SKILL.md`](.agents/skills/effect-ts/SKILL.md). For testing, mutation, oracle, browser, or visual theme QA, use [`.agents/skills/testing/SKILL.md`](.agents/skills/testing/SKILL.md). For `packages/infra/.env.schema` or Varlock edits, load `bun run intent load varlock#varlock`.
+- Avoid running regexes over `packages/web/dist/theme-*.css`: inlined 400–530 KB base64 WebP data URIs trigger multi-minute backtracking hangs. Inspect source CSS under `packages/web/artwork/experiments/` instead.
 
-- Run `bun run intent list` from the workspace root to see available local skills.
-- If a listed skill matches the task, run `bun run intent load <package>#<skill>` before changing files.
-- Use the loaded `SKILL.md` guidance while making the change.
-- Monorepos: when working across packages, run the skill check from the workspace root and prefer the local skill for the package being changed.
-- Multiple matches: prefer the most specific local skill for the package or concern you are changing; load additional skills only when the task spans multiple packages or concerns.
-
-<!-- intent-skills:end -->
-
-## Before the first edit: Model / Own / Bound / Prove
-
-- **Model:** Give the domain concept an Effect Schema and derive its type.
-- **Own:** Identify the owning slice/module, its authorized writer, and the `Scope` that owns its resources.
-- **Bound:** Trace the normal entry point and use its existing capability seam for I/O, waits, and writes.
-- **Prove:** Choose the smallest check that observes the actual promise.
-
-For lifecycle, ownership, or authority edits only (skip for routine changes), record five lines in the existing plan or task:
-
-1. Ordinary entry point and its caller-visible promise.
-2. Data owner, authorized writer, and resource lifetime owner.
-3. Wait, admission, and cancellation protocol.
-4. One vulnerable sequence and the assertion that observes its outcome.
-5. Exact proof artifact: test file and case.
-
-For Effect code, read the checked-in guidance in [`.agents/skills/effect-ts/SKILL.md`](.agents/skills/effect-ts/SKILL.md). Prefer the installed Effect source and documentation over upstream examples when APIs differ.
-
-Use public APIs exported by the installed `effect` and `@effect/*` packages, including APIs marked unstable. The shared TypeScript config permits them in application code, tests, tools, and skill examples.
-
-Run `bun install --frozen-lockfile` to install dependencies. From the repository root, use `bun run` for project scripts and installed tools rather than `bun x` or hardcoded `node_modules/.bin` paths.
-
-## Fast iteration and testing
+## Verification & Completion Criteria
 
 Work from the narrowest check outward:
 
-1. **Edit loop:**
-   - Format and lint touched paths only: `bun run oxfmt <path>` and `bun run oxlint <path>`.
-   - Run one Vitest file or case: `bun run --cwd packages/core test -- test/<path> [-t "<title>"]`.
-   - When editing `tools/`, lint rules, or configs: `bun run check:tools` and `bun run test:tools`.
-2. **Pre-handoff verification:**
-   - `bun run lint` runs Ultracite formatting and Oxlint checks with `--max-warnings 0`.
-   - `bun run typecheck` checks workspace packages and `tools/` (including `oxlint.config.ts` and `oxfmt.config.ts`) with patched `@effect/tsgo`.
-   - `bun run test` runs Vitest suites on Bun with `@effect/vitest` and `test:tools` (compiler witnesses, Oxlint sentinels, doc contracts, and package artifact checks).
-   - `bun run check:effect-skill` validates `.agents/skills/effect-ts/` links, installed Effect APIs, isolated TypeScript examples, and executable `ts test` fences.
-   - `bun run check` runs `lint`, `typecheck`, `test`, and `check:effect-skill`.
+- Format/lint touched files: `bun run oxfmt <path>` and `bun run oxlint <path>`.
+- Run a single Vitest file or case: `bun run --cwd packages/core test -- test/<path> [-t "<title>"]` (substitute package name as needed).
+- Tooling/lint/config changes: `bun run check:tools` and `bun run test:tools`.
+- Standard completion gate: `bun run check` (`lint`, `typecheck`, `check:tools`, `check:effect-skill`, `test`, and `test:tools`).
+- Additional behavioral checks: `ORACLE_SEED=42 bun run test:oracles`, `bun run oracle:gaps:changed` (committed diff against `origin/main...HEAD`; pass `--base <ref>` for another base), and `bun run test:ui:bombadil` (disposable local room stack).
 
-Reusable Effect test utilities live under `packages/core/test/support/` (`logs.ts`, `sync.ts`, `memory-fs.ts`, `env.ts`, `schema-coverage.ts`).
+**Zero-diagnostic invariant:** Lint, formatting, typecheck, builds, and tests exit `0` with zero errors, warnings, hints, Vitest stderr, skipped tests, or unexpected Effect `Warn`/`Error`/`Fatal` logs. `ignoreEffectSuggestionsInTscExitCode: false` causes Effect language-service suggestions to fail `tsc`. Capture intentional logged warnings via `createLogCapture` / `expectWarnings` from `@word-rally/test-support/logs`. Fix causes rather than silencing diagnostics with disable comments, ignores, or relaxed configs.
 
-### Fast visual iteration
+Shared test utilities for every package live in `@word-rally/test-support/{logs,sync,memory-fs,env,schema-coverage}`.
 
-- In a fresh worktree, run `bun run worktree:warm` before builds or tests. With an unchanged `bun.lock`, it links the main checkout’s installed dependencies instead of doing a cold install. Remove shared links before installing dependency changes.
-- Use the shared Edge QA CLI, `bun run qa:themes --themes <ids|changed|all> --strict`, instead of writing a custom Playwright harness.
-- Refresh simulation videos for review theater with `bun run record:themes --themes <ids|changed|all> --out <dir>`.
-- **Never run regexes over `packages/web/dist/theme-*.css`.** The inlined base64 WebP data URIs are 400–530 KB and can hang searches for minutes. Inspect source CSS under `packages/web/artwork/experiments/` instead.
-- Keep Turbo’s cache warm between rounds. Reserve `TURBO_FORCE=true` for final pre-deploy verification.
+## Oracle-Owned Code (`@tanstack/oracles`)
 
-## Every diagnostic is a failure
+Use the `.agents/skills/oracles-*` skills (`oracles-explore`, `oracles-design`, `oracles-review`, `oracles-evaluate-review`) when working on oracle files (`packages/*/test/**/*.oracle.ts`) or oracle-owned `src/` files. Repo-specific constraints:
 
-Lint, formatting, type checking, builds, and tests must exit `0` and print no errors, warnings, hints, notices, or informational diagnostics. That includes Effect language-service diagnostics at every severity: `ignoreEffectSuggestionsInTscExitCode: false` makes suggestions fail `tsc`, too. A test that deliberately triggers a logged warning captures it and asserts it (`createLogCapture` / `expectWarnings` in `packages/core/test/support/logs.ts`). Never silence a diagnostic with a disable comment, an ignore entry, or a relaxed config: fix its cause.
+- Work oracle-first: reproduce confirmed bugs as a failing law/history on unchanged production before fixing production; propose new or changed laws for maintainer approval before adopting them.
+- Judge oracle work through the gap check—`bun run oracle:gaps --package packages/<pkg> --config vitest.oracle.config.ts --source <src/file.ts> --seed <n>`—run in the background to a unique non-`/tmp` log path through `oracle-gaps: done` (stop only by recorded PID).
+- Lint oracle files with `bun run lint` / `bun run oxlint` and typecheck with `bun run typecheck` (this repo uses TypeScript 7 + Oxlint rather than ESLint, and Vitest strips types without checking them).
+- Production `src/` files cannot use `process.env.NODE_ENV` state probes (`anti-slop/no-dev-env-branch`, `processEnvInEffect`); use `reached(...)` or `observe("reach", ...)` instead.

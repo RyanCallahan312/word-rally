@@ -19,12 +19,22 @@ export class WrongRoom extends Schema.TaggedError<
   override readonly message = "Rivet did not return the requested room.";
 }
 
-export const probeRoom = Effect.fn("GameRoom.probe")(function* probeRoom(
+const lookupInfo = Effect.fnUntraced(function* lookupInfo(
+  actor: typeof GameRoom,
   connection: typeof RoomConnection.Type,
   code: string
 ) {
-  const rooms = yield* connect(GameRoom, connection);
-  const reply = yield* rooms.getByName(code).info();
+  const rooms = yield* connect(actor, connection);
+
+  return yield* rooms.getByName(code).info();
+});
+
+export const probeRoom = Effect.fn("GameRoom.probe")(function* probeRoom(
+  connection: typeof RoomConnection.Type,
+  code: string,
+  lookup: typeof lookupInfo = lookupInfo
+) {
+  const reply = yield* lookup(GameRoom, connection, code);
 
   const info = yield* Schema.decodeEffect(RoomInfo)(reply).pipe(
     Effect.mapError((cause) => new WrongRoom({ cause: Redacted.make(cause) }))

@@ -1,5 +1,5 @@
 import { difficulty, levels } from "@word-rally/core/puzzle";
-import { Array as Arr, Option, Schema, pipe } from "effect";
+import { Array as Arr, Option, Schema, SchemaGetter, pipe } from "effect";
 import { CliError } from "effect/cli";
 
 export const NonNegativeInt = Schema.Int.check(
@@ -39,7 +39,7 @@ export const LevelPlan = Schema.Struct({
 
 export type LevelPlanData = typeof LevelPlan.Type;
 
-export const CandidateSpec = Schema.Struct({
+const CandidateFields = Schema.Struct({
   id: Schema.NonEmptyString,
   level: LevelNumber,
   root: RootWord,
@@ -83,7 +83,57 @@ export const CandidateSpec = Schema.Struct({
   )
 );
 
-export type CandidateSpecData = typeof CandidateSpec.Type;
+export type CandidateSpecData = typeof CandidateFields.Type;
+
+/** Native arbitrary derivation reads toCodecArbitrary on declarations only.
+ * Keep the checked struct as the wire codec so decoding retains field errors. */
+const CandidateValue = Schema.declare(Schema.is(CandidateFields), {
+  toCodecArbitrary: () =>
+    Schema.link<CandidateSpecData>()(
+      Schema.Struct({
+        level: LevelNumber,
+        stem: Schema.Literals(["PLANET", "STREAM"]),
+        rootRank: NonNegativeInt,
+        includeExtras: Schema.Boolean,
+      }),
+      {
+        encode: SchemaGetter.forbiddenEncoding,
+        decode: SchemaGetter.transform(
+          ({ level, stem, rootRank, includeExtras }) => {
+            const words = {
+              PLANET: "PLAN PLANE LATE LANE NEAT LEAN PANE PET",
+              STREAM: "TEAM STEAM STAR REST MAST MEAT SEAT MAT",
+            }[stem].split(" ");
+
+            const root = level >= 4 ? `${stem}S` : stem;
+            const rule = Option.getOrThrow(difficulty(level));
+            const decoys = "XZ".slice(0, rule.maxDecoys);
+            const answers = [root, ...words.slice(0, 7)];
+
+            const candidate = {
+              id: `L${String(level)}-${root}`,
+              level,
+              root,
+              decoys,
+              rootRank,
+              rack: root + decoys,
+              hidden: [0, root.length - 1].slice(0, rule.hidden),
+              answers,
+              totalSubWords: answers.length + Number(includeExtras),
+            };
+
+            return includeExtras
+              ? { ...candidate, extras: words.slice(7) }
+              : candidate;
+          }
+        ),
+      }
+    ),
+});
+
+export const CandidateSpec = CandidateFields.pipe(
+  Schema.decodeTo(CandidateValue)
+);
 
 export const KeepVerdict = Schema.Struct({
   status: Schema.tag("keep"),

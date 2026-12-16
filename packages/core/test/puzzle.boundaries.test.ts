@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Option, Result, Schema, SchemaIssue, Struct } from "effect";
+import { Effect, Option, Result, Schema, SchemaIssue, Struct } from "effect";
+import { TestSchema } from "effect/testing";
 
 import {
   Difficulty,
@@ -17,6 +18,21 @@ import {
 
 const isSchemaFailure = Schema.is(
   Schema.Struct({ cause: Schema.declare(SchemaIssue.isIssue) })
+);
+
+it.effect(
+  "generates physical pieces and rejects a missing visibility flag",
+  () =>
+    Effect.gen(function* pieceCodec() {
+      const piece = new TestSchema.Asserts(Piece);
+      piece.arbitrary().verifyGeneration({ seed: 537, runs: 50 });
+      yield* piece
+        .decoding()
+        .failEffect(
+          { face: "A", decoy: false },
+          'Missing key\n  at ["hidden"]'
+        );
+    })
 );
 
 it("requires a physical tile's face and both visibility flags on restore", () => {
@@ -281,7 +297,14 @@ it("accepts six through sixteen distinct uppercase board answers plus disjoint p
     assert.ok(!Schema.is(RoundPuzzle)({ ...rack, answers }), answers.join(" "));
   }
 
-  for (const extras of [["ANT"], ["AXE"], ["EEL"], ["APE", "APE"]]) {
+  for (const extras of [
+    ["AT"],
+    ["ape"],
+    ["ANT"],
+    ["AXE"],
+    ["EEL"],
+    ["APE", "APE"],
+  ]) {
     assert.ok(
       !Schema.is(RoundPuzzle)({ ...withExtras, extras }),
       extras.join(" ")

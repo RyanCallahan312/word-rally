@@ -10,8 +10,23 @@ export default defineConfig({
   env: core.env,
   extends: [core, rules, strictRules, effectStrict, starterRules],
   ignorePatterns: [...core.ignorePatterns, ".agents/**", ".claude/**"],
-  jsPlugins: ["@typeonce/oxlint-plugin-effect-machine"],
+  jsPlugins: [
+    "@typeonce/oxlint-plugin-effect-machine",
+    "./tools/oxlint-package-tests.ts",
+  ],
   overrides: [
+    {
+      files: ["packages/*/test/**/*.test.ts", "packages/*/test/**/*.oracle.ts"],
+      rules: { "package-tests/no-vitest-patching": "error" },
+    },
+    {
+      files: ["packages/*/test/**/*.test.ts"],
+      rules: {
+        "package-tests/no-manual-runner": "error",
+        "package-tests/no-redundant-scope": "error",
+        "package-tests/require-property-seed": "error",
+      },
+    },
     {
       files: ["**/src/**/*.{ts,tsx,mts,cts}"],
       rules: {

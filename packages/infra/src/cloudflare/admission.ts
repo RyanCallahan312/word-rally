@@ -40,8 +40,15 @@ type Settings = typeof Bindings.Type;
 
 const relay = Schema.is(Bindings.fields.TRANSPORT.pick(["relay"]));
 
-export const rooms = (env: Settings) =>
-  namespaceAt<GameRoom>(env.RIVET_ACTOR, {
+export type AdmissionRuntime = typeof live;
+
+export const live = {
+  namespace: namespaceAt<GameRoom>,
+  services: Layer.merge(FetchHttpClient.layer, SecureRandom.layerWebCrypto),
+};
+
+export const rooms = (env: Settings, runtime: AdmissionRuntime = live) =>
+  runtime.namespace(env.RIVET_ACTOR, {
     endpoint: env.RIVET_ENDPOINT,
     namespace: env.RIVET_NAMESPACE,
     pool: env.RIVET_POOL,
@@ -158,9 +165,12 @@ const headers = { "cache-control": "no-store" };
 const denied = (error: FailureData, status = 400) =>
   HttpServerResponse.jsonUnsafe(error, { headers, status });
 
+export const unavailable = () => denied("Try again", 503);
+
 const reserve = Effect.fn("Admission.reserve")(function* reserve(
   env: Settings,
   request: AdmissionData,
+  namespace: ReturnType<typeof rooms>,
   requested?: typeof Code.Type
 ) {
   const broker = yield* proof(env.RIVET_TOKEN);
@@ -178,7 +188,7 @@ const reserve = Effect.fn("Admission.reserve")(function* reserve(
       return denied("Unknown room", 404);
     }
 
-    const raw = yield* rooms(env).getByName(code).admit(broker, request);
+    const raw = yield* namespace.getByName(code).admit(broker, request);
 
     const grant = yield* Schema.decodeEffect(Schema.Union([Grant, Failure]))(
       raw
@@ -195,38 +205,42 @@ const reserve = Effect.fn("Admission.reserve")(function* reserve(
     const id = existing ?? (yield* resolve(env, code));
 
     if (!id || code !== grant.code) {
-      return denied("Try again", 503);
+      return unavailable();
     }
 
     const connection = yield* connect(env, grant, id);
 
-    return HttpServerResponse.jsonUnsafe(connection, { headers, status: 200 });
+    return HttpServerResponse.jsonUnsafe(connection, { headers });
   }
 
-  return denied("Try again", 503);
+  return unavailable();
 });
 
 const route =
   /^\/api\/rooms(?:\/(?<code>[A-Z]{4})\/(?<action>admissions|socket))?$/u;
 
 const json = Schema.fromJsonString(Admission);
+const maxBodyBytes = 1024;
+
+const isJson = (contentType = "") => {
+  const [media = ""] = contentType.split(";", 1);
+
+  return media.trim().toLowerCase() === "application/json";
+};
+
+const get = Schema.is(Schema.Literal("GET"));
 const post = Schema.is(Schema.Literal("POST"));
 const socket = Schema.is(Schema.Literal("socket"));
 const upgrade = Schema.is(Schema.Literal("websocket"));
-
-const services = Layer.mergeAll(
-  FetchHttpClient.layer,
-  Digest.layerWebCrypto,
-  SecureRandom.layerWebCrypto
-);
 
 export const handle = Effect.fn("Admission.handle")(
   function* handle(
     req: HttpServerRequest.HttpServerRequest,
     env: Settings,
-    origin: string
+    origin: string,
+    runtime: AdmissionRuntime = live
   ) {
-    const match = route.exec(req.url);
+    const match = route.exec(req.url)?.groups;
 
     if (!match) {
       return HttpServerResponse.empty({ status: 404 });
@@ -236,10 +250,12 @@ export const handle = Effect.fn("Admission.handle")(
       return denied("Unauthorized", 403);
     }
 
-    const code = match.groups?.["code"];
+    const { code, action } = match;
+    const namespace = rooms(env, runtime);
 
-    if (socket(match.groups?.["action"])) {
+    if (socket(action)) {
       if (
+        !get(req.method) ||
         !relay(env.TRANSPORT) ||
         !Schema.is(Code)(code) ||
         !upgrade(req.headers["upgrade"]?.toLowerCase())
@@ -256,7 +272,7 @@ export const handle = Effect.fn("Admission.handle")(
         headers: Headers.fromInput({ upgrade: "websocket" }),
       });
 
-      return yield* rooms(env)
+      return yield* namespace
         .getByName(code)
         .fetch(clean)
         .pipe(Effect.provide(RuntimeContext.phantom));
@@ -264,36 +280,43 @@ export const handle = Effect.fn("Admission.handle")(
 
     if (
       !post(req.method) ||
-      !req.headers["content-type"]?.startsWith("application/json") ||
-      Number(req.headers["content-length"]) > 1024
+      !isJson(req.headers["content-type"]) ||
+      Number(req.headers["content-length"]) > maxBodyBytes
     ) {
       return denied("Invalid input");
     }
 
-    const text = yield* req.text;
-    const parsed = Schema.decodeResult(json)(text);
+    const body = yield* req.arrayBuffer;
 
-    if (text.length > 1024 || Result.isFailure(parsed)) {
+    if (body.byteLength > maxBodyBytes) {
+      return denied("Invalid input");
+    }
+
+    const parsed = Schema.decodeResult(json)(new TextDecoder().decode(body));
+
+    if (Result.isFailure(parsed)) {
       return denied("Invalid input");
     }
 
     const request = parsed.success;
 
     if (Admission.guards.Create(request)) {
-      return code ? denied("Invalid input") : yield* reserve(env, request);
+      return code
+        ? denied("Invalid input")
+        : yield* reserve(env, request, namespace);
     }
 
     return Schema.is(Code)(code)
-      ? yield* reserve(env, request, code)
+      ? yield* reserve(env, request, namespace, code)
       : denied("Invalid input");
   },
-  (task) =>
+  (task, _req, _env, _origin, runtime = live) =>
     task.pipe(
-      Effect.provide(services),
+      Effect.provide([runtime.services, Digest.layerWebCrypto]),
       // Compat: Workers support manual redirects. Reject any non-2xx response before decoding.
       Effect.provideService(FetchHttpClient.RequestInit, {
         redirect: "manual",
       }),
-      Effect.orElseSucceed(() => denied("Try again", 503))
+      Effect.orElseSucceed(unavailable)
     )
 );

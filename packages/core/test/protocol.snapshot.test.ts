@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
 import { DateTime, Effect, Option, Schema, Struct } from "effect";
+import { TestSchema } from "effect/testing";
 import { expect } from "vitest";
 
 import { decide, lobby, receipt, snapshot } from "../src/game/campaign.ts";
@@ -15,6 +16,22 @@ import type { MessageData } from "../src/protocol/wire.ts";
 import { make } from "../src/puzzle/rack.ts";
 
 const deck = [make(2, "ORANGES", "", [0], "AGE EAR GAS RAN SON ORANGES")];
+
+it.effect("round-trips generated v1 commands through their JSON codec", () =>
+  new TestSchema.Asserts(commandJson).verifyRoundTripEffect({
+    seed: 741,
+    runs: 50,
+  })
+);
+
+it.effect(
+  "round-trips generated v1 snapshots and receipts through the message codec",
+  () =>
+    new TestSchema.Asserts(messageJson).verifyRoundTripEffect({
+      seed: 742,
+      runs: 50,
+    })
+);
 
 // Inspect the exact public JSON, including any extra fields, before decoding.
 const capture = Effect.fnUntraced(function* capture(message: MessageData) {

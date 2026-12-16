@@ -148,7 +148,8 @@ export const connection = (
             ],
             on: {
               Offline: {
-                guard: ({ state }) => leaving(state.action),
+                guard: ({ state, event }) =>
+                  event.retryable && leaving(state.action),
                 target: "Ended",
                 data: unconfirmed,
               },

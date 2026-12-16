@@ -200,7 +200,6 @@ export const play: (
     const denied = (outcome: OutcomeData) =>
       Receipt.make({
         id: command.id,
-        version: 1,
         revision: room.revision,
         outcome,
         points: 0,
@@ -230,7 +229,8 @@ export const play: (
       member.player === null &&
       Command.guards.StartCampaign(command) &&
       room.game.campaign === command.campaign &&
-      Game.GameState.guards.Lobby(room.game)
+      Game.GameState.guards.Lobby(room.game) &&
+      room.game.players.some((player) => player.online)
         ? yield* deal
         : [];
 

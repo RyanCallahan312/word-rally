@@ -20,8 +20,10 @@ import type {
 import {
   Config,
   DateTime,
+  Deferred,
   Effect,
   Equal,
+  Exit,
   HashSet,
   Layer,
   Ref,
@@ -65,11 +67,20 @@ const admission = (
   ticket: string
 ) => ({ request, credential, ticket });
 
-const first = (socket: string, digest: string) => ({ socket, digest });
-const input = (socket: string, command: CommandData) => ({ socket, command });
+const first = (sender: Peer, socket: string, digest: string) => ({
+  sender,
+  socket,
+  digest,
+});
+
+const input = (sender: Peer, socket: string, command: CommandData) => ({
+  sender,
+  socket,
+  command,
+});
 
 type Operation =
-  | ReturnType<typeof admission>
+  | (ReturnType<typeof admission> & { readonly sender?: never })
   | ReturnType<typeof first>
   | ReturnType<typeof input>
   | undefined;
@@ -124,10 +135,6 @@ const apply = Effect.fnUntraced(function* apply(
 
   if ("request" in operation) {
     return yield* initialize(operation, room, now, code);
-  }
-
-  if (expired(room.game)) {
-    return answered(room, "Expired");
   }
 
   if ("digest" in operation) {
@@ -206,12 +213,22 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
   const attached = yield* Ref.make(HashSet.empty<string>());
 
   const commit = Effect.fnUntraced(
-    function* commit(operation: Operation, sender: Peer | undefined) {
+    function* commit(operation: Operation, closing?: Peer) {
       if (!Schema.is(Code)(name)) {
         return "Invalid input" as const;
       }
 
       const code = name;
+
+      // Why: Changing attachments before taking the lock would invalidate earlier queued frames.
+      if (closing) {
+        const closed = socketId(closing);
+        yield* Ref.update(
+          attached,
+          HashSet.filter((id) => id !== closed)
+        );
+      }
+
       const peers = yield* sockets;
 
       const live = [
@@ -286,19 +303,26 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
       // Invariant: Rivet must roll back a failed plan before any reply or broadcast.
       const result = yield* storage.transaction(write).pipe(Effect.orDie);
 
+      const sender = operation?.sender;
+
       if (sender && Schema.is(Receipt)(result.reply)) {
         yield* sender.send(yield* encode(result.reply).pipe(Effect.orDie));
       }
 
-      if (sender && operation && "digest" in operation && !result.reply) {
-        sender.serializeAttachment(operation.socket);
+      if (operation && "digest" in operation && !result.reply) {
+        operation.sender.serializeAttachment(operation.socket);
         yield* Ref.update(attached, HashSet.add(operation.socket));
       }
+
+      let recipients = peers;
 
       if (sender && Schema.is(Failure)(result.reply)) {
         yield* Schema.is(Schema.Literal("Too many attempts"))(result.reply)
           ? sender.close(1013, "Too many commands")
           : sender.close(4003, "Admission denied");
+
+        // Why: The registry snapshot predates the close, including on idle expiry.
+        recipients = peers.filter((peer) => peer !== sender);
       }
 
       if ("room" in result) {
@@ -309,7 +333,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
           )
         );
         yield* push(
-          peers,
+          recipients,
           result.room,
           result.now,
           result.changed,
@@ -343,8 +367,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
       : yield* random.uuidV4();
 
     const reply = yield* commit(
-      admission(request.success, credential, yield* random.uuidV4()),
-      undefined
+      admission(request.success, credential, yield* random.uuidV4())
     );
 
     return Schema.is(Grant)(reply) || Schema.is(Failure)(reply)
@@ -357,7 +380,9 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
     data: string | Uint8Array
   ) {
     if (!Schema.is(Schema.String)(data) || data.length > 1024) {
-      return yield* socket.close(1009);
+      yield* socket.close(1009);
+
+      return;
     }
 
     const id = socketId(socket);
@@ -366,36 +391,36 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
       const parsed = Schema.decodeResult(commandJson)(data);
 
       if (Result.isFailure(parsed)) {
-        return yield* socket.close(1008);
+        yield* socket.close(1008);
+
+        return;
       }
 
-      yield* commit(input(id, parsed.success), socket);
+      yield* commit(input(socket, id, parsed.success));
     } else {
       const parsed = Schema.decodeResult(admitJson)(data);
 
       if (Result.isFailure(parsed)) {
-        return yield* socket.close(4003);
+        yield* socket.close(4003);
+
+        return;
       }
 
       const random = yield* SecureRandom.SecureRandom;
       yield* commit(
-        first(yield* random.uuidV4(), yield* hash(parsed.success.ticket)),
-        socket
+        first(
+          socket,
+          yield* random.uuidV4(),
+          yield* hash(parsed.success.ticket)
+        )
       );
     }
   }, Effect.provide(cryptoLayer));
 
-  const refresh = () => commit(undefined, undefined).pipe(Effect.asVoid);
+  const refresh = () => commit(undefined).pipe(Effect.asVoid);
 
-  const webSocketClose = Effect.fnUntraced(function* close(socket: Peer) {
-    const id = socketId(socket);
-
-    if (id) {
-      yield* Ref.update(attached, HashSet.remove(id));
-    }
-
-    yield* refresh();
-  });
+  const webSocketClose = (socket: Peer) =>
+    commit(undefined, socket).pipe(Effect.asVoid);
 
   return {
     admit,
@@ -415,6 +440,12 @@ export const actor = Effect.gen(function* actor() {
     state.getWebSockets()
   );
 
+  // Invariant: A timeout cannot close a socket midway through its admission transaction.
+  const pending = new WeakMap<
+    Peer,
+    (task: Effect.Effect<void>) => Effect.Effect<true | undefined>
+  >();
+
   const fetch = Effect.gen(function* upgrade() {
     const request = yield* HttpServerRequest.HttpServerRequest;
 
@@ -428,18 +459,72 @@ export const actor = Effect.gen(function* actor() {
     }
 
     const [response, socket] = yield* Rivet.upgrade();
+    const done = yield* Deferred.make<undefined>();
+    const lock = yield* Semaphore.make(1);
+
+    const settle = (task: Effect.Effect<void>) =>
+      lock.withPermit(
+        Effect.gen(function* settleAdmission() {
+          if (!pending.has(socket)) {
+            return;
+          }
+
+          // Invariant: Once published, the attachment survives interrupted board delivery.
+          yield* task.pipe(
+            Effect.onExit((exit) =>
+              Effect.gen(function* retireDeadline() {
+                if (Exit.isSuccess(exit) || socketId(socket)) {
+                  pending.delete(socket);
+                  yield* Deferred.succeed(done, undefined);
+                }
+              })
+            )
+          );
+
+          return true as const;
+        })
+      );
+
+    pending.set(socket, settle);
     yield* state.waitUntil(
-      Effect.sleep("5 seconds").pipe(
-        Effect.andThen(() =>
-          socketId(socket)
-            ? Effect.void
-            : socket.close(4003, "Admission timeout")
-        )
+      Deferred.await(done).pipe(
+        Effect.timeoutOrElse({
+          duration: "5 seconds",
+          orElse: () => settle(socket.close(4003, "Admission timeout")),
+        })
       )
     );
 
     return response;
   });
 
-  return { ...handlers, fetch };
+  const webSocketMessage = Effect.fnUntraced(function* onMessage(
+    socket: Peer,
+    data: string | Uint8Array
+  ) {
+    const task = handlers.webSocketMessage(socket, data);
+
+    const settle = pending.get(socket);
+
+    if (settle && (yield* settle(task))) {
+      return;
+    }
+
+    // Why: A pipelined frame may have waited behind the successful ticket.
+    if (socketId(socket)) {
+      yield* task;
+    }
+  });
+
+  const webSocketClose = Effect.fnUntraced(function* onClose(socket: Peer) {
+    const settle = pending.get(socket);
+
+    if (settle) {
+      yield* settle(Effect.void);
+    }
+
+    yield* handlers.webSocketClose(socket);
+  });
+
+  return { ...handlers, fetch, webSocketMessage, webSocketClose };
 }).pipe(Effect.withSpan("Rooms.actor"));

@@ -11,10 +11,14 @@ Offline puzzle generator and LLM quality-review compiler for Word Rally.
    - Writes `data/candidates.json` (including reserve candidates so review drops backfill cleanly).
 
 2. **One-time offline LLM quality pass** (`bun run --cwd packages/puzzle-compiler prompts`):
-   - Splits `data/candidates.json` into token-efficient review batches under `data/prompts/`.
+   - Splits `data/candidates.json` into token-efficient review batches under `data/prompts/`. After writing all current batches, removes obsolete numbered `batch-NN.md` files.
    - Review verdicts (`keep`, `drop`, or `trim` with `removeWords`) are stored in `data/reviews.json`.
 
 3. **Compile verified catalog** (`bun run compile:puzzles`):
    - Decodes `data/candidates.json` and `data/reviews.json` with Effect Schema.
    - Applies verdicts, re-validates every puzzle against `@word-rally/core/puzzle` and the `>= 8` 4+ letter answer invariant, and emits `packages/core/src/puzzle/catalog.ts`.
    - Use `--strict-review` to require every emitted puzzle to be explicitly approved (`keep` or `trim`) in `data/reviews.json`.
+
+## Reusing candidates
+
+`prompts`, `stats`, and `compile` use the saved candidate pool so a review always refers to the same puzzles. If the manifest is missing, they generate it with `--seed`, `--reserve`, and `--per-level`. To replace an existing pool, run `candidates` with those options and review the new batches. On an existing pool, `--per-level` still sets the selection quota for `stats` and `compile`.

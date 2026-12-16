@@ -6,24 +6,18 @@ import path from "node:path";
 import { describe, test } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
-import { validateVitest } from "./test-tools.ts";
+import { validateVitest } from "./run-vitest.ts";
 
 const report = (passed: number, total: number) =>
   JSON.stringify({
     success: true,
+    reporter: "StrictReporter",
     numPassedTests: passed,
     numTotalTests: total,
   });
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const oxlintConfig = path.join(repoRoot, "oxlint.config.ts");
-
-const oxlintBinary = path.join(
-  repoRoot,
-  process.platform === "win32"
-    ? "node_modules/.bin/oxlint.exe"
-    : "node_modules/.bin/oxlint"
-);
 
 const OxlintOutputSchema = Schema.fromJsonString(
   Schema.Struct({
@@ -51,14 +45,15 @@ const runOxlintFixture = (
 ): SentinelOutcome => {
   const target = path.join(repoRoot, relativePath);
   const directory = path.dirname(target);
-  const existed = false;
   mkdirSync(directory, { recursive: true });
   writeFileSync(target, content);
 
   try {
     const result = spawnSync(
-      oxlintBinary,
+      "bun",
       [
+        "run",
+        "oxlint",
         "--config",
         oxlintConfig,
         "--format",
@@ -87,9 +82,7 @@ const runOxlintFixture = (
       stderr: result.stderr,
     };
   } finally {
-    if (!existed) {
-      rmSync(target, { force: true });
-    }
+    rmSync(target, { force: true });
   }
 };
 
@@ -254,6 +247,213 @@ describe("oxlint sentinel rules", () => {
           ),
           outcome.diagnostics.join(", ")
         );
+      }
+    );
+  });
+
+  test("rejects Vitest patching only in package tests and oracles", () => {
+    const violations = [
+      'vi.stubGlobal("fetch", fake);',
+      'vi.stubEnv("MODE", "test");',
+      'vi.spyOn(service, "read");',
+    ].join("\n\n");
+
+    for (const file of ["bad.test.ts", "bad.oracle.ts"]) {
+      withTempPackageFixture(
+        "packages/core/test",
+        file,
+        violations,
+        (outcome) => {
+          assert.notEqual(outcome.code, 0);
+          assert.deepEqual(
+            outcome.diagnostics,
+            Array.from({ length: 3 }, () => "package-tests(no-vitest-patching)")
+          );
+        }
+      );
+    }
+
+    for (const [directory, file] of [
+      ["packages/core/test", "helper.ts"],
+      ["tools", "outside.test.ts"],
+    ] as const) {
+      withTempPackageFixture(directory, file, violations, (outcome) => {
+        assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
+      });
+    }
+  });
+
+  test("rejects manual runners, redundant scopes and missing arbitrary seeds in package tests", () => {
+    const violations = [
+      "Effect.runPromise(program);",
+      "Effect.runSync(program);",
+      'it.effect("direct", () => Effect.scoped(program));',
+      'it.live("method", () => program.pipe(Effect.scoped));',
+      'it.effect("block", () => { setup();\n\nreturn pipe(program, Effect.scoped); });',
+      'it.prop("missing", inputs, check);',
+      'it.effect.prop("runs only", inputs, check, { arbitrary: { runs: 5 } });',
+      'it.prop("wrong level", inputs, check, { seed: 1 });',
+    ].join("\n\n");
+
+    withTempPackageFixture(
+      "packages/core/test",
+      "bad.test.ts",
+      violations,
+      (outcome) => {
+        assert.equal(outcome.files, 1);
+        assert.notEqual(outcome.code, 0);
+        assert.deepEqual(outcome.diagnostics, [
+          "package-tests(no-manual-runner)",
+          "package-tests(no-manual-runner)",
+          "package-tests(no-redundant-scope)",
+          "package-tests(no-redundant-scope)",
+          "package-tests(no-redundant-scope)",
+          "package-tests(require-property-seed)",
+          "package-tests(require-property-seed)",
+          "package-tests(require-property-seed)",
+        ]);
+      }
+    );
+
+    for (const [directory, file] of [
+      ["packages/core/test", "helper.ts"],
+      ["packages/infra/test", "case.oracle.ts"],
+      ["tools", "outside.test.ts"],
+    ] as const) {
+      withTempPackageFixture(directory, file, violations, (outcome) => {
+        assert.equal(outcome.files, 1);
+        assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
+      });
+    }
+  });
+
+  test("checks runner aliases and static template keys", () => {
+    const source = [
+      'import { runFork as fork } from "effect";',
+      'import { runPromiseExit as run } from "effect/Effect";',
+      "fork(program);",
+      "run(program);",
+      "Effect[`runPromiseExit`](program);",
+      "Effect.runFork(program);",
+    ].join("\n\n");
+
+    withTempPackageFixture(
+      "packages/core/test",
+      "runner.test.ts",
+      source,
+      (outcome) => {
+        assert.deepEqual(
+          outcome.diagnostics,
+          Array.from({ length: 4 }, () => "package-tests(no-manual-runner)")
+        );
+      }
+    );
+  });
+
+  test("checks scoped registrations and returns without crossing callback boundaries", () => {
+    const cases = [
+      'test.effect.each(inputs)("each", () => Effect.scopedWith(check));',
+      'it.effect("chained", () => Effect.scoped(program).pipe(transform));',
+      'it.effect("chained stages", () => program.pipe(Effect.scoped, transform).pipe(again));',
+      'test.live.only("only", () => program.pipe(Effect.scoped, Effect.forkChild));',
+      'it.effect.skip("skip", () => pipe(program, Effect.scoped, transform));',
+      'effect.fails("fails", () => { if (enabled) { return Effect.scoped(program); }\n\nreturn program; });',
+      'live("try", () => { try { return Effect.scoped(program); } finally { cleanup(); } });',
+      'it.live.prop("prop", inputs, () => Effect.scoped(program), options);',
+      'test.effect.prop("prop", inputs, () => Effect.scoped(program), options);',
+    ];
+
+    withTempPackageFixture(
+      "packages/core/test",
+      "scope.test.ts",
+      cases.join("\n\n"),
+      (outcome) => {
+        assert.deepEqual(
+          outcome.diagnostics,
+          cases.map(() => "package-tests(no-redundant-scope)")
+        );
+      }
+    );
+  });
+
+  test("checks property registrations and the imported checkProperty helper", () => {
+    const cases = [
+      'test.prop("missing", inputs, check);',
+      'test.effect.prop("missing", inputs, check);',
+      'it.live.prop("missing", inputs, check);',
+      'test.live.prop("missing", inputs, check);',
+      'prop("missing", inputs, check, { arbitrary: { seed: undefined } });',
+      'effect.prop("missing", inputs, check, { arbitrary: { seed: void 0 } });',
+      "verify(inputs, check);",
+      "verify(inputs, check, { seed: undefined });",
+    ];
+
+    const source = [
+      'import { checkProperty as verify } from "@word-rally/test-support/schema-coverage";',
+      "verify(inputs, check, { seed: 0 });",
+      ...cases,
+    ].join("\n\n");
+
+    withTempPackageFixture(
+      "packages/core/test",
+      "seed.test.ts",
+      source,
+      (outcome) => {
+        assert.deepEqual(outcome.diagnostics, [
+          "eslint(no-void)",
+          ...cases.map(() => "package-tests(require-property-seed)"),
+        ]);
+      }
+    );
+  });
+
+  test("checks patching via aliases, destructuring and static template keys", () => {
+    const source = [
+      'import { vi as mocks } from "vitest";',
+      "const { mock: patch } = mocks;",
+      'patch("module");',
+      'mocks[`doMock`]("module");',
+      "mocks.useFakeTimers();",
+      "mocks.setSystemTime(0);",
+    ].join("\n\n");
+
+    withTempPackageFixture(
+      "packages/core/test",
+      "patch.test.ts",
+      source,
+      (outcome) => {
+        assert.deepEqual(
+          outcome.diagnostics,
+          Array.from({ length: 4 }, () => "package-tests(no-vitest-patching)")
+        );
+      }
+    );
+  });
+
+  test("allows seeded properties and unrelated methods in package tests", () => {
+    withTempPackageFixture(
+      "packages/web/test",
+      "clean.test.ts",
+      [
+        'it.prop("pure", inputs, check, { arbitrary: { seed: "pure" } });',
+        'it.effect.prop("effect", inputs, check, { arbitrary: { seed: 0 } });',
+        "other.prop(inputs);",
+        "other.runPromise(program);",
+        "Effect.runSyncExit(program);",
+        'it.effect("nested", () => Effect.flatMap(Effect.scoped(program), check));',
+        'it.prop("spread", inputs, check, { ...options });',
+        'test.live.prop("ref", inputs, check, options);',
+        'effect.prop("ref", inputs, check, { arbitrary });',
+        'prop("spread", inputs, check, { arbitrary: { ...options } });',
+        'it.live("child", () => Effect.gen(function* child() { return yield* Effect.scoped(program); }));',
+        "checkProperty(inputs, check);",
+        'other.effect("unrelated", () => Effect.scoped(program));',
+        'other.spyOn(service, "read");',
+        "vi.fn();",
+      ].join("\n\n"),
+      (outcome) => {
+        assert.equal(outcome.files, 1);
+        assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
       }
     );
   });

@@ -21,37 +21,46 @@ export const selectLan = (
   override?: string
 ) => {
   const candidates = Object.entries(interfaces).flatMap(([name, group]) =>
-    (group ?? []).filter(
-      (info) =>
-        !info.internal &&
-        Schema.is(Schema.Literal("IPv4"))(info.family) &&
-        privateAddress.test(info.address) &&
-        (override ? override === info.address : !virtual.test(name))
-    )
+    (group ?? [])
+      .filter(
+        (info) =>
+          !info.internal &&
+          Schema.is(Schema.Literal("IPv4"))(info.family) &&
+          privateAddress.test(info.address) &&
+          (override ? override === info.address : !virtual.test(name))
+      )
+      .map((info) => info.address)
   );
 
-  return candidates.length === 1 ? candidates[0]?.address : undefined;
+  return candidates.length === 1 ? candidates[0] : undefined;
 };
 
-const address = Effect.gen(function* address() {
-  const override = yield* Config.option(Config.String("WORD_RALLY_LAN_IP"));
+const address = (interfaces: typeof networkInterfaces) =>
+  Config.option(Config.String("WORD_RALLY_LAN_IP")).pipe(
+    Effect.flatMap((override) => {
+      const host = selectLan(interfaces(), Option.getOrUndefined(override));
 
-  return selectLan(networkInterfaces(), Option.getOrUndefined(override));
-});
+      return host
+        ? Effect.succeed(host)
+        : Effect.fail(
+            new LocalError({
+              message: "Choose a private interface with WORD_RALLY_LAN_IP",
+            })
+          );
+    })
+  );
 
 export const site = Effect.fn("Local.site")(function* site(
   connection: Local,
   port: number,
   lan: boolean,
-  relay = lan
+  relay = lan,
+  server: (
+    options: Parameters<typeof BunHttpServer.layer>[0]
+  ) => ReturnType<typeof BunHttpServer.layer> = BunHttpServer.layer,
+  interfaces = networkInterfaces
 ) {
-  const hostname = lan ? yield* address : "127.0.0.1";
-
-  if (!hostname) {
-    return yield* new LocalError({
-      message: "Choose a private interface with WORD_RALLY_LAN_IP",
-    });
-  }
+  const hostname = lan ? yield* address(interfaces) : "127.0.0.1";
 
   const origin = `http://${hostname}:${port}`;
 
@@ -75,6 +84,13 @@ export const site = Effect.fn("Local.site")(function* site(
       return yield* handle(req, env, origin);
     }
 
+    if (!Schema.is(Schema.Literal("GET"))(req.method)) {
+      return HttpServerResponse.empty({
+        status: 405,
+        headers: { allow: "GET" },
+      });
+    }
+
     const path = new URL(req.url, origin).pathname;
     const file = path === "/" ? "index.html" : path.slice(1);
 
@@ -89,7 +105,7 @@ export const site = Effect.fn("Local.site")(function* site(
     );
   }).pipe(Effect.interruptible);
 
-  const services = yield* Layer.build(BunHttpServer.layer({ hostname, port }));
+  const services = yield* Layer.build(server({ hostname, port }));
   yield* HttpServer.serveEffect(app).pipe(Effect.provideContext(services));
   yield* Console.log(`Word Rally at ${origin} (${env.TRANSPORT})`);
 

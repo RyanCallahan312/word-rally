@@ -60,11 +60,15 @@ const partitionCandidates = (
     eligibleByBucket.set(key, list);
   };
 
+  const eligible = (candidate: CandidateSpecData) =>
+    candidate.answers.length >= minAnswers &&
+    Option.isSome(toCorePuzzle(candidate));
+
   const recordCandidate = (candidate: CandidateSpecData) => {
     const verdict = reviewFile.verdicts[candidate.id];
 
     if (!verdict) {
-      if (!strictReview && Option.isSome(toCorePuzzle(candidate))) {
+      if (!strictReview && eligible(candidate)) {
         push(candidate, false);
       }
 
@@ -76,7 +80,7 @@ const partitionCandidates = (
         counts.reviewedDrop += 1;
       },
       keep: () => {
-        if (Option.isSome(toCorePuzzle(candidate))) {
+        if (eligible(candidate)) {
           counts.reviewedKeep += 1;
           push(candidate, true);
         }
@@ -158,7 +162,7 @@ export const applyReview = (
   let unreviewedUsed = 0;
 
   for (const levelPlan of plan) {
-    const levelPicks = pickedByLevel.get(levelPlan.level) ?? [];
+    const levelPicks: CandidateSpecData[] = [];
     pickedByLevel.set(levelPlan.level, levelPicks);
 
     for (const quota of levelPlan.quotas) {

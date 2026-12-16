@@ -425,375 +425,377 @@ it.effect(
     })
 );
 
-it.effect("rejected commands cannot influence the next puzzle deal", () =>
-  Effect.gen(function* reproducibleDeal() {
-    const lobby = seat(host, "Ada");
-
-    const start = Command.cases.StartCampaign.make({
-      campaign: "game",
-      id: "start",
-    });
-
-    const run = (rejected: boolean) =>
-      Effect.gen(function* launch() {
-        const log = journal();
-        let room: RoomData = lobby;
-
-        if (rejected) {
-          const [display, player] = room.seats;
-          assert.ok(display && player);
-
-          const unauthorized = yield* play(
-            log,
-            room,
-            player,
-            start,
-            at,
-            "unused"
-          );
-
-          assert.equal(unauthorized.reply.outcome, "Wrong role");
-
-          const outdated = Command.cases.StartCampaign.make({
-            campaign: "past",
-            id: "late",
-          });
-
-          const stale = yield* play(
-            log,
-            unauthorized.room,
-            display,
-            outdated,
-            at,
-            "unused"
-          );
-
-          assert.equal(stale.reply.outcome, "Round closed");
-
-          const guess = Command.cases.SubmitGuess.make({
-            campaign: "game",
-            round: "game.1",
-            word: "CAT",
-            id: "guess",
-          });
-
-          const [currentHost] = stale.room.seats;
-          assert.ok(currentHost);
-
-          const invalid = yield* play(
-            log,
-            stale.room,
-            currentHost,
-            guess,
-            at,
-            "unused"
-          );
-
-          assert.equal(invalid.reply.outcome, "Wrong role");
-          ({ room } = invalid);
-        }
-
-        const [display] = room.seats;
-        assert.ok(display);
-        const dealt = yield* play(log, room, display, start, at, "unused");
-        assert.equal(dealt.reply.outcome, "OK");
-
-        return dealt.room.game;
-      }).pipe(Random.withSeed("ordered-deal"));
-
-    assert.deepEqual(yield* run(true), yield* run(false));
-  }).pipe(Effect.provide(Digest.layerWebCrypto))
-);
-
-it.effect("a failed campaign plan leaves the command ID free for retry", () =>
-  Effect.gen(function* retry() {
-    const room = seat(host, "Jay");
-
-    const start = Command.cases.StartCampaign.make({
-      campaign: "game",
-      id: "start",
-    });
-
-    const countdown = yield* Game.decide(
-      room.game,
-      null,
-      start,
-      at,
-      catalog.slice(0, 1)
-    );
-
-    const now = DateTime.add(at, { seconds: 100 });
-
-    const current = yield* reconcile({ ...room, game: countdown.state }, now, [
-      "socket-",
-      "socket-Jay",
-    ]);
-
-    const display = current.seats.find((member) => member.player === null);
-    assert.ok(display);
-
-    const command = Command.cases.PlayAgain.make({
-      campaign: "game",
-      id: "again",
-    });
-
-    const history = new Map<string, unknown>();
-    const storage = journal(history);
-
-    const replay = (campaign: string) =>
-      play(storage, current, display, command, now, campaign);
-
-    const failure = yield* Effect.flip(replay("x".repeat(81)));
-
-    assert.ok("boundary" in failure);
-    assert.equal(failure.boundary, "event");
-    assert.equal(history.size, 0);
-
-    const next = yield* replay("night");
-    assert.equal(next.reply.outcome, "OK");
-    assert.equal(next.room.game.campaign, "night");
-    assert.equal(history.size, 1);
-  }).pipe(Effect.provide(Digest.layerWebCrypto))
-);
-
-it.effect("scores a simultaneous discovery once across reconnect", () =>
-  Effect.gen(function* race() {
-    const joined = seat(seat(host, "Jay"), "June");
-    const base = { campaign: "game", version: 1 as const };
-    const start = Command.cases.StartCampaign.make({ ...base, id: "start" });
-    const now = DateTime.add(at, { seconds: 3 });
-
-    const raceDeck = [
-      make(
-        3,
-        "TPALXEN",
-        "X",
-        [2],
-        "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
-      ),
-      ...catalog.slice(3, 5),
-    ];
-
-    const countdown = yield* Game.decide(
-      joined.game,
-      null,
-      start,
-      at,
-      raceDeck
-    );
-
-    const starting = { ...joined, game: countdown.state };
-    assert.equal(alarmFor(starting), 3000);
-
-    const playing = yield* reconcile(starting, now, [
-      "socket-",
-      "socket-Jay",
-      "socket-June",
-    ]);
-
-    assert.equal(alarmFor(playing), 40_500);
-    const live = yield* SynchronizedRef.make<RoomData>(playing);
-    const storage = journal();
-
-    const send = (name: string) =>
-      SynchronizedRef.modifyEffect(live, (room) =>
-        Effect.gen(function* write() {
-          const member = room.seats.find((s) => s.player === name);
-          assert.ok(member);
-
-          const command = Command.cases.SubmitGuess.make({
-            ...base,
-            round: "game.3",
-            word: "PLANT",
-            id: name,
-          });
-
-          const { reply, room: updated } = yield* play(
-            storage,
-            room,
-            member,
-            command,
-            now,
-            "next"
-          );
-
-          return [reply, updated] as const;
-        })
-      );
-
-    const [a, b] = yield* Effect.all([send("Jay"), send("June")], {
-      concurrency: 2,
-    });
-
-    assert.equal(a.points + b.points, 7);
-    assert.equal(a.finder, b.finder);
-
-    const saved = yield* Schema.encodeEffect(Room)(
-      yield* SynchronizedRef.get(live)
-    );
-
-    const restored = yield* Schema.decodeEffect(Room)(saved);
-    assert.equal(alarmFor(restored), 40_500);
-
-    const resumed = reserve(
-      restored,
-      Admission.cases.Resume.make({ credential: "secret-Jay" }),
-      "secret-Jay",
-      "fresh",
-      now
-    );
-
-    const back = attach(resumed.room, "fresh", "replacement", now);
-    assert.ok(back);
-    yield* SynchronizedRef.set(live, back);
-    assert.deepEqual(yield* send("Jay"), a);
-
-    const board = Game.snapshot(
-      (yield* SynchronizedRef.get(live)).game,
-      1,
-      now
-    );
-
-    assert.equal(board.score, 7);
-    assert.equal(board.slots.filter((slot) => slot.finder).length, 1);
-    assert.equal(board.tiles[2]?.face, "A");
-    assert.equal(
-      reserve(back, join("Late"), "late", "another", now).reply,
-      "Already playing"
-    );
-  }).pipe(Effect.provide(Digest.layerWebCrypto))
-);
-
-it.effect(
-  "chooses hidden tiles and decoy letters at runtime when dealing a campaign",
-  () =>
-    Effect.gen(function* runtimeDeal() {
-      const levelOne = catalog.find(
-        (p) => p.level === 1 && p.tiles.length === 5
-      );
-
-      const levelThree = catalog.find((p) => p.level === 3);
-
-      const levelFiveNine = catalog.find(
-        (p) => p.level === 5 && p.tiles.every((tile) => !tile.decoy)
-      );
-
-      const levelFiveSeven = catalog.find(
-        (p) =>
-          p.level === 5 && p.tiles.filter((tile) => tile.decoy).length === 2
-      );
-
-      assert.ok(levelOne && levelThree && levelFiveNine && levelFiveSeven);
-
-      const dealtOne: PuzzleData = yield* randomizePuzzle(levelOne);
-      assert.equal(Schema.is(Puzzle)(dealtOne), true);
-      assert.equal(dealtOne.tiles.filter((t) => t.hidden).length, 0);
-      assert.equal(dealtOne.tiles.filter((t) => t.decoy).length, 0);
-
-      const dealtNine: PuzzleData = yield* randomizePuzzle(levelFiveNine);
-      assert.equal(Schema.is(Puzzle)(dealtNine), true);
-      assert.equal(dealtNine.tiles.filter((t) => t.decoy).length, 0);
-      assert.equal(dealtNine.tiles.filter((t) => t.hidden).length, 2);
-
-      const hiddenNine = dealtNine.tiles
-        .filter((t) => t.hidden)
-        .map((t) => t.face);
-
-      assert.equal(new Set(hiddenNine).size, 2);
-
-      const dealtSeven: PuzzleData = yield* randomizePuzzle(levelFiveSeven);
-      assert.equal(Schema.is(Puzzle)(dealtSeven), true);
-      const decoysSeven = dealtSeven.tiles.filter((t) => t.decoy);
-      assert.equal(decoysSeven.length, 2);
-      assert.equal(new Set(decoysSeven.map((t) => t.face)).size, 2);
-
-      const identicalPlayable = make(
-        5,
-        "AAAAAAAAA",
-        "",
-        [0, 1],
-        "AAA AAAA AAAAA AAAAAA AAAAAAA AAAAAAAA AAAAAAAAA"
-      );
-
-      const dealtIdentical: PuzzleData =
-        yield* randomizePuzzle(identicalPlayable);
-
-      assert.equal(Schema.is(Puzzle)(dealtIdentical), true);
-      assert.equal(dealtIdentical.tiles.filter((t) => t.hidden).length, 2);
-
-      const invalidLevel = { ...levelOne, level: 9 };
-      const failed = yield* Effect.flip(randomizePuzzle(invalidLevel));
-      assert.ok(Schema.isSchemaError(failed));
-
-      const hiddenVariants = new Set<string>();
-      const decoyVariants = new Set<string>();
-
-      for (let i = 0; i < 20; i += 1) {
-        const dealt: PuzzleData = yield* randomizePuzzle(levelThree);
-        assert.equal(Schema.is(Puzzle)(dealt), true);
-
-        const hiddenFaces = dealt.tiles
-          .filter((tile) => tile.hidden)
-          .map((tile) => tile.face)
-          .toSorted()
-          .join("");
-
-        const decoyFaces = dealt.tiles
-          .filter((tile) => tile.decoy)
-          .map((tile) => tile.face)
-          .toSorted()
-          .join("");
-
-        hiddenVariants.add(hiddenFaces);
-        decoyVariants.add(decoyFaces);
-      }
-
-      assert.ok(hiddenVariants.size > 1);
-      assert.ok(decoyVariants.size > 1);
-
-      const fullDeck = yield* deal;
-      assert.equal(fullDeck.length, levels.length);
-
-      for (const [index, puzzle] of fullDeck.entries()) {
-        assert.equal(puzzle.level, index + 1);
-        assert.equal(Schema.is(Puzzle)(puzzle), true);
-      }
+it.layer(Digest.layerWebCrypto, { buildPerTest: true })((test) => {
+  test.effect("rejected commands cannot influence the next puzzle deal", () =>
+    Effect.gen(function* reproducibleDeal() {
+      const lobby = seat(host, "Ada");
 
       const start = Command.cases.StartCampaign.make({
-        version: 1,
         campaign: "game",
         id: "start",
       });
 
-      const joined = seat(host, "Jay");
-      const [owner] = joined.seats;
-      assert.ok(owner);
+      const run = (rejected: boolean) =>
+        Effect.gen(function* launch() {
+          const log = journal();
+          let room: RoomData = lobby;
 
-      const firstRun = yield* play(
-        journal(),
-        joined,
-        owner,
+          if (rejected) {
+            const [display, player] = room.seats;
+            assert.ok(display && player);
+
+            const unauthorized = yield* play(
+              log,
+              room,
+              player,
+              start,
+              at,
+              "unused"
+            );
+
+            assert.equal(unauthorized.reply.outcome, "Wrong role");
+
+            const outdated = Command.cases.StartCampaign.make({
+              campaign: "past",
+              id: "late",
+            });
+
+            const stale = yield* play(
+              log,
+              unauthorized.room,
+              display,
+              outdated,
+              at,
+              "unused"
+            );
+
+            assert.equal(stale.reply.outcome, "Round closed");
+
+            const guess = Command.cases.SubmitGuess.make({
+              campaign: "game",
+              round: "game.1",
+              word: "CAT",
+              id: "guess",
+            });
+
+            const [currentHost] = stale.room.seats;
+            assert.ok(currentHost);
+
+            const invalid = yield* play(
+              log,
+              stale.room,
+              currentHost,
+              guess,
+              at,
+              "unused"
+            );
+
+            assert.equal(invalid.reply.outcome, "Wrong role");
+            ({ room } = invalid);
+          }
+
+          const [display] = room.seats;
+          assert.ok(display);
+          const dealt = yield* play(log, room, display, start, at, "unused");
+          assert.equal(dealt.reply.outcome, "OK");
+
+          return dealt.room.game;
+        }).pipe(Random.withSeed("ordered-deal"));
+
+      assert.deepEqual(yield* run(true), yield* run(false));
+    })
+  );
+
+  test.effect(
+    "a failed campaign plan leaves the command ID free for retry",
+    () =>
+      Effect.gen(function* retry() {
+        const room = seat(host, "Jay");
+
+        const start = Command.cases.StartCampaign.make({
+          campaign: "game",
+          id: "start",
+        });
+
+        const countdown = yield* Game.decide(
+          room.game,
+          null,
+          start,
+          at,
+          catalog.slice(0, 1)
+        );
+
+        const now = DateTime.add(at, { seconds: 100 });
+
+        const current = yield* reconcile(
+          { ...room, game: countdown.state },
+          now,
+          ["socket-", "socket-Jay"]
+        );
+
+        const display = current.seats.find((member) => member.player === null);
+        assert.ok(display);
+
+        const command = Command.cases.PlayAgain.make({
+          campaign: "game",
+          id: "again",
+        });
+
+        const history = new Map<string, unknown>();
+        const storage = journal(history);
+
+        const replay = (campaign: string) =>
+          play(storage, current, display, command, now, campaign);
+
+        const failure = yield* Effect.flip(replay("x".repeat(81)));
+
+        assert.ok("boundary" in failure);
+        assert.equal(failure.boundary, "event");
+        assert.equal(history.size, 0);
+
+        const next = yield* replay("night");
+        assert.equal(next.reply.outcome, "OK");
+        assert.equal(next.room.game.campaign, "night");
+        assert.equal(history.size, 1);
+      })
+  );
+
+  test.effect("scores a simultaneous discovery once across reconnect", () =>
+    Effect.gen(function* race() {
+      const joined = seat(seat(host, "Jay"), "June");
+      const base = { campaign: "game", version: 1 as const };
+      const start = Command.cases.StartCampaign.make({ ...base, id: "start" });
+      const now = DateTime.add(at, { seconds: 3 });
+
+      const raceDeck = [
+        make(
+          3,
+          "TPALXEN",
+          "X",
+          [2],
+          "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
+        ),
+        ...catalog.slice(3, 5),
+      ];
+
+      const countdown = yield* Game.decide(
+        joined.game,
+        null,
         start,
         at,
-        "next"
-      ).pipe(Random.withSeed("campaign-a"));
+        raceDeck
+      );
 
-      const secondRun = yield* play(
-        journal(),
-        joined,
-        owner,
-        start,
-        at,
-        "next"
-      ).pipe(Random.withSeed("campaign-b"));
+      const starting = { ...joined, game: countdown.state };
+      assert.equal(alarmFor(starting), 3000);
 
-      assert.ok(Game.GameState.isAnyOf(["Countdown"])(firstRun.room.game));
-      assert.ok(Game.GameState.isAnyOf(["Countdown"])(secondRun.room.game));
-      assert.equal(Schema.is(Puzzle)(firstRun.room.game.puzzle), true);
-      assert.equal(firstRun.room.game.deck.length, levels.length - 1);
-      assert.notDeepEqual(firstRun.room.game.deck, secondRun.room.game.deck);
-    }).pipe(
-      Random.withSeed("runtime-deal"),
-      Effect.provide(Digest.layerWebCrypto)
-    )
-);
+      const playing = yield* reconcile(starting, now, [
+        "socket-",
+        "socket-Jay",
+        "socket-June",
+      ]);
+
+      assert.equal(alarmFor(playing), 40_500);
+      const live = yield* SynchronizedRef.make<RoomData>(playing);
+      const storage = journal();
+
+      const send = (name: string) =>
+        SynchronizedRef.modifyEffect(live, (room) =>
+          Effect.gen(function* write() {
+            const member = room.seats.find((s) => s.player === name);
+            assert.ok(member);
+
+            const command = Command.cases.SubmitGuess.make({
+              ...base,
+              round: "game.3",
+              word: "PLANT",
+              id: name,
+            });
+
+            const { reply, room: updated } = yield* play(
+              storage,
+              room,
+              member,
+              command,
+              now,
+              "next"
+            );
+
+            return [reply, updated] as const;
+          })
+        );
+
+      const [a, b] = yield* Effect.all([send("Jay"), send("June")], {
+        concurrency: 2,
+      });
+
+      assert.equal(a.points + b.points, 7);
+      assert.equal(a.finder, b.finder);
+
+      const saved = yield* Schema.encodeEffect(Room)(
+        yield* SynchronizedRef.get(live)
+      );
+
+      const restored = yield* Schema.decodeEffect(Room)(saved);
+      assert.equal(alarmFor(restored), 40_500);
+
+      const resumed = reserve(
+        restored,
+        Admission.cases.Resume.make({ credential: "secret-Jay" }),
+        "secret-Jay",
+        "fresh",
+        now
+      );
+
+      const back = attach(resumed.room, "fresh", "replacement", now);
+      assert.ok(back);
+      yield* SynchronizedRef.set(live, back);
+      assert.deepEqual(yield* send("Jay"), a);
+
+      const board = Game.snapshot(
+        (yield* SynchronizedRef.get(live)).game,
+        1,
+        now
+      );
+
+      assert.equal(board.score, 7);
+      assert.equal(board.slots.filter((slot) => slot.finder).length, 1);
+      assert.equal(board.tiles[2]?.face, "A");
+      assert.equal(
+        reserve(back, join("Late"), "late", "another", now).reply,
+        "Already playing"
+      );
+    })
+  );
+
+  test.effect(
+    "chooses hidden tiles and decoy letters at runtime when dealing a campaign",
+    () =>
+      Effect.gen(function* runtimeDeal() {
+        const levelOne = catalog.find(
+          (p) => p.level === 1 && p.tiles.length === 5
+        );
+
+        const levelThree = catalog.find((p) => p.level === 3);
+
+        const levelFiveNine = catalog.find(
+          (p) => p.level === 5 && p.tiles.every((tile) => !tile.decoy)
+        );
+
+        const levelFiveSeven = catalog.find(
+          (p) =>
+            p.level === 5 && p.tiles.filter((tile) => tile.decoy).length === 2
+        );
+
+        assert.ok(levelOne && levelThree && levelFiveNine && levelFiveSeven);
+
+        const dealtOne: PuzzleData = yield* randomizePuzzle(levelOne);
+        assert.equal(Schema.is(Puzzle)(dealtOne), true);
+        assert.equal(dealtOne.tiles.filter((t) => t.hidden).length, 0);
+        assert.equal(dealtOne.tiles.filter((t) => t.decoy).length, 0);
+
+        const dealtNine: PuzzleData = yield* randomizePuzzle(levelFiveNine);
+        assert.equal(Schema.is(Puzzle)(dealtNine), true);
+        assert.equal(dealtNine.tiles.filter((t) => t.decoy).length, 0);
+        assert.equal(dealtNine.tiles.filter((t) => t.hidden).length, 2);
+
+        const hiddenNine = dealtNine.tiles
+          .filter((t) => t.hidden)
+          .map((t) => t.face);
+
+        assert.equal(new Set(hiddenNine).size, 2);
+
+        const dealtSeven: PuzzleData = yield* randomizePuzzle(levelFiveSeven);
+        assert.equal(Schema.is(Puzzle)(dealtSeven), true);
+        const decoysSeven = dealtSeven.tiles.filter((t) => t.decoy);
+        assert.equal(decoysSeven.length, 2);
+        assert.equal(new Set(decoysSeven.map((t) => t.face)).size, 2);
+
+        const identicalPlayable = make(
+          5,
+          "AAAAAAAAA",
+          "",
+          [0, 1],
+          "AAA AAAA AAAAA AAAAAA AAAAAAA AAAAAAAA AAAAAAAAA"
+        );
+
+        const dealtIdentical: PuzzleData =
+          yield* randomizePuzzle(identicalPlayable);
+
+        assert.equal(Schema.is(Puzzle)(dealtIdentical), true);
+        assert.equal(dealtIdentical.tiles.filter((t) => t.hidden).length, 2);
+
+        const invalidLevel = { ...levelOne, level: 9 };
+        const failed = yield* Effect.flip(randomizePuzzle(invalidLevel));
+        assert.ok(Schema.isSchemaError(failed));
+
+        const hiddenVariants = new Set<string>();
+        const decoyVariants = new Set<string>();
+
+        for (let i = 0; i < 20; i += 1) {
+          const dealt: PuzzleData = yield* randomizePuzzle(levelThree);
+          assert.equal(Schema.is(Puzzle)(dealt), true);
+
+          const hiddenFaces = dealt.tiles
+            .filter((tile) => tile.hidden)
+            .map((tile) => tile.face)
+            .toSorted()
+            .join("");
+
+          const decoyFaces = dealt.tiles
+            .filter((tile) => tile.decoy)
+            .map((tile) => tile.face)
+            .toSorted()
+            .join("");
+
+          hiddenVariants.add(hiddenFaces);
+          decoyVariants.add(decoyFaces);
+        }
+
+        assert.ok(hiddenVariants.size > 1);
+        assert.ok(decoyVariants.size > 1);
+
+        const fullDeck = yield* deal;
+        assert.equal(fullDeck.length, levels.length);
+
+        for (const [index, puzzle] of fullDeck.entries()) {
+          assert.equal(puzzle.level, index + 1);
+          assert.equal(Schema.is(Puzzle)(puzzle), true);
+        }
+
+        const start = Command.cases.StartCampaign.make({
+          version: 1,
+          campaign: "game",
+          id: "start",
+        });
+
+        const joined = seat(host, "Jay");
+        const [owner] = joined.seats;
+        assert.ok(owner);
+
+        const firstRun = yield* play(
+          journal(),
+          joined,
+          owner,
+          start,
+          at,
+          "next"
+        ).pipe(Random.withSeed("campaign-a"));
+
+        const secondRun = yield* play(
+          journal(),
+          joined,
+          owner,
+          start,
+          at,
+          "next"
+        ).pipe(Random.withSeed("campaign-b"));
+
+        assert.ok(Game.GameState.isAnyOf(["Countdown"])(firstRun.room.game));
+        assert.ok(Game.GameState.isAnyOf(["Countdown"])(secondRun.room.game));
+        assert.equal(Schema.is(Puzzle)(firstRun.room.game.puzzle), true);
+        assert.equal(firstRun.room.game.deck.length, levels.length - 1);
+        assert.notDeepEqual(firstRun.room.game.deck, secondRun.room.game.deck);
+      }).pipe(Random.withSeed("runtime-deal"))
+  );
+});

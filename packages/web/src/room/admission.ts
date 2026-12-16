@@ -7,7 +7,7 @@ import {
   Nickname,
 } from "@word-rally/core/protocol";
 import type { AdmissionData } from "@word-rally/core/protocol";
-import { Effect, Option, Schema, Struct } from "effect";
+import { Effect, Option, Schema, Struct, Unify } from "effect";
 import type { HttpClient } from "effect/http";
 import { HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -49,13 +49,10 @@ export const request = Effect.fn("Room.admission")(function* request(
     const req = HttpClientRequest.post(path);
     const early = preflight?.(path);
 
-    const response: Effect.Effect<
-      HttpClientResponse.HttpClientResponse,
-      Offline
-    > = early
+    const response = early
       ? Effect.tryPromise({
           try: () => early,
-          catch: () => unavailable(Option.isSome(seat)),
+          catch: () => "Preflight failed" as const,
         }).pipe(
           Effect.map((webResponse) =>
             HttpClientResponse.fromWeb(req, webResponse)
@@ -63,11 +60,10 @@ export const request = Effect.fn("Room.admission")(function* request(
         )
       : req.pipe(
           HttpClientRequest.schemaBodyJson(Admission)(action),
-          Effect.flatMap(client.execute),
-          Effect.mapError(() => unavailable(Option.isSome(seat)))
+          Effect.flatMap(client.execute)
         );
 
-    return response.pipe(
+    return Unify.unify(response).pipe(
       Effect.flatMap(decode),
       Effect.timeout("20 seconds"),
       Effect.mapError(() => unavailable(Option.isSome(seat)))

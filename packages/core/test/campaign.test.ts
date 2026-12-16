@@ -331,12 +331,8 @@ it("provides fifty distinct validated racks per level with popular 4+ letter boa
 
   assert.ok(threeLetterExtras > 0);
 
-  const [lead, , levelThree] = catalog;
-  assert.ok(lead && levelThree);
-  assert.ok(lead.answers.includes("THREAD"));
-  assert.ok(lead.answers.includes("HEAR"));
-  assert.ok(lead.extras?.includes("ARE"));
-  assert.ok(lead.extras?.includes("DAH"));
+  const levelThree = catalog.find((puzzle) => puzzle.level === 3);
+  assert.ok(levelThree);
 
   const decoys = levelThree.tiles
     .filter((tile) => tile.decoy)

@@ -22,10 +22,10 @@ export const Difficulty = Schema.Struct({
 }).check(
   Schema.makeFilter(
     (rule) =>
-      rule.minSize <= rule.maxSize &&
-      rule.minDecoys <= rule.maxDecoys &&
-      rule.hidden <= rule.minSize - rule.maxDecoys,
-    { message: "Level bounds must be ordered and leave room for hidden tiles" }
+      (rule.minSize <= rule.maxSize &&
+        rule.minDecoys <= rule.maxDecoys &&
+        rule.hidden <= rule.minSize - rule.maxDecoys) ||
+      "Level bounds must be ordered and leave room for hidden tiles"
   )
 );
 
@@ -106,10 +106,8 @@ export const matchTiles = (tiles: readonly PieceData[], word: string) => {
   for (const letter of word) {
     let picked = -1;
 
-    for (let j = 0; j < tiles.length; j += 1) {
-      const tile = tiles[j];
-
-      if (tile && !taken[j] && tile.face === letter) {
+    for (const [j, tile] of tiles.entries()) {
+      if (!taken[j] && tile.face === letter) {
         if (!tile.hidden) {
           picked = j;
           break;
@@ -152,110 +150,75 @@ const matchesDifficulty = ({
     );
   });
 
-const letterCode = (letter: string, index = 0) =>
-  (letter.codePointAt(index) ?? 0) - 65;
+const letterCode = (letter: string) => (letter.codePointAt(0) ?? 0) - 65;
 
+// Invariant: Board has checked the A–Z alphabet before any count is indexed.
 const tallyRack = (tiles: readonly PieceData[]) => {
   const playable = new Uint8Array(26);
-  const decoys = new Uint8Array(26);
 
   for (const tile of tiles) {
-    const code = letterCode(tile.face);
-
-    if (code < 0 || code >= 26 || (tile.decoy && tile.hidden)) {
-      return Option.none<{
-        readonly playable: Uint8Array;
-        readonly decoys: Uint8Array;
-      }>();
-    }
-
-    if (tile.decoy) {
-      decoys[code] = 1;
-    } else {
+    if (!tile.decoy) {
+      const code = letterCode(tile.face);
       playable[code] = (playable[code] ?? 0) + 1;
     }
   }
 
-  // Invariant: A decoy letter cannot also be a playable tile since answers never use decoys.
-  for (let c = 0; c < 26; c += 1) {
-    if (decoys[c] && playable[c]) {
-      return Option.none();
-    }
-  }
-
-  return Option.some({ playable, decoys });
-};
-
-const tallyAnswer = (
-  word: string,
-  playable: Uint8Array,
-  decoys: Uint8Array,
-  wordCounts: Uint8Array,
-  maxUsed: Uint8Array
-) => {
-  wordCounts.fill(0);
-
-  for (let i = 0; i < word.length; i += 1) {
-    const code = letterCode(word, i);
-
-    if (code < 0 || code >= 26 || decoys[code]) {
-      return false;
-    }
-
-    const next = (wordCounts[code] ?? 0) + 1;
-
-    if (next > (playable[code] ?? 0)) {
-      return false;
-    }
-
-    wordCounts[code] = next;
-
-    if (next > (maxUsed[code] ?? 0)) {
-      maxUsed[code] = next;
-    }
-  }
-
-  return true;
+  return playable;
 };
 
 const coversRack = ({ tiles, answers, extras }: typeof Board.Type) => {
-  const rack = tallyRack(tiles);
+  const playable = tallyRack(tiles);
 
-  if (Option.isNone(rack)) {
+  if (
+    tiles.some(
+      (tile) => tile.decoy && (tile.hidden || playable[letterCode(tile.face)])
+    )
+  ) {
     return false;
   }
 
-  const { playable, decoys } = rack.value;
-  const maxUsed = new Uint8Array(26);
   const wordCounts = new Uint8Array(26);
+  const maxUsed = new Uint8Array(26);
 
   for (const word of answers) {
-    if (!tallyAnswer(word, playable, decoys, wordCounts, maxUsed)) {
-      return false;
+    wordCounts.fill(0);
+
+    for (const letter of word) {
+      const code = letterCode(letter);
+      const next = (wordCounts[code] ?? 0) + 1;
+
+      wordCounts[code] = next;
+      maxUsed[code] = Math.max(maxUsed[code] ?? 0, next);
     }
   }
 
-  for (let c = 0; c < 26; c += 1) {
-    if (maxUsed[c] !== playable[c]) {
-      return false;
-    }
+  // Invariant: Main answers alone must cover every copy, with no overdraw.
+  if (playable.some((count, code) => count !== maxUsed[code])) {
+    return false;
   }
 
   if (extras) {
     const boardWords = new Set(answers);
-    const extraUsed = new Uint8Array(26);
 
     for (const word of extras) {
-      if (
-        boardWords.has(word) ||
-        !tallyAnswer(word, playable, decoys, wordCounts, extraUsed)
-      ) {
+      if (boardWords.has(word)) {
         return false;
+      }
+
+      wordCounts.fill(0);
+
+      for (const letter of word) {
+        const code = letterCode(letter);
+        const next = (wordCounts[code] ?? 0) + 1;
+
+        if (next > (playable[code] ?? 0)) {
+          return false;
+        }
+
+        wordCounts[code] = next;
       }
     }
   }
-
-  return true;
 };
 
 // Why: A restored rack can have fewer hidden tiles after a discovery or midpoint.

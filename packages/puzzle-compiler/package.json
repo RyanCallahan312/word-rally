@@ -1,7 +1,13 @@
 {
   "name": "puzzle-compiler",
+  "version": "0.0.0",
   "private": true,
   "description": "Offline algorithmic puzzle generator and LLM quality-review compiler for Word Rally.",
+  "files": [
+    "dist",
+    "src",
+    "data"
+  ],
   "type": "module",
   "imports": {
     "#*": {
@@ -23,7 +29,7 @@
   "scripts": {
     "build": "tsc -b --force",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
-    "test": "vitest run",
+    "test": "bun ../../tools/run-vitest.ts",
     "candidates": "bun run src/cli.ts candidates",
     "prompts": "bun run src/cli.ts prompts",
     "compile": "bun run src/cli.ts compile",
@@ -36,7 +42,10 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:testing",
+    "@tanstack/oracles": "catalog:testing",
     "@types/bun": "catalog:typescript",
+    "@word-rally/test-support": "workspace:*",
+    "fast-check": "catalog:testing",
     "typescript": "catalog:typescript",
     "vitest": "catalog:testing"
   }

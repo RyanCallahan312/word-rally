@@ -1,16 +1,20 @@
 import { Effect, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { Bindings, handle, rooms } from "#cloudflare/admission";
+import type { AdmissionRuntime } from "#cloudflare/admission";
+import {
+  Bindings,
+  handle,
+  live,
+  rooms,
+  unavailable,
+} from "#cloudflare/admission";
 
 export { Bindings, handle } from "#cloudflare/admission";
 
 const headers = { "cache-control": "no-store" };
 const isGet = Schema.is(Schema.Literal("GET"));
 const isPing = Schema.is(Schema.Struct({ roomCode: Schema.Literal("PING") }));
-
-const probe = (env: typeof Bindings.Type) =>
-  rooms(env).getByName("PING").info();
 
 export const serve = Effect.fnUntraced(function* serve<E>(
   request: Request,
@@ -43,7 +47,7 @@ export const serve = Effect.fnUntraced(function* serve<E>(
   return Response.json({ ok }, { status: ok ? 200 : 503, headers });
 });
 
-export default {
+export const makeGateway = (runtime: AdmissionRuntime) => ({
   fetch(request: Request, env: typeof Bindings.Encoded) {
     const bindings = Schema.decodeEffect(Bindings)(env);
     const url = new URL(request.url);
@@ -52,8 +56,14 @@ export default {
       return Effect.runPromise(
         bindings.pipe(
           Effect.flatMap((settings) =>
-            handle(HttpServerRequest.fromWeb(request), settings, url.origin)
+            handle(
+              HttpServerRequest.fromWeb(request),
+              settings,
+              url.origin,
+              runtime
+            )
           ),
+          Effect.orElseSucceed(unavailable),
           Effect.map((response) => HttpServerResponse.toWeb(response)),
           Effect.scoped
         ),
@@ -61,8 +71,14 @@ export default {
       );
     }
 
-    const ping = bindings.pipe(Effect.flatMap(probe));
+    const ping = bindings.pipe(
+      Effect.flatMap((settings) =>
+        rooms(settings, runtime).getByName("PING").info()
+      )
+    );
 
     return Effect.runPromise(serve(request, ping), { signal: request.signal });
   },
-};
+});
+
+export default makeGateway(live);

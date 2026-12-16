@@ -1,6 +1,10 @@
+import * as Cloud from "@alchemy.run/rivet/Cloud";
 import { it } from "@effect/vitest";
+import { sleepWitness } from "@word-rally/test-support/sync";
 import {
   Cause,
+  Deferred,
+  Exit,
   Effect,
   Fiber,
   Layer,
@@ -22,6 +26,7 @@ import {
   RivetClusters,
   verifyOwner,
 } from "../src/rivet/clusters.ts";
+import { clusterProvider, FreeCluster } from "../src/rivet/free-cluster.ts";
 import { httpFixture } from "./support/http-fixture.ts";
 
 const auth = { token: Redacted.make("fixture"), organization: "test-org" };
@@ -69,10 +74,11 @@ it.effect(
         const error = yield* provision().pipe(
           Effect.provide(RivetClusters.layer),
           Effect.provideService(HttpClient.HttpClient, client),
-          Effect.catchTag("ClusterError", Effect.succeed)
+          Effect.flip
         );
 
         expect(error).toBeInstanceOf(ClusterError);
+        expect(Redacted.isRedacted(error.cause)).toBe(true);
         expect(error).toMatchObject({
           message: `Rivet ${failed} request failed`,
         });
@@ -175,6 +181,7 @@ it.effect(
             Effect.flip
           );
 
+          expect(failure).toBeInstanceOf(ClusterError);
           expect(failure.message).toBe(
             `Rivet ${method} returned HTTP ${status}`
           );
@@ -192,6 +199,8 @@ it.effect(
         Effect.flip
       );
 
+      expect(error).toBeInstanceOf(ClusterError);
+      expect(Redacted.isRedacted(error.cause)).toBe(true);
       expect(error.message).toBe("Invalid Rivet pricing response");
       expect(JSON.stringify(error)).not.toContain("private");
     })
@@ -263,6 +272,7 @@ it.effect("refuses billed runners even on a zero-cost control plane", () =>
       Effect.flip
     );
 
+    expect(error).toBeInstanceOf(ClusterError);
     expect(error.message).toBe("No free Rivet plan in AWS Ohio");
   })
 );
@@ -315,6 +325,8 @@ it.effect("rejects an unconfirmed cluster without exposing the response", () =>
 
     const error = yield* provision().pipe(Effect.provide(server), Effect.flip);
 
+    expect(error).toBeInstanceOf(ClusterError);
+    expect(Redacted.isRedacted(error.cause)).toBe(true);
     expect(error.message).toBe(
       "Rivet did not confirm the requested free cluster"
     );
@@ -327,6 +339,8 @@ it.effect(
   () =>
     Effect.gen(function* stalledWrite() {
       const writes: Request[] = [];
+      const sent = yield* Deferred.make<undefined>();
+      const witness = yield* sleepWitness();
 
       const server = transport((request) => {
         if (request.method === "GET") {
@@ -334,6 +348,7 @@ it.effect(
         }
 
         writes.push(request);
+        Deferred.doneUnsafe(sent, Exit.succeed(undefined));
 
         return new Response(
           new ReadableStream({
@@ -351,10 +366,18 @@ it.effect(
       const result = yield* provision().pipe(
         Effect.provide(server),
         Effect.flip,
+        witness.provide,
         Effect.forkChild
       );
 
-      yield* TestClock.adjust("30 seconds");
+      // Consume the pricing GET deadline before witnessing the stalled PUT.
+      yield* witness.awaitArmed("30 seconds");
+      yield* Deferred.await(sent);
+      yield* witness.awaitArmed("30 seconds");
+      yield* TestClock.adjust(29_999);
+      expect(writes[0]?.signal.aborted).toBe(false);
+      expect(result.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust(1);
       expect(Cause.isTimeoutError(yield* Fiber.join(result))).toBe(true);
       expect(writes).toHaveLength(1);
       expect(writes[0]?.signal.aborted).toBe(true);
@@ -395,10 +418,14 @@ it.effect(
         { stage: "staging", cluster: "word-rally-staging", slug: "existing" },
         "existing"
       );
-      yield* Effect.flip(remove(stored, "replacement"));
-      yield* Effect.flip(
-        remove({ ...stored, cluster: "word-rally" }, "existing")
+      expect(yield* Effect.flip(remove(stored, "replacement"))).toBeInstanceOf(
+        ClusterError
       );
+      expect(
+        yield* Effect.flip(
+          remove({ ...stored, cluster: "word-rally" }, "existing")
+        )
+      ).toBeInstanceOf(ClusterError);
       expect(requests).toEqual([]);
 
       yield* remove(stored, "existing");
@@ -424,7 +451,9 @@ it.effect(
       expect(yield* verifyOwner(preview, "existing", identity)).toEqual(
         identity
       );
-      yield* Effect.flip(verifyOwner(preview, "existing"));
+      expect(
+        yield* Effect.flip(verifyOwner(preview, "existing"))
+      ).toBeInstanceOf(ClusterError);
 
       for (const stale of [
         { ...identity, cluster: "other" },
@@ -434,6 +463,7 @@ it.effect(
           verifyOwner(preview, "existing", stale)
         );
 
+        expect(error).toBeInstanceOf(ClusterError);
         expect(error.message).toBe(
           `Refusing to manage an unowned Rivet cluster: ${preview.cluster}`
         );
@@ -451,14 +481,25 @@ it.effect(
         clusters.removePreview(auth, owner)
       ).pipe(Effect.provide(denied), Effect.flip);
 
+      expect(refusal).toBeInstanceOf(ClusterError);
       expect(refusal.message).toBe("Rivet DELETE returned HTTP 403");
-      yield* Effect.flip(verifyOwner(preview, "replacement", identity));
-      yield* Effect.flip(
-        verifyOwner(prod, "production", { ...prod, slug: "production" })
-      );
-      yield* Effect.flip(
-        verifyOwner({ ...preview, cluster: prod.cluster }, "existing", identity)
-      );
+      expect(
+        yield* Effect.flip(verifyOwner(preview, "replacement", identity))
+      ).toBeInstanceOf(ClusterError);
+      expect(
+        yield* Effect.flip(
+          verifyOwner(prod, "production", { ...prod, slug: "production" })
+        )
+      ).toBeInstanceOf(ClusterError);
+      expect(
+        yield* Effect.flip(
+          verifyOwner(
+            { ...preview, cluster: prod.cluster },
+            "existing",
+            identity
+          )
+        )
+      ).toBeInstanceOf(ClusterError);
     }).pipe(Effect.provide(Digest.layerWebCrypto))
 );
 
@@ -516,12 +557,16 @@ it.effect(
         check("paid", "us-east-2", 1, "e2-small")
       );
 
+      expect(plan).toBeInstanceOf(ClusterError);
+      expect(Redacted.isRedacted(plan.cause)).toBe(true);
       expect(plan.message).toBe("Rivet did not confirm Free");
 
       const location = yield* Effect.flip(
         check("free", "us-east-1", 1, "e2-small")
       );
 
+      expect(location).toBeInstanceOf(ClusterError);
+      expect(Redacted.isRedacted(location.cause)).toBe(true);
       expect(location.message).toBe("Expected a single AWS Ohio region");
 
       for (const invalid of [
@@ -565,6 +610,8 @@ it.effect(
         });
 
         const error = yield* verify.pipe(Effect.provide(server), Effect.flip);
+        expect(error).toBeInstanceOf(ClusterError);
+        expect(Redacted.isRedacted(error.cause)).toBe(true);
         expect(error.message).toBe("Expected a single AWS Ohio region");
         expect(requests).toEqual([
           "/v2/clusters/word-rally",
@@ -593,10 +640,131 @@ it.effect(
         if (status === 404) {
           yield* result;
         } else {
-          expect((yield* Effect.flip(result)).message).toBe(
-            "Cannot confirm free runner allocation"
-          );
+          const failure = yield* Effect.flip(result);
+          expect(failure).toBeInstanceOf(ClusterError);
+          expect(Redacted.isRedacted(failure.cause)).toBe(true);
+          expect(failure.message).toBe("Cannot confirm free runner allocation");
         }
       }
     })
+);
+
+const pendingPreview = Effect.gen(function* pendingPreview() {
+  const { stage, cluster } = yield* targetFor("preview-concurrent");
+  const owner = { stage, cluster };
+
+  const input = {
+    id: "StageCluster",
+    instanceId: "one",
+    fqn: "StageCluster",
+    olds: owner,
+    news: owner,
+    output: { ...owner, slug: "existing" },
+    bindings: [],
+    session: { note: () => Effect.void },
+  };
+
+  const polling = yield* Deferred.make<undefined>();
+  const resume = yield* Deferred.make<undefined>();
+  const requests: string[] = [];
+
+  const client = HttpClient.make((request, url) =>
+    Effect.gen(function* send() {
+      requests.push(`${request.method} ${url.pathname}`);
+      const index = requests.length;
+
+      if (index === 2) {
+        yield* Deferred.succeed(polling, undefined);
+        yield* Deferred.await(resume);
+      }
+
+      return HttpClientResponse.fromWeb(
+        request,
+        Response.json({
+          cluster,
+          plan: "free",
+          domain: "fixture.invalid",
+          slug: index === 3 ? "replacement" : "existing",
+          status: { state: index === 2 ? "provisioning" : "ready" },
+        })
+      );
+    })
+  );
+
+  const layer = clusterProvider.pipe(
+    Layer.provideMerge(
+      Layer.merge(
+        Layer.succeed(HttpClient.HttpClient, client),
+        Layer.succeed(
+          Cloud.Credentials,
+          Effect.succeed({ ...auth, cluster, source: "env" as const })
+        )
+      )
+    )
+  );
+
+  return {
+    input,
+    polling,
+    resume,
+    requests,
+    layer,
+    read: `GET /v2/clusters/${cluster}`,
+  };
+});
+
+it.effect(
+  "a concurrent delete rechecks the live slug while reconciliation is polling",
+  () =>
+    Effect.gen(function* concurrentDelete() {
+      const { input, polling, requests, layer, read } = yield* pendingPreview;
+      yield* Effect.gen(function* race() {
+        const provider = yield* FreeCluster.Provider;
+
+        const reconciliation = yield* Effect.forkChild(
+          provider.reconcile(input)
+        );
+
+        yield* Effect.raceFirst(
+          Deferred.await(polling),
+          Fiber.join(reconciliation)
+        );
+        const error = yield* Effect.flip(provider.delete(input));
+        expect(error).toBeInstanceOf(ClusterError);
+        expect(error).toMatchObject({
+          message: `Refusing to manage an unowned Rivet cluster: ${input.output.cluster}`,
+        });
+        yield* Fiber.interrupt(reconciliation);
+        expect(requests).toEqual([read, read, read]);
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(Digest.layerWebCrypto))
+);
+
+it.effect(
+  "interrupting a pending reconciliation cancels the next readiness poll",
+  () =>
+    Effect.gen(function* cancelPoll() {
+      const { input, polling, resume, requests, layer, read } =
+        yield* pendingPreview;
+
+      const witness = yield* sleepWitness();
+
+      const reconciliation = yield* FreeCluster.Provider.pipe(
+        Effect.flatMap((provider) => provider.reconcile(input)),
+        Effect.provide(layer),
+        witness.provide,
+        Effect.forkChild
+      );
+
+      yield* Effect.raceFirst(
+        Deferred.await(polling),
+        Fiber.join(reconciliation)
+      );
+      yield* Deferred.succeed(resume, undefined);
+      yield* witness.awaitArmed("5 seconds");
+      yield* Fiber.interrupt(reconciliation);
+      expect(Exit.hasInterrupts(yield* Fiber.await(reconciliation))).toBe(true);
+      yield* TestClock.adjust("11 minutes");
+      expect(requests).toEqual([read, read]);
+    }).pipe(Effect.provide(Digest.layerWebCrypto))
 );

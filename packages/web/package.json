@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "bun run src/build.ts",
-    "test": "vitest run",
+    "test": "bun ../../tools/run-vitest.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json"
   },
   "dependencies": {
@@ -22,10 +22,13 @@
   "devDependencies": {
     "@effect/platform-bun": "catalog:effect",
     "@effect/vitest": "catalog:testing",
+    "@tanstack/oracles": "catalog:testing",
     "@types/bun": "catalog:typescript",
     "@types/pngjs": "6.0.5",
     "@types/three": "0.183.1",
+    "@word-rally/test-support": "workspace:*",
     "axe-core": "4.11.1",
+    "fast-check": "catalog:testing",
     "pixelmatch": "7.1.0",
     "playwright-core": "1.58.2",
     "pngjs": "7.0.0",

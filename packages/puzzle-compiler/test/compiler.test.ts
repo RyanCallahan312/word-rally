@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Effect, Option, Result, Schema } from "effect";
+import { missingPaths } from "@word-rally/test-support/schema-coverage";
+import { Arbitrary, Effect, Option, Result, Schema, SchemaAST } from "effect";
 import { CliError } from "effect/cli";
+import { TestSchema } from "effect/testing";
 
 import { emitCatalogSource, summarizePuzzles } from "../src/emit.ts";
 import {
@@ -36,6 +38,7 @@ import {
   ReviewFileJson,
   ReviewOutcome,
   ReviewStats,
+  ReviewVerdict,
   RootWord,
   SolveOptions,
   WordEntry,
@@ -412,6 +415,151 @@ const makeSpec = (
     totalSubWords,
     rootRank,
   });
+
+const checks = { seed: "compiler", runs: 20 };
+
+it.effect("generates valid compiler inputs and round-trips their codecs", () =>
+  Effect.gen(function* verifyCodecs() {
+    for (const codec of [
+      CandidateManifestJson,
+      ReviewFileJson,
+      ReviewVerdict,
+      SolveOptions,
+    ]) {
+      const assertions = new TestSchema.Asserts(codec);
+      assertions.arbitrary().verifyGeneration(checks);
+      yield* assertions.verifyRoundTripEffect(checks);
+    }
+  })
+);
+
+it.effect("samples nonempty manifests with level-dependent hidden tiles", () =>
+  Effect.gen(function* sampleManifests() {
+    const manifests = yield* Arbitrary.sampleEffect(
+      Arbitrary.schema(CandidateManifestJson),
+      {
+        seed: checks.seed,
+        count: checks.runs,
+      }
+    );
+
+    const candidates = manifests.flatMap((manifest) => manifest.candidates);
+
+    assert.ok(candidates.some((candidate) => candidate.hidden.length > 0));
+    assert.ok(candidates.some((candidate) => candidate.extras !== undefined));
+  })
+);
+
+const replayOptions = SolveOptions.make({
+  seed: "replay",
+  perLevel: 3,
+  reserveMultiplier: 1.5,
+  minAnswers: 8,
+  maxAnswers: 16,
+});
+
+it("covers every encoded solver option", () => {
+  assert.deepEqual(
+    missingPaths(SchemaAST.toEncoded(SolveOptions.ast), [replayOptions]),
+    []
+  );
+});
+
+it.effect.prop(
+  "replays nonempty candidate manifests exactly for generated solver seeds",
+  [Schema.NonEmptyString],
+  ([seed]) =>
+    Effect.gen(function* replaySolver() {
+      const index = buildIndex(parseWordList(sampleLexicon));
+
+      const options = { ...replayOptions, seed };
+      const candidates = yield* generateCandidates(index, options);
+      assert.ok(candidates.length > 0);
+
+      const manifest = CandidateManifest.make({
+        version: 1,
+        seed,
+        perLevel: 3,
+        candidates,
+      });
+
+      const encoded = yield* Schema.encodeEffect(CandidateManifestJson)(
+        manifest
+      );
+
+      const stored = yield* Schema.decodeEffect(CandidateManifestJson)(encoded);
+      assert.deepEqual(stored, manifest);
+
+      const replay = yield* generateCandidates(index, {
+        ...options,
+        seed: stored.seed,
+      });
+
+      assert.deepEqual(replay, stored.candidates);
+    }),
+  { arbitrary: { seed: "solver-replay", runs: 20 } }
+);
+
+const reviewCandidate = makeSpec(
+  1,
+  "STARE",
+  "",
+  [],
+  [
+    "STAR",
+    "RATE",
+    "RATS",
+    "TEAR",
+    "EARS",
+    "EAST",
+    "REST",
+    "SEAT",
+    "TEARS",
+    "STARE",
+  ]
+);
+
+it.prop(
+  "applies verdicts without losing the root or admitting undersized trims",
+  [
+    Schema.Literals(["keep", "drop", "trim"]),
+    Schema.NonEmptyArray(
+      Schema.Literals([...reviewCandidate.answers, "OTHER"])
+    ),
+  ],
+  ([status, removeWords]) => {
+    const verdict = ReviewVerdict.make(
+      status === "trim" ? { status, removeWords } : { status }
+    );
+
+    const review = ReviewFile.make({
+      version: 1,
+      verdicts: { [reviewCandidate.id]: verdict },
+    });
+
+    const { selected, stats } = applyReview([reviewCandidate], review, {
+      strictReview: true,
+    });
+
+    const answers = reviewCandidate.answers.filter(
+      (word) => status !== "trim" || !removeWords.includes(word)
+    );
+
+    const invalid =
+      !answers.includes(reviewCandidate.root) || answers.length < 8;
+
+    assert.deepEqual(
+      selected,
+      status === "drop" || invalid ? [] : [{ ...reviewCandidate, answers }]
+    );
+    assert.equal(stats.reviewedKeep, Number(status === "keep"));
+    assert.equal(stats.reviewedDrop, Number(status === "drop"));
+    assert.equal(stats.reviewedTrim, Number(status === "trim" && !invalid));
+    assert.equal(stats.trimmedInvalid, Number(invalid));
+    assert.equal(stats.unreviewedUsed, 0);
+  },
+  { arbitrary: { seed: "review-verdicts", runs: 100 } }
+);
 
 it("validates schemas, cross-field constraints, and CLI error messages strictly", () => {
   assert.ok(Schema.is(AnswerWord)("CAT"));
@@ -921,24 +1069,7 @@ it.effect(
 );
 
 it("applies keep, drop, trim, priority ordering, lead-deck ordering, collisions, and shortfalls in applyReview", () => {
-  const l1Five = makeSpec(
-    1,
-    "STARE",
-    "",
-    [],
-    [
-      "STAR",
-      "RATE",
-      "RATS",
-      "TEAR",
-      "EARS",
-      "EAST",
-      "REST",
-      "SEAT",
-      "TEARS",
-      "STARE",
-    ]
-  );
+  const l1Five = reviewCandidate;
 
   const l1SixA = makeSpec(
     1,
@@ -1378,7 +1509,28 @@ it.effect(
         version: 1,
         seed: "codec-seed",
         perLevel: 5,
-        candidates: [spec],
+        candidates: [
+          spec,
+          CandidateSpec.make({
+            ...makeSpec(
+              3,
+              "PLANET",
+              "X",
+              [2],
+              [
+                "PLAN",
+                "PALE",
+                "LEAP",
+                "LATE",
+                "TALE",
+                "PLANT",
+                "PLATE",
+                "PLANET",
+              ]
+            ),
+            extras: ["PANE"],
+          }),
+        ],
       });
 
       const encodedManifest = yield* Schema.encodeEffect(CandidateManifestJson)(
@@ -1397,8 +1549,12 @@ it.effect(
       const review = ReviewFile.make({
         version: 1,
         verdicts: {
-          "L1-STARE": { status: "keep" },
-          "L1-STREAM": { status: "trim", removeWords: ["RAMS"] },
+          "L1-STARE": { status: "keep", note: "approved" },
+          "L1-STREAM": {
+            status: "trim",
+            removeWords: ["RAMS", "MARS"],
+            note: "plural",
+          },
           "L1-GARDEN": { status: "drop", note: "skip" },
         },
       });
@@ -1412,6 +1568,25 @@ it.effect(
       );
 
       assert.deepEqual(decodedReview, review);
+
+      // Inspect the JSON object shapes inside the string codecs.
+      assert.deepEqual(
+        missingPaths(SchemaAST.toEncoded(CandidateManifest.ast), [
+          decodedManifest,
+        ]),
+        []
+      );
+      assert.deepEqual(
+        missingPaths(SchemaAST.toEncoded(ReviewFile.ast), [decodedReview]),
+        []
+      );
+      assert.deepEqual(
+        missingPaths(
+          SchemaAST.toEncoded(ReviewVerdict.ast),
+          Object.values(decodedReview.verdicts)
+        ),
+        []
+      );
 
       for (const raw of [
         '{"version":1,"verdicts":{"L1-STARE":{"status":"keep","removeWords":["STAR"]}}}',

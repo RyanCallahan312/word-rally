@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { DateTime, Effect, Option, Schema, Struct } from "effect";
+import { missingPaths } from "@word-rally/test-support/schema-coverage";
+import { DateTime, Effect, Option, Schema, SchemaAST, Struct } from "effect";
+import { TestSchema } from "effect/testing";
 
 import * as Game from "../src/game/campaign.ts";
 import { Command, Theme } from "../src/protocol/wire.ts";
@@ -22,21 +24,24 @@ const deck = [
     "TPALXEN",
     "X",
     [2],
-    "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET"
+    "ANT NET PEN TEN LEAP PANE PLANE PLANT PLATE PLANET",
+    "PAN"
   ),
   make(
     4,
     "KITCHENZ",
     "Z",
     [0, 3],
-    "HIT ICE NET HEN KIN TEN TIN INK HINT NECK THIN KITCHEN"
+    "HIT ICE NET HEN KIN TEN TIN INK HINT NECK THIN KITCHEN",
+    "KIT"
   ),
   make(
     5,
     "PICTUREXZ",
     "XZ",
     [2, 4],
-    "CUT CUP PIE PET TIE PIT TIP CURE RICE TRIP PRICE PICTURE"
+    "CUT CUP PIE PET TIE PIT TIP CURE RICE TRIP PRICE PICTURE",
+    "RIP"
   ),
 ];
 
@@ -80,11 +85,13 @@ it.effect(
     Effect.gen(function* roundTrip() {
       const stored = Schema.fromJsonString(Game.GameState);
       const encode = Schema.encodeEffect(stored);
-      const decode = Schema.decodeUnknownEffect(stored);
+      const decode = new TestSchema.Asserts(stored).decoding();
       const round = yield* playing("PLANT");
       const cleared = yield* passed;
       const next = yield* Game.decide(cleared, null, nextLevel("day.3"), end);
       const departed = yield* Game.decide(round, "Kai", leave, open);
+
+      const corpus: Schema.Json[] = [];
 
       for (const game of [
         lobby(),
@@ -97,9 +104,33 @@ it.effect(
         yield* Game.advance(round, end),
         yield* Game.expire(round),
       ]) {
+        const state =
+          "puzzle" in game
+            ? { ...game, revealed: game.revealed ?? false }
+            : game;
+
+        const themed = yield* Schema.decodeEffect(Game.GameState)({
+          ...state,
+          theme: "01",
+          themes: ["01", "40"],
+          themeQueue: ["40"],
+        });
+
+        const encoded = yield* Schema.encodeEffect(Game.GameState)(themed);
+        assert.deepEqual(
+          yield* Schema.decodeEffect(Game.GameState)(encoded),
+          themed
+        );
+        corpus.push(encoded);
         const json = yield* encode(game);
-        assert.deepEqual(yield* decode(json), game, game.phase);
+        yield* decode.succeedEffect(json, game);
       }
+
+      // Countdown forbids discoveries and Expired requires an empty roster.
+      assert.deepEqual(
+        missingPaths(SchemaAST.toEncoded(Game.GameState.ast), corpus),
+        ["$ member 1.finds[]", "$ member 5.players[]"]
+      );
     })
 );
 
@@ -111,6 +142,35 @@ it.effect(
       const restore = Schema.decodeUnknownEffect(Game.GameState);
       const encode = Schema.encodeEffect(Game.GameState);
 
+      const curated = new Set([
+        "classic",
+        "01",
+        "02",
+        "04",
+        "05",
+        "07",
+        "14",
+        "17",
+        "18",
+        "20",
+        "22",
+        "26",
+        "27",
+        "32",
+        "33",
+        "37",
+        "40",
+        "41",
+        "49",
+        "61",
+        "62",
+        "63",
+        "64",
+        "65",
+      ]);
+
+      assert.deepEqual(new Set(Theme.literals), curated);
+
       const ids = Array.from({ length: 80 }, (_, i) =>
         String(i + 1).padStart(2, "0")
       );
@@ -120,7 +180,7 @@ it.effect(
 
         const expected = {
           ...game,
-          theme: Schema.is(Theme)(theme) ? theme : "classic",
+          theme: curated.has(theme) ? theme : "classic",
         };
 
         assert.deepEqual(saved, expected, theme);

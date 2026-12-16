@@ -16,9 +16,9 @@ import { describe, test } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
-const coreRoot = path.join(repoRoot, "packages/core");
+const packages = ["core", "puzzle-compiler"] as const;
 
-const CoreManifestSchema = Schema.fromJsonString(
+const ManifestSchema = Schema.fromJsonString(
   Schema.Struct({
     dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     devDependencies: Schema.optional(
@@ -65,114 +65,152 @@ const runChecked = (
 };
 
 describe("package artifact and runtime contract", () => {
-  test("packed tarball includes every export target and leaks no protocol ranges", () => {
-    const scratch = mkdtempSync(path.join(tmpdir(), "effect-starter-pack-"));
+  test.each(packages)(
+    "%s packed tarball includes every export target and leaks no protocol ranges",
+    (pkg) => {
+      const packageRoot = path.join(repoRoot, "packages", pkg);
+      const scratch = mkdtempSync(path.join(tmpdir(), "effect-starter-pack-"));
 
-    try {
-      const tarball = path.join(scratch, "core.tgz");
-      runChecked(
-        "bun",
-        ["pm", "pack", "--ignore-scripts", "--filename", tarball],
-        coreRoot
-      );
-      assert.ok(existsSync(tarball), "bun pm pack must produce tarball");
-
-      const listing = runChecked("tar", ["-tzf", tarball], scratch).stdout;
-
-      const entries = new Set(
-        listing
-          .split(/\r?\n/u)
-          .map((entry) => entry.trim())
-          .filter(Boolean)
-      );
-
-      const packedManifestText = runChecked(
-        "tar",
-        ["-xOf", tarball, "package/package.json"],
-        scratch
-      ).stdout;
-
-      const manifest =
-        Schema.decodeSync(CoreManifestSchema)(packedManifestText);
-
-      for (const [subpath, target] of Object.entries(manifest.exports)) {
-        assert.match(
-          target,
-          /^\.\//u,
-          `export ${subpath} target must be relative: ${target}`
+      try {
+        const tarball = path.join(scratch, `${pkg}.tgz`);
+        runChecked(
+          "bun",
+          ["pm", "pack", "--ignore-scripts", "--filename", tarball],
+          packageRoot
         );
-        const archiveEntry = `package/${target.slice(2)}`;
+        assert.ok(existsSync(tarball), "bun pm pack must produce tarball");
+
+        const listing = runChecked("tar", ["-tzf", tarball], scratch).stdout;
+
+        const entries = new Set(
+          listing
+            .split(/\r?\n/u)
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        );
+
+        const packedManifestText = runChecked(
+          "tar",
+          ["-xOf", tarball, "package/package.json"],
+          scratch
+        ).stdout;
+
+        const manifest = Schema.decodeSync(ManifestSchema)(packedManifestText);
+
+        assert.ok(Object.keys(manifest.exports).length > 0);
         assert.ok(
-          entries.has(archiveEntry),
-          `packed tarball is missing export target ${archiveEntry} for ${subpath}`
+          !Object.keys(manifest.exports).some((name) =>
+            name.includes("test-support")
+          )
         );
-      }
 
-      for (const group of [
-        manifest.dependencies,
-        manifest.peerDependencies,
-        manifest.optionalDependencies,
-      ]) {
-        for (const [dep, range] of Object.entries(group ?? {})) {
+        for (const [subpath, target] of Object.entries(manifest.exports)) {
+          assert.match(
+            target,
+            /^\.\//u,
+            `export ${subpath} target must be relative: ${target}`
+          );
+          const archiveEntry = `package/${target.slice(2)}`;
           assert.ok(
-            !range.startsWith("catalog:") && !range.startsWith("workspace:"),
-            `packed manifest leaked protocol version for ${dep}: ${range}`
+            entries.has(archiveEntry),
+            `packed tarball is missing export target ${archiveEntry} for ${subpath}`
           );
         }
+
+        for (const group of [
+          manifest.dependencies,
+          manifest.peerDependencies,
+          manifest.optionalDependencies,
+        ]) {
+          for (const [dep, range] of Object.entries(group ?? {})) {
+            assert.notEqual(dep, "@word-rally/test-support");
+            assert.ok(
+              !range.startsWith("catalog:") && !range.startsWith("workspace:"),
+              `packed manifest leaked protocol version for ${dep}: ${range}`
+            );
+          }
+        }
+      } finally {
+        rmSync(scratch, { force: true, recursive: true });
       }
-    } finally {
-      rmSync(scratch, { force: true, recursive: true });
     }
-  });
+  );
 
-  test("built entrypoint loads cleanly in fresh isolated Bun with zero noise", () => {
-    const distEntry = path.join(coreRoot, "dist/game/campaign.js");
-    assert.ok(
-      existsSync(distEntry),
-      "packages/core/dist/game/campaign.js must exist before running package contract"
-    );
+  test.each(packages)(
+    "%s built entrypoint loads cleanly in fresh isolated Bun with zero noise",
+    (pkg) => {
+      const packageRoot = path.join(repoRoot, "packages", pkg);
 
-    const url = pathToFileURL(distEntry).href;
+      const distEntry = path.join(
+        packageRoot,
+        pkg === "core" ? "dist/game/campaign.js" : "dist/solver.js"
+      );
 
-    const script = [
-      `const mod = await import(${JSON.stringify(url)});`,
-      'const wire = await import("@word-rally/core/protocol");',
-      'const {points} = await import("@word-rally/core/scoring");',
-      'const {catalog} = await import("@word-rally/core/catalog");',
-      'if (!mod.advance || points("PLANT") !== 7 || !catalog.length || !wire.Command || "catalog" in wire) throw new Error("Invalid game exports");',
-    ].join(" ");
+      assert.ok(
+        existsSync(distEntry),
+        `${distEntry} must exist before running package contract`
+      );
 
-    const result = spawnSync(process.execPath, ["--eval", script], {
-      cwd: coreRoot,
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+      const url = pathToFileURL(distEntry).href;
 
-    if (result.error) {
-      throw result.error;
+      const checks =
+        pkg === "core"
+          ? [
+              'const wire = await import("@word-rally/core/protocol");',
+              'const {points} = await import("@word-rally/core/scoring");',
+              'const {catalog} = await import("@word-rally/core/catalog");',
+              'if (!mod.advance || points("PLANT") !== 7 || !catalog.length || !wire.Command || "catalog" in wire) throw new Error("Invalid game exports");',
+            ]
+          : [
+              'const {cli} = await import("puzzle-compiler/cli");',
+              'if (!cli || mod.defaultPlan().length !== 5) throw new Error("Invalid compiler exports");',
+            ];
+
+      const script = [
+        `const mod = await import(${JSON.stringify(url)});`,
+        ...checks,
+      ].join(" ");
+
+      const result = spawnSync(process.execPath, ["--eval", script], {
+        cwd: packageRoot,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+
+      if (result.error) {
+        throw result.error;
+      }
+
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(result.stdout, "", "isolated import must emit no stdout");
+      assert.equal(result.stderr, "", "isolated import must emit no stderr");
     }
-
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.equal(result.stdout, "", "isolated import must emit no stdout");
-    assert.equal(result.stderr, "", "isolated import must emit no stderr");
-  });
+  );
 
   test("workspace packages and adapters resolve the same single Effect installation", () => {
     const fromRoot = createRequire(path.join(repoRoot, "package.json"));
-    const fromCore = createRequire(path.join(coreRoot, "package.json"));
 
     const fromPlatformBun = createRequire(
       fromRoot.resolve("@effect/platform-bun/package.json")
     );
 
     const rootEffect = realpathSync(fromRoot.resolve("effect/package.json"));
-    const coreEffect = realpathSync(fromCore.resolve("effect/package.json"));
 
     const platformEffect = realpathSync(
       fromPlatformBun.resolve("effect/package.json")
     );
 
-    assert.equal(coreEffect, rootEffect);
+    for (const pkg of packages) {
+      const fromPackage = createRequire(
+        path.join(repoRoot, "packages", pkg, "package.json")
+      );
+
+      assert.equal(
+        realpathSync(fromPackage.resolve("effect/package.json")),
+        rootEffect
+      );
+    }
+
     assert.equal(platformEffect, rootEffect);
 
     const rootVersion = Schema.decodeSync(

@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.test.json",
   "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
-  "include": ["src", "test/**/*.ts"]
+  "include": [
+    "src",
+    "test/**/*.ts",
+    "vitest.config.ts",
+    "vitest.oracle.config.ts"
+  ]
 }

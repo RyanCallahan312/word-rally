@@ -15,6 +15,8 @@ export class DockerUnavailable extends Schema.TaggedError<
 const unavailable = (cause?: unknown) =>
   new DockerUnavailable({ cause: Redacted.make(cause) });
 
+const Linux = Schema.Literal("linux");
+
 const dockerConfig = Config.all({
   host: Config.String("DOCKER_HOST").pipe(Config.withDefault("")),
   context: Config.String("DOCKER_CONTEXT").pipe(Config.withDefault("")),
@@ -35,7 +37,7 @@ export const dockerEnvironment = Effect.fn("Docker.environment")(
       Effect.orElseSucceed(() => "")
     );
 
-    if (daemon) {
+    if (Schema.is(Linux)(daemon)) {
       return {};
     }
 
@@ -53,7 +55,7 @@ export const dockerEnvironment = Effect.fn("Docker.environment")(
     const socket = `npipe://${pipe.replaceAll("\\", "/")}`;
 
     yield* read("docker", ["--host", socket, ...version]).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Literal("linux"))),
+      Effect.flatMap(Schema.decodeUnknownEffect(Linux)),
       Effect.mapError(unavailable)
     );
 

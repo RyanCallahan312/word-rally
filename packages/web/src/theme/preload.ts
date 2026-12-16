@@ -1,6 +1,6 @@
 import { Theme } from "@word-rally/core/protocol";
 import type { ThemeData } from "@word-rally/core/protocol";
-import { Array as Arr, Effect, Schema, Stream } from "effect";
+import { Array as Arr, Context, Effect, Schema, Stream } from "effect";
 import { Subscription } from "effect/ui";
 import { HtmlHead, HtmlImages } from "effect/ui/html";
 
@@ -17,20 +17,31 @@ const smallPoolLimit = 6;
 const isClassic = Schema.is(Theme.pick(["classic"]));
 const isHostIntent = Schema.is(EntryIntent.pick(["host"]));
 
-const warmPromise = (key: string, run: () => Promise<void>) =>
+// Invariant: Each speculative loader handles failed imports; activation retries on demand.
+const loaders = {
+  "warm-link": preloadLink,
+  "warm-invitation": Invitation.preload,
+  "warm-shader49": preloadShader49,
+};
+
+export const Preloads = Context.Reference("web/Preloads", {
+  defaultValue: () => loaders,
+});
+
+const warmPromise = (key: keyof typeof loaders) =>
   Subscription.make(
     key,
-    Stream.fromEffect(
-      Effect.tryPromise({
-        try: run,
-        catch: () => "unavailable" as const,
-      }).pipe(Effect.ignore)
-    ).pipe(Stream.drain)
+    Effect.service(Preloads).pipe(
+      Effect.map((service) => service[key]),
+      Effect.flatMap(Effect.promise),
+      Stream.fromEffect,
+      Stream.drain
+    )
   );
 
-const warmLink = warmPromise("warm-link", preloadLink);
-const warmInvitation = warmPromise("warm-invitation", Invitation.preload);
-const warmShader49 = warmPromise("warm-shader49", preloadShader49);
+const warmLink = warmPromise("warm-link");
+const warmInvitation = warmPromise("warm-invitation");
+const warmShader49 = warmPromise("warm-shader49");
 
 const warmPreview = Subscription.make(
   "warm-preview",

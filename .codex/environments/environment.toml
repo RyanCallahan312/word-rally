@@ -1,5 +1,5 @@
 version = 1
-name = "effect-starter"
+name = "word-rally"
 
 [setup]
 script = "bun install --frozen-lockfile"

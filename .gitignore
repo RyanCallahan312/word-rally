@@ -14,3 +14,8 @@ coverage/
 routeTree.gen.ts
 playwright-report/
 test-results/
+mutants.out*
+reports/
+.stryker-tmp/
+.oracle-gaps-*/
+.vitest/

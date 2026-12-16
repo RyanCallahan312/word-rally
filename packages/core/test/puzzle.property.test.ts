@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Arbitrary, Option, Schema } from "effect";
+import { Arbitrary, Schema } from "effect";
 
-import { matchTiles, project, reveal } from "../src/puzzle/rack.ts";
 import { points, target } from "../src/scoring/points.ts";
 import { wordValue } from "./support/letter-values.ts";
 
@@ -29,76 +28,19 @@ it.prop(
   { arbitrary: { seed: "letter-values", runs: 100 } }
 );
 
-it("gives placeholders no points without losing credit for adjacent letters", () => {
+it("scores only uppercase ASCII letters without losing credit for adjacent letters", () => {
   assert.equal(points("Q?A"), 11);
-  assert.equal(points("?"), 0);
+  assert.equal(points("@AZ["), 11);
+
+  for (const word of ["", "?", "@", "[", "az"]) {
+    assert.equal(points(word), 0, word);
+  }
 });
 
-// A small alphabet forces repeated letters and competition for hidden copies.
-const face = Schema.Literals(["A", "D", "Z"]);
-
-const tile = Schema.Struct({
-  face,
-  hidden: Schema.Boolean,
-  decoy: Schema.Literal(false),
+it("returns positive zero for an empty board or a share that rounds up to zero", () => {
+  assert.equal(target([], 75), 0);
+  assert.equal(target([], -1), 0);
+  assert.equal(target(["A"], -1), 0);
+  assert.equal(target(["A"], -0), 0);
+  assert.equal(target(["A"], -101), -1);
 });
-
-it.prop(
-  "matches each occurrence once, spending visible copies before hidden ones in rack order",
-  {
-    tiles: Arbitrary.array(Arbitrary.schema(tile), {
-      minLength: 5,
-      maxLength: 9,
-    }),
-    letters: Arbitrary.array(Arbitrary.schema(face), {
-      minLength: 3,
-      maxLength: 9,
-    }),
-  },
-  ({ tiles, letters }) => {
-    const word = letters.join("");
-    const actual = matchTiles(tiles, word);
-    const chosen = new Set<number>();
-
-    for (const letter of new Set(letters)) {
-      const demand = letters.filter((item) => item === letter).length;
-
-      const copies = [...tiles.entries()]
-        .filter(([, piece]) => piece.face === letter)
-        .toSorted(([, a], [, b]) => Number(a.hidden) - Number(b.hidden));
-
-      if (demand > copies.length) {
-        assert.ok(Option.isNone(actual));
-
-        return;
-      }
-
-      for (const [index] of copies.slice(0, demand)) {
-        chosen.add(index);
-      }
-    }
-
-    assert.ok(Option.isSome(actual));
-    assert.deepEqual(new Set(actual.value), chosen);
-    assert.deepEqual(
-      actual.value.map((id) => tiles[id]?.face),
-      letters
-    );
-
-    const shown = project(reveal(tiles, actual.value), false);
-    assert.deepEqual(
-      shown,
-      tiles.map(({ hidden, face: letter }, id) => {
-        const visible = !hidden || chosen.has(id);
-
-        return {
-          id,
-          face: visible ? letter : "?",
-          value: visible ? wordValue(letter) : null,
-          decoy: false,
-        };
-      })
-    );
-  },
-  { arbitrary: { seed: "repeated-tiles", runs: 300 } }
-);

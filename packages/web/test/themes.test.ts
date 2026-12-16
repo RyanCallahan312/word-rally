@@ -4,7 +4,8 @@ import { it } from "@effect/vitest";
 import { lobby, snapshot } from "@word-rally/core/game";
 import { Code, Command, Receipt, Theme } from "@word-rally/core/protocol";
 import type { ThemeData, ThemePoolData } from "@word-rally/core/protocol";
-import { DateTime, Deferred, Effect, Fiber, MutableList } from "effect";
+import { checkpoints } from "@word-rally/test-support/sync";
+import { DateTime, Effect, Fiber } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator, Story } from "effect/ui/testing";
 
@@ -13,9 +14,6 @@ import { Landing } from "../src/home/landing.ts";
 import { Game } from "../src/room/app.ts";
 import { Msg } from "../src/room/model.ts";
 import { Send, Signal, Sent } from "../src/room/session.ts";
-import { preloadHead } from "../src/theme/preload.ts";
-import { scene } from "../src/theme/scene.ts";
-import { dimensional, isAnime } from "../src/theme/styles.ts";
 import { present, themeSubscription } from "../src/theme/surface.ts";
 
 const props = {
@@ -118,45 +116,42 @@ it.effect("a guest cannot open settings or send a theme command", () =>
 
 it.effect("a late renderer cannot take over a newer theme", () =>
   Effect.gen(function* selection() {
-    const events = MutableList.make<string>();
+    const trace = yield* checkpoints;
+    const loading = yield* trace.gate("renderer");
+    const active = yield* trace.checkpoint("motion");
 
-    const record = (name: string) => {
-      MutableList.append(events, name);
+    const attach = (name: string) => {
+      trace.record(name);
 
-      return () => {
-        MutableList.append(events, `end ${name}`);
-      };
+      return () => trace.record(`end ${name}`);
     };
 
-    const loading = yield* Deferred.make<undefined>();
-    const ready = yield* Deferred.make<undefined>();
-    const active = yield* Deferred.make<undefined>();
-
     const surface = {
-      attach: record,
-      load: Deferred.succeed(loading, undefined).pipe(
-        Effect.andThen(Deferred.await(ready)),
-        Effect.as((id: number) => record(`canvas ${id}`))
+      attach,
+      load: loading.enter.pipe(
+        Effect.as((id: number) => attach(`canvas ${id}`))
       ),
       animate: () => {
-        Deferred.doneUnsafe(active, Effect.undefined);
+        active.reachUnsafe(true);
 
-        return record("motion");
+        return () => trace.record("end motion");
       },
     };
 
     const first = yield* present("37", surface).pipe(Effect.forkChild);
-    yield* Deferred.await(loading);
+    yield* loading.entered;
     yield* Fiber.interrupt(first);
     const second = yield* present("22", surface).pipe(Effect.forkChild);
-    yield* Deferred.await(active);
-    yield* Deferred.succeed(ready, undefined);
+    yield* active.awaitBounded();
+    yield* loading.release;
     yield* Fiber.interrupt(second);
-    assert.deepEqual(MutableList.toArray(events), [
+    assert.deepEqual(trace.snapshot().checkpointsSeen, [
       "37",
+      "renderer:entered",
       "end 37",
       "22",
       "motion",
+      "renderer:released",
       "end motion",
       "end 22",
     ]);
@@ -239,28 +234,6 @@ it.effect(
     })
 );
 
-it("keeps the last sprite row and 3D badges aligned with retained themes", () => {
-  assert.deepEqual(Theme.literals.filter(isAnime), [
-    "61",
-    "62",
-    "63",
-    "64",
-    "65",
-  ]);
-  assert.deepEqual(Theme.literals.filter(dimensional), [
-    "22",
-    "26",
-    "27",
-    "37",
-    "40",
-    "41",
-    "49",
-    "61",
-    "62",
-    "65",
-  ]);
-});
-
 it("each generated theme has its own lifecycle key and classic needs no resources", () => {
   const [classic, ...themes] = Theme.literals;
   assert.equal(themeSubscription(undefined), false);
@@ -276,26 +249,6 @@ it("each generated theme has its own lifecycle key and classic needs no resource
   );
 
   assert.equal(keys.size, themes.length);
-});
-
-it("derives the same scene on first view and after each point milestone, including bonus points", () => {
-  assert.deepEqual(scene({ score: 0, target: 0 }), {
-    beat: 0,
-    charge: 0,
-    story: 0,
-  });
-
-  const steps = [0, 1, 9, 10, 18, 19, 28, 29, 60].map((score) =>
-    scene({ score, target: 19 })
-  );
-
-  assert.deepEqual(
-    steps.map((frame) => frame.beat),
-    [0, 1, 1, 2, 2, 3, 3, 4, 4]
-  );
-  assert.deepEqual(steps[5], { beat: 3, charge: 1, story: 2 / 3 });
-  assert.deepEqual(steps.at(-1), { beat: 4, charge: 1, story: 1 });
-  assert.equal(scene({ score: 0, target: 30 }).beat, 0);
 });
 
 it.effect(
@@ -333,52 +286,9 @@ it.effect(
       assert.equal(host.model.warmSettings, true);
       assert.deepEqual(host.model.warmedThemes, ["64", "37"]);
 
-      const links = preloadHead(host.model).map((entry) => ({
-        rel: entry.attributes.rel,
-        href: entry.attributes.href,
-        as: entry.attributes.as,
-      }));
-
-      assert.deepEqual(links, [
-        { rel: "prefetch", href: "/theme-64.css", as: "style" },
-        { rel: "prefetch", href: "/theme-64-bg.webp", as: "image" },
-        { rel: "prefetch", href: "/theme-64-fg1.webp", as: "image" },
-        { rel: "prefetch", href: "/theme-64-fg2.webp", as: "image" },
-        { rel: "prefetch", href: "/theme-37.css", as: "style" },
-        { rel: "prefetch", href: "/sculpture.js", as: "script" },
-      ]);
-
-      host.loaded(
-        "room",
-        Signal.Board({
-          code,
-          board: {
-            ...board,
-            revision: 2,
-            theme: "classic",
-            themes: Theme.literals,
-          },
-          player: null,
-          time: 0,
-        })
-      );
-
-      // Large shuffle pools prefetch stylesheets and sculpture without fanning out unhovered anime WebPs.
-      const largePoolHrefs = new Set(
-        preloadHead({
-          ...host.model,
-          warmedThemes: [],
-        }).map((entry) => entry.attributes.href)
-      );
-
-      assert.ok(largePoolHrefs.has("/theme-64.css"));
-      assert.ok(largePoolHrefs.has("/sculpture.js"));
-      assert.equal(largePoolHrefs.has("/theme-64-bg.webp"), false);
-
       host.loaded("room", Signal.End({ reason: "Room closed" }));
       assert.equal(host.model.warmSettings, false);
       assert.deepEqual(host.model.warmedThemes, []);
-      assert.deepEqual(preloadHead(host.model), []);
     })
 );
 

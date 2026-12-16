@@ -1,32 +1,20 @@
-import { availableParallelism } from "node:os";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import stryker from "@stryker-mutator/core/package.json" with { type: "json" };
-import { Effect, FileSystem, Path, Runtime, Schema } from "effect";
+import { Effect, Runtime, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import config from "../stryker.config.json" with { type: "json" };
+import { nodeChildEnv, resolveNodeBinary } from "./node-runtime.ts";
 
-// The root bunfig puts a temporary Node alias on PATH. Stryker needs actual
-// Node workers. Keep the normal Bun runtime for every other project command.
-const searchPath = process.env["PATH"]
-  ?.split(path.delimiter)
-  .filter((dir) => !path.basename(dir).startsWith("bun-node-"))
-  .join(path.delimiter);
+const node = resolveNodeBinary();
 
-const node = searchPath && Bun.which("node", { PATH: searchPath });
+const manifest = import.meta
+  .resolve("@systemfsoftware/stryker-js/package.json");
 
-if (!node) {
-  throw new Error("Install Node.js 22 or newer to run Stryker.");
-}
+const cli = fileURLToPath(new URL("dist/main.mjs", manifest));
 
-const manifest = import.meta.resolve("@stryker-mutator/core/package.json");
-const cli = fileURLToPath(new URL(stryker.bin.stryker, manifest));
-
-// Why: Static schema mutations reload a test suite. Keep that suite local
-// to its owner and enforce the threshold independently in every package.
+// Why: Keep each package and infra slice isolated so mutation suites stay local
+// to their owning tests and report independent scores.
 const Scope = Schema.Literals([
   "core",
   "web",
@@ -34,6 +22,7 @@ const Scope = Schema.Literals([
   "infra/cloudflare",
   "infra/rivet",
   "infra/deployment",
+  "infra/local",
   "puzzle-compiler",
 ]);
 
@@ -57,49 +46,14 @@ class MutationFailed extends Schema.TaggedError<
   }
 }
 
-const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-
-const scopeConcurrency = scopes.length > 1 ? 2 : 1;
-
-const workerConcurrency = Math.max(
-  4,
-  Math.min(16, Math.floor(availableParallelism() / scopeConcurrency))
-);
-
 const run = Effect.fn("Mutation.run")(function* run(scope: typeof Scope.Type) {
-  const fs = yield* FileSystem.FileSystem;
-  const paths = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-  const directory = yield* fs.makeTempDirectoryScoped({
-    directory: ".cache",
-    prefix: "mutation-",
-  });
-
-  const folder = `coverage/mutation/${scope}`;
-  const file = paths.join(directory, "stryker.json");
-
-  const prefix = `packages/${scope.replace("/", "/src/")}/`;
-  const mutate = config.mutate.filter((glob) => glob.startsWith(prefix));
-
-  if (!mutate.length) {
-    return yield* new MutationFailed({ code: 1, scope });
-  }
-
-  const contents = yield* encode({
-    ...config,
-    concurrency: workerConcurrency,
-    mutate,
-    tempDirName: paths.join(directory, "stryker"),
-    incrementalFile: `.cache/mutations-${scope.replace("/", "-")}.json`,
-    htmlReporter: { fileName: `${folder}/index.html` },
-    jsonReporter: { fileName: `${folder}/report.json` },
-  });
-
-  yield* fs.writeFileString(file, contents);
-
-  const child = ChildProcess.make(node, [cli, "run", file, ...args], {
-    env: { PATH: searchPath, WORD_RALLY_MUTATION_SCOPE: scope },
+  const child = ChildProcess.make(node, [cli, "run", ...args], {
+    env: nodeChildEnv({
+      ALLOW_LOCAL_MUTATION: "1",
+      WORD_RALLY_MUTATION_SCOPE: scope,
+    }),
     extendEnv: true,
     stdout: "inherit",
     stderr: "inherit",
@@ -110,15 +64,11 @@ const run = Effect.fn("Mutation.run")(function* run(scope: typeof Scope.Type) {
   if (code !== 0) {
     return yield* new MutationFailed({ code, scope });
   }
-}, Effect.scoped);
+});
 
 BunRuntime.runMain(
-  Effect.gen(function* main() {
-    const fs = yield* FileSystem.FileSystem;
-    yield* fs.makeDirectory(".cache", { recursive: true });
-    yield* Effect.forEach(scopes, run, {
-      concurrency: scopeConcurrency,
-      discard: true,
-    });
+  Effect.forEach(scopes, run, {
+    concurrency: 1,
+    discard: true,
   }).pipe(Effect.provide(BunServices.layer))
 );

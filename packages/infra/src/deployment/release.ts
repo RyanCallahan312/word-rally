@@ -1,10 +1,10 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
-import { Console, Effect, Layer, Redacted, Schema } from "effect";
+import { Console, Effect, Redacted, Schema } from "effect";
 import { Digest } from "effect/crypto";
 
 import { PermanentStage, previewStage, targetFor } from "#deployment/target";
 import { prepare, verify, workspace } from "#deployment/verification";
-import { dockerEnvironment, readCommand, runScript } from "#platform/platform";
+import { dockerEnvironment, readCommand } from "#platform/platform";
 
 const Action = Schema.Literals(["plan", "deploy", "smoke"]);
 const isDeploy = Schema.is(Action.pick(["deploy"]));
@@ -43,9 +43,7 @@ const preview = Effect.fn("Release.preview")(function* preview(
 ) {
   const raw = branch ?? (yield* read("git", ["branch", "--show-current"]));
 
-  if (!Schema.is(Branch)(raw)) {
-    return yield* invalidBranch();
-  }
+  yield* Schema.decodeEffect(Branch)(raw).pipe(Effect.mapError(invalidBranch));
 
   yield* read("git", ["check-ref-format", "--branch", raw]).pipe(
     Effect.mapError(invalidBranch)
@@ -60,10 +58,7 @@ export const resolveRelease = Effect.fn("Release.resolve")(
     read: typeof readCommand = readCommand
   ) {
     const [action, kind, branch] = yield* Schema.decodeUnknownEffect(Arguments)(
-      args,
-      {
-        onExcessProperty: "error",
-      }
+      args
     ).pipe(
       Effect.mapError(
         (cause) =>
@@ -120,31 +115,36 @@ export const runRelease = Effect.fn("Release.run")(function* runRelease(
   yield* run(isSmoke(action) ? ["smoke", stage] : command(action));
 });
 
+export const releaseCommand = Effect.fn("Release.command")(
+  function* releaseCommand(
+    argv: readonly string[],
+    checks: typeof workspace = workspace
+  ) {
+    const args = argv.slice(2);
+
+    if (Schema.is(Schema.Tuple([Schema.Literal("verify")]))(args)) {
+      yield* verify(checks);
+      yield* Console.log("Word Rally verification passed.");
+
+      return;
+    }
+
+    if (Schema.is(Schema.Literal("profile"))(args[0])) {
+      yield* checks.run(["alchemy", ...args]);
+
+      return;
+    }
+
+    const release = yield* resolveRelease(args);
+    const { action, target } = release;
+    yield* Console.log(
+      `${action} ${target.stage}  ${target.url}  ${target.cluster}`
+    );
+    yield* runRelease(release, checks);
+  },
+  Effect.provide([BunServices.layer, Digest.layerWebCrypto])
+);
+
 if (import.meta.main) {
-  const args = Bun.argv.slice(2);
-  const services = Layer.merge(BunServices.layer, Digest.layerWebCrypto);
-
-  BunRuntime.runMain(
-    Effect.gen(function* main() {
-      if (Schema.is(Schema.Tuple([Schema.Literal("verify")]))(args)) {
-        yield* verify();
-        yield* Console.log("Word Rally verification passed.");
-
-        return;
-      }
-
-      if (Schema.is(Schema.Literal("profile"))(args[0])) {
-        yield* runScript(["alchemy", ...args]);
-
-        return;
-      }
-
-      const release = yield* resolveRelease(args);
-      const { action, target } = release;
-      yield* Console.log(
-        `${action} ${target.stage}  ${target.url}  ${target.cluster}`
-      );
-      yield* runRelease(release);
-    }).pipe(Effect.provide(services))
-  );
+  BunRuntime.runMain(releaseCommand(Bun.argv));
 }

@@ -28,6 +28,7 @@ import {
   standings as currentStandings,
   validBoard,
   validCredit,
+  validThemes,
 } from "#game/round";
 import { Command, Receipt, Snapshot, Theme } from "#protocol/wire";
 import type { CommandData, PlayerData } from "#protocol/wire";
@@ -61,10 +62,6 @@ const standings = {
 type SavedStandings = Schema.Struct.Type<typeof standings>;
 
 const normalizeThemes = <A extends SavedStandings>(game: A): A => {
-  if (!game.themes && !game.themeQueue) {
-    return game;
-  }
-
   const restored: Types.Mutable<A> = { ...game };
   delete restored.themes;
   delete restored.themeQueue;
@@ -98,14 +95,17 @@ const restoreThemes = <
 >(
   schema: S
 ) =>
-  schema.pipe(
-    Schema.decode(
-      SchemaTransformation.transform({
-        decode: normalizeThemes<S["Type"]>,
-        encode: Fn.identity,
-      })
+  schema
+    .pipe(
+      Schema.decode(
+        SchemaTransformation.transform({
+          decode: (game: S["Type"]) =>
+            game.themes || game.themeQueue ? normalizeThemes(game) : game,
+          encode: Fn.identity,
+        })
+      )
     )
-  );
+    .check(validThemes);
 
 const phase = <P extends string>(name: P) =>
   Schema.Struct({ phase: Schema.tag(name), ...standings, ...round }).check(

@@ -25,18 +25,18 @@ const rooms = Layer.unwrap(
   )
 );
 
+export const makeRoom = Effect.gen(function* makeRoom() {
+  const { id } = yield* Rivet.DurableObjectState;
+  const room = RoomInfo.make({ roomCode: id.name });
+
+  return {
+    ...(yield* actor),
+    info: () => Effect.succeed(room),
+  };
+}).pipe(Effect.withSpan("GameRoom.make"));
+
 export default class GameRoom extends Rivet.DurableObject<GameRoom>()(
   "GameRoom",
   { main: import.meta.url },
-  Effect.succeed(
-    Effect.gen(function* makeRoom() {
-      const { id } = yield* Rivet.DurableObjectState;
-      const room = RoomInfo.make({ roomCode: id.name });
-
-      return {
-        ...(yield* actor),
-        info: () => Effect.succeed(room),
-      };
-    })
-  ).pipe(Effect.provide(rooms))
+  Effect.succeed(makeRoom).pipe(Effect.provide(rooms))
 ) {}

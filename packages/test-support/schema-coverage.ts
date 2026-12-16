@@ -21,6 +21,7 @@ export const missingPaths = (
   corpus: readonly Schema.Json[]
 ): readonly string[] => {
   const missing: string[] = [];
+  const active = new Set<SchemaAST.AST>();
 
   const check = (
     ast: SchemaAST.AST,
@@ -41,7 +42,13 @@ export const missingPaths = (
     path: string,
     examples: readonly Schema.Json[]
   ) => {
-    if (SchemaAST.isObjects(ast)) {
+    if (SchemaAST.isSuspend(ast)) {
+      if (!active.has(ast)) {
+        active.add(ast);
+        walk(ast.thunk(), path, examples);
+        active.delete(ast);
+      }
+    } else if (SchemaAST.isObjects(ast)) {
       const objects = examples.filter(isJsonObject);
 
       for (const { name, type } of ast.propertySignatures) {

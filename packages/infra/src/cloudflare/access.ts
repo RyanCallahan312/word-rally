@@ -7,6 +7,9 @@ const Email = Schema.String.check(
   Schema.isPattern(/^[^@\s,;*]+@[^@\s,;*]+\.[^@\s,;*]+$/u)
 );
 
+const accessHost =
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+cloudflareaccess\.com$/u;
+
 export const isAccessLogin = (
   hostname: string,
   status: number,
@@ -23,7 +26,8 @@ export const isAccessLogin = (
     url.username === "" &&
     url.password === "" &&
     url.port === "" &&
-    url.hostname.endsWith(".cloudflareaccess.com") &&
+    url.hostname.length <= 253 &&
+    accessHost.test(url.hostname) &&
     url.pathname === `/cdn-cgi/access/login/${hostname}`
   );
 };

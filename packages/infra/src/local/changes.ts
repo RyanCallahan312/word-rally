@@ -1,6 +1,8 @@
-import { Effect, FileSystem, Stream } from "effect";
+import { Effect, FileSystem, Schema, Stream } from "effect";
 
 import { LocalError } from "#local/session";
+
+const isDependencyDirectory = Schema.is(Schema.Literal("node_modules"));
 
 const sources = [
   "src",
@@ -26,8 +28,13 @@ export const changes = Stream.unwrap(
         path.endsWith(".svg") ||
         path.endsWith(".webp") ||
         path.endsWith(".html")) &&
-      !path.startsWith(".") &&
-      !path.startsWith("node_modules")
+      path
+        .split(/[\\/]/u)
+        .every(
+          (segment) =>
+            segment === "." ||
+            (!segment.startsWith(".") && !isDependencyDirectory(segment))
+        )
   ),
   Stream.debounce("250 millis"),
   Stream.mapError(

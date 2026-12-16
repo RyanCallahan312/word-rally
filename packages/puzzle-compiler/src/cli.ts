@@ -3,6 +3,7 @@ import { levels } from "@word-rally/core/puzzle";
 import {
   Array as Arr,
   Console,
+  Context,
   Effect,
   Layer,
   Option,
@@ -13,13 +14,13 @@ import {
 import { Command, Flag } from "effect/cli";
 
 import { emitCatalogSource, summarizePuzzles } from "#emit";
+import type { LexiconIndex } from "#lexicon";
 import { applyReview, chunkCandidates, formatReviewPrompt } from "#review";
 import {
   CandidateManifest,
   InvalidCompiledPuzzleError,
   PositiveInt,
   QuotaShortfallError,
-  ReviewVerdict,
   WorkspacePaths,
 } from "#schema";
 import type {
@@ -34,6 +35,11 @@ import {
   toCorePuzzle,
 } from "#solver";
 import { PuzzleWorkspace } from "#workspace";
+
+export const ReviewSelection = Context.Reference<typeof applyReview>(
+  "PuzzleCompiler/ReviewSelection",
+  { defaultValue: () => applyReview }
+);
 
 const perLevelFlag = Flag.Int("per-level").pipe(
   Flag.withSchema(PositiveInt),
@@ -102,36 +108,20 @@ const formatSummary = (label: string, summary: CatalogSummaryData): string => {
   ].join("\n");
 };
 
-const removedFor = (
+const prepareCandidates = (
+  candidates: readonly CandidateSpecData[],
   reviewFile: ReviewFileData,
-  id: string
-): ReadonlySet<string> | undefined => {
-  const verdict = reviewFile.verdicts[id];
-
-  return verdict && ReviewVerdict.guards.trim(verdict)
-    ? new Set(verdict.removeWords)
-    : undefined;
-};
-
-const prepareCandidates = Effect.fn("PuzzleCompiler.prepareCandidates")(
-  function* prepareCandidates(
-    candidates: readonly CandidateSpecData[],
-    reviewFile: ReviewFileData
-  ) {
-    const workspace = yield* PuzzleWorkspace;
-    const rootIndex = yield* workspace.loadLexicon();
-
-    return candidates.map((spec) =>
-      popularizeAnswers(spec, rootIndex, removedFor(reviewFile, spec.id))
-    );
-  }
-);
+  rootIndex: LexiconIndex
+) =>
+  candidates.map((spec) =>
+    reviewFile.verdicts[spec.id] ? spec : popularizeAnswers(spec, rootIndex)
+  );
 
 const enrichWithExtras = Effect.fn("PuzzleCompiler.enrichWithExtras")(
-  function* enrichWithExtras(selected: readonly CandidateSpecData[]) {
-    const workspace = yield* PuzzleWorkspace;
-    const answerIndex = yield* workspace.loadAnswerLexicon();
-
+  function* enrichWithExtras(
+    selected: readonly CandidateSpecData[],
+    answerIndex: Option.Option<LexiconIndex>
+  ) {
     if (Option.isNone(answerIndex)) {
       return selected;
     }
@@ -159,7 +149,8 @@ const ensureManifest = Effect.fn("PuzzleCompiler.ensureManifest")(
     perLevel: number,
     reserve: number,
     seed: string,
-    regenerate: boolean
+    regenerate: boolean,
+    loadedIndex?: LexiconIndex
   ) {
     const workspace = yield* PuzzleWorkspace;
 
@@ -167,11 +158,16 @@ const ensureManifest = Effect.fn("PuzzleCompiler.ensureManifest")(
       const existing = yield* workspace.loadManifest();
 
       if (Option.isSome(existing)) {
+        // Why: Reviews refer to this exact pool. Only "candidates" replaces it.
+        yield* Console.log(
+          `Using candidates.json (seed=${existing.value.seed}, per-level=${String(existing.value.perLevel)}). Run candidates to change generation settings.`
+        );
+
         return existing.value;
       }
     }
 
-    const index = yield* workspace.loadLexicon();
+    const index = loadedIndex ?? (yield* workspace.loadLexicon());
 
     const candidates = yield* generateCandidates(index, {
       perLevel,
@@ -234,6 +230,8 @@ const promptsCommand = Command.make(
         { concurrency: 1 }
       );
 
+      yield* workspace.prunePromptBatches(batches.length);
+
       yield* Console.log(
         `Wrote ${String(batches.length)} review prompt files to ${workspace.promptsDir}`
       );
@@ -256,21 +254,32 @@ const statsCommand = Command.make(
     Effect.gen(function* runStats() {
       const workspace = yield* PuzzleWorkspace;
       const index = yield* workspace.loadLexicon();
-      const manifest = yield* ensureManifest(perLevel, reserve, seed, false);
-      const reviewFile = yield* workspace.loadReviewFile();
 
-      const prepared = yield* prepareCandidates(
-        manifest.candidates,
-        reviewFile
+      const manifest = yield* ensureManifest(
+        perLevel,
+        reserve,
+        seed,
+        false,
+        index
       );
 
-      const outcome = applyReview(prepared, reviewFile, {
+      const reviewFile = yield* workspace.loadReviewFile();
+
+      const prepared = prepareCandidates(
+        manifest.candidates,
+        reviewFile,
+        index
+      );
+
+      const select = yield* ReviewSelection;
+
+      const outcome = select(prepared, reviewFile, {
         perLevel,
         strictReview,
       });
 
       const answerIndex = yield* workspace.loadAnswerLexicon();
-      const selected = yield* enrichWithExtras(outcome.selected);
+      const selected = yield* enrichWithExtras(outcome.selected, answerIndex);
       const summary = summarizePuzzles(selected);
 
       const answerLine = Option.match(answerIndex, {
@@ -309,12 +318,15 @@ const compileCommand = Command.make(
       const manifest = yield* ensureManifest(perLevel, reserve, seed, false);
       const reviewFile = yield* workspace.loadReviewFile();
 
-      const prepared = yield* prepareCandidates(
+      const prepared = prepareCandidates(
         manifest.candidates,
-        reviewFile
+        reviewFile,
+        yield* workspace.loadLexicon()
       );
 
-      const outcome = applyReview(prepared, reviewFile, {
+      const select = yield* ReviewSelection;
+
+      const outcome = select(prepared, reviewFile, {
         perLevel,
         strictReview,
       });
@@ -325,7 +337,10 @@ const compileCommand = Command.make(
         });
       }
 
-      const selected = yield* enrichWithExtras(outcome.selected);
+      const selected = yield* enrichWithExtras(
+        outcome.selected,
+        yield* workspace.loadAnswerLexicon()
+      );
 
       for (const spec of selected) {
         if (Option.isNone(toCorePuzzle(spec))) {

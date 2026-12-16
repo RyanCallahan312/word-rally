@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
 import { it } from "@effect/vitest";
-import { Option, Schema, Struct } from "effect";
+import { missingPaths } from "@word-rally/test-support/schema-coverage";
+import { Option, Schema, SchemaAST, Struct } from "effect";
+import { TestSchema } from "effect/testing";
 
 import {
   Admission,
@@ -9,6 +11,7 @@ import {
   Admit,
   Code,
   Command,
+  Connection,
   Grant,
   Letter,
   Nickname,
@@ -91,9 +94,16 @@ it("keeps admission credentials, connection details and single-use tickets disti
   const join = Admission.cases.Join.make({ name: "Kai" });
   const resume = Admission.cases.Resume.make({ credential: id });
 
-  for (const request of [Admission.cases.Create.make({}), join, resume]) {
+  const requests = [Admission.cases.Create.make({}), join, resume];
+
+  for (const request of requests) {
     required(Admission, request, false);
   }
+
+  assert.deepEqual(
+    missingPaths(SchemaAST.toEncoded(Admission.ast), requests),
+    []
+  );
 
   assert.ok(!Schema.is(Admission)({ ...join, name: "" }));
 
@@ -110,9 +120,23 @@ it("keeps admission credentials, connection details and single-use tickets disti
     protocols: ["room"],
   };
 
-  required(Grant, grant, false);
-  required(AdmissionResponse, connection, false);
-  required(AdmissionResponse, { ...connection, player: null }, false);
+  const grants = [grant, { ...grant, player: null }];
+  const connections = [connection, { ...connection, player: null }];
+
+  for (const value of grants) {
+    required(Grant, value, false);
+  }
+
+  for (const value of connections) {
+    required(Connection, value, false);
+    required(AdmissionResponse, value, false);
+  }
+
+  assert.deepEqual(missingPaths(SchemaAST.toEncoded(Grant.ast), grants), []);
+  assert.deepEqual(
+    missingPaths(SchemaAST.toEncoded(Connection.ast), connections),
+    []
+  );
   required(admitJson, ticket);
   assert.deepEqual(
     Schema.decodeSync(admitJson)(
@@ -138,7 +162,7 @@ it("keeps admission credentials, connection details and single-use tickets disti
   assert.ok(!Schema.is(AdmissionResponse)({ ...connection, protocols: [1] }));
   assert.ok(!Schema.is(AdmissionResponse)("Something changed"));
 
-  for (const failure of [
+  const failures = [
     "Unknown room",
     "Room full",
     "Name taken",
@@ -149,22 +173,45 @@ it("keeps admission credentials, connection details and single-use tickets disti
     "Unauthorized",
     "Room exists",
     "Too many attempts",
-  ]) {
+  ];
+
+  for (const failure of failures) {
     assert.ok(Schema.is(AdmissionResponse)(failure), failure);
   }
+
+  assert.deepEqual(
+    missingPaths(SchemaAST.toEncoded(AdmissionResponse.ast), [
+      ...connections,
+      ...failures,
+    ]),
+    []
+  );
 });
 
 it("accepts only complete v1 commands within each identifier and guess budget", () => {
-  for (const frame of [
+  const commands = [
     Command.cases.StartCampaign.make(fields),
     Command.cases.SetTheme.make({ ...fields, theme: "01" }),
     Command.cases.NextLevel.make({ ...fields, round }),
     Command.cases.PlayAgain.make(fields),
     Command.cases.Leave.make(fields),
     guess,
-  ]) {
+  ];
+
+  for (const frame of commands) {
     required(commandJson, frame);
   }
+
+  const pooled = Command.cases.SetTheme.make({
+    ...fields,
+    theme: "01",
+    themes: ["classic", "01"],
+  });
+
+  const encode = Schema.encodeSync(Command);
+  const corpus = [...commands, pooled].map((frame) => encode(frame));
+
+  assert.deepEqual(missingPaths(SchemaAST.toEncoded(Command.ast), corpus), []);
 
   const read = Schema.decodeOption(commandJson);
 
@@ -239,7 +286,7 @@ it("accepts only the curated themes and preserves their original identifiers", (
   }
 });
 
-it("accepts only unique nonempty pools containing the active command theme", () => {
+it("accepts only unique nonempty command theme pools", () => {
   const read = Schema.decodeOption(commandJson);
   const choice = Command.cases.SetTheme.make({ ...fields, theme: "40" });
 
@@ -253,10 +300,17 @@ it("accepts only unique nonempty pools containing the active command theme", () 
     assert.ok(!Schema.is(ThemePool)(themes));
     assert.ok(Option.isNone(read(json({ ...choice, themes }))));
   }
+});
 
-  assert.ok(
-    Option.isNone(read(json({ ...choice, themes: ["classic", "01"] })))
-  );
+it.effect("rejects a pool that omits the selected theme", () => {
+  const choice = Command.cases.SetTheme.make({ ...fields, theme: "40" });
+
+  return new TestSchema.Asserts(commandJson)
+    .decoding()
+    .failEffect(
+      json({ ...choice, themes: ["classic", "01"] }),
+      "Selected themes must include the active theme"
+    );
 });
 
 it("preserves every required field of results and snapshots across the JSON boundary", () => {
@@ -270,6 +324,22 @@ it("preserves every required field of results and snapshots across the JSON boun
   });
 
   required(messageJson, receipt);
+
+  const accepted = Receipt.make({
+    ...receipt,
+    outcome: "OK",
+    points: 0,
+    finder: null,
+  });
+
+  const encodeReceipt = Schema.encodeSync(Receipt);
+  assert.deepEqual(
+    missingPaths(SchemaAST.toEncoded(Receipt.ast), [
+      encodeReceipt(receipt),
+      encodeReceipt(accepted),
+    ]),
+    []
+  );
 
   for (const outcome of [
     "OK",
@@ -310,6 +380,23 @@ it("preserves every required field of results and snapshots across the JSON boun
   });
 
   required(messageJson, snapshot);
+
+  const pooled = Snapshot.make({
+    ...snapshot,
+    theme: "40",
+    themes: ["classic", "40"],
+    tiles: [{ ...tile, face: "T", value: 1 }],
+    slots: [{ ...slot, word: null, finder: null, points: 0 }],
+  });
+
+  const encodeSnapshot = Schema.encodeSync(Snapshot);
+  assert.deepEqual(
+    missingPaths(SchemaAST.toEncoded(Snapshot.ast), [
+      encodeSnapshot(snapshot),
+      encodeSnapshot(pooled),
+    ]),
+    []
+  );
 
   for (const phase of [
     "Lobby",

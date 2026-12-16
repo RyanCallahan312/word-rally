@@ -141,8 +141,32 @@ describe("repository doc and metadata contracts", () => {
     }
   });
 
+  const collectMarkdownFiles = (dir: string): readonly string[] => {
+    const absDir = path.join(repoRoot, dir);
+
+    if (!existsSync(absDir)) {
+      return [];
+    }
+
+    return readdirSync(absDir, { withFileTypes: true }).flatMap((entry) => {
+      const rel = path.posix.join(dir, entry.name);
+
+      if (entry.isDirectory()) {
+        return collectMarkdownFiles(rel);
+      }
+
+      return entry.name.endsWith(".md") ? [rel] : [];
+    });
+  };
+
+  const trackedDocs = () => [
+    "README.md",
+    "AGENTS.md",
+    ...collectMarkdownFiles(".agents/skills/testing"),
+  ];
+
   test("documented bun run commands resolve to real scripts or installed bins", () => {
-    const docs = ["README.md", "AGENTS.md"];
+    const docs = trackedDocs();
     const rootScripts = new Set(Object.keys(rootManifest.scripts ?? {}));
     const binDir = path.join(repoRoot, "node_modules/.bin");
     const bins = new Set(existsSync(binDir) ? readdirSync(binDir) : []);
@@ -170,8 +194,8 @@ describe("repository doc and metadata contracts", () => {
     }
   });
 
-  test("relative Markdown links and heading anchors in root docs resolve", () => {
-    const docs = ["README.md", "AGENTS.md"];
+  test("relative Markdown links and heading anchors in root and testing skill docs resolve", () => {
+    const docs = trackedDocs();
 
     const headingCache = new Map<string, ReadonlySet<string>>();
 
