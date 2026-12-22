@@ -1,5 +1,6 @@
+import assert from "node:assert/strict";
+
 import { CloudflareEnvironment } from "@alchemy.run/cloudflare";
-import * as RivetCloud from "@alchemy.run/rivet/Cloud";
 import { it } from "@effect/vitest";
 import { memoryFileSystemLayer } from "@word-rally/test-support/memory-fs";
 import * as Alchemist from "alchemy/Alchemist";
@@ -9,29 +10,23 @@ import {
   ConfigProvider,
   Context,
   Effect,
-  FileSystem,
   Layer,
   Predicate,
-  Redacted,
   Schema,
 } from "effect";
 import { expect } from "vitest";
 
 import { HostnameError } from "../src/cloudflare/host.ts";
 import { deploymentStack } from "../src/deployment/deployment.ts";
-import { bundleNode } from "../src/local/local.ts";
+import type { Target } from "../src/deployment/target.ts";
 
-const access = {
-  WORD_RALLY_ACCESS_EMAIL: "owner@example.com",
-  WORD_RALLY_ACCESS_IDP_ID: "c9fc2445-7c84-43ba-a233-bbd8bc361562",
-};
+// Keep stack compilation and profile lookups inside the test cache. The
+// test ConfigProvider overrides the process environment, so ALCHEMY_DIR must
+// be explicit or Alchemy falls back to the repository's .alchemy directory.
+const alchemyDir = ".cache/alchemy-test/offline-stack";
 
-const explicitCredentials = {
-  ...access,
-  RIVET_CLOUD_CLUSTER: "word-rally-staging",
-  RIVET_CLOUD_TOKEN: "cloud",
-  RIVET_ENGINE_ADMIN_TOKEN: "engine",
-};
+const config = (values: { readonly ALCHEMY_PROFILE?: string } = {}) =>
+  ConfigProvider.fromUnknown({ ...values, ALCHEMY_DIR: alchemyDir });
 
 it.effect(
   "uses the dedicated Word Rally Cloudflare login without changing the caller's profile",
@@ -47,320 +42,200 @@ it.effect(
         accountId,
       });
 
-      const { services } = yield* deploymentStack(
-        RivetCloud.getCluster,
-        () => Effect.undefined
-      );
+      const { services } = yield* deploymentStack(() => Effect.undefined);
 
       const credentials = yield* Context.get(services, CloudflareEnvironment);
 
       expect(credentials.accountId).toBe(accountId);
       expect((yield* profiles.current).name).toBe("shared");
     }).pipe(
-      Effect.provideService(Stage, "staging"),
-      // Do not reuse the disk-backed ProfileStoreLive memoized by Alchemist.layer().
+      Effect.provideService(Stage, "production"),
+      // Cloudflare builds ProfileStoreLive again inside its providers. Both
+      // instances must see the same in-memory files, even in an empty cache.
       Effect.provide(
-        ProfileStoreLive.pipe(Layer.provide(memoryFileSystemLayer), Layer.fresh)
+        ProfileStoreLive.pipe(Layer.provideMerge(memoryFileSystemLayer)),
+        { local: true }
       ),
       Effect.provideService(
         ConfigProvider.ConfigProvider,
-        ConfigProvider.fromUnknown({ ...access, ALCHEMY_PROFILE: "shared" })
+        config({ ALCHEMY_PROFILE: "shared" })
       ),
       Effect.provide(Alchemist.layer())
     )
 );
 
-it.live(
-  "bundles GameRoom into the Rivet Cloud runner without credentials",
+it.effect(
+  "compiles the production Gateway and SQLite GameRoom binding offline",
   () =>
-    Effect.gen(function* checkRunner() {
-      const compiled = yield* deploymentStack(
-        RivetCloud.getCluster,
+    Effect.gen(function* checkStack() {
+      const { resources, bindings, output } = yield* deploymentStack(
         () => Effect.undefined
       );
 
-      const { resources, output } = compiled;
-      const fs = yield* FileSystem.FileSystem;
-
       expect(output).toEqual({
-        actor: "GameRoom",
-        endpoint: expect.anything(),
-        namespace: expect.anything(),
-        pool: "game-rooms",
         stage: "production",
         url: "https://wordrally.devryan.io",
+        worker: "wordrally-production",
+        room: "GameRoom",
       });
-      expect(resources["Rivet"]?.Props.cluster).toBe("word-rally");
-      expect(resources["StageCluster"]).toBeUndefined();
-      expect(resources["Access"]).toBeUndefined();
+
+      expect(Object.keys(resources)).toEqual(["Gateway"]);
+      expect(resources["Gateway"]?.Type).toBe("Cloudflare.Worker");
       expect(resources["Gateway"]?.Props).toMatchObject({
         name: "wordrally-production",
         domain: "wordrally.devryan.io",
         workersDev: false,
-        env: { TRANSPORT: "direct" },
-      });
-      expect(resources["GameRoomsNodes"]?.Props).toMatchObject({
-        machineType: "e2-small",
-        nodeCount: 1,
+        env: {},
+        compatibility: { date: "2025-09-02", flags: ["nodejs_compat"] },
+        assets: {
+          directory: "../../apps/web/dist",
+          runWorkerFirst: ["/api/*", "/health"],
+        },
       });
 
-      const worker = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(
-        resources["Gateway"]?.Props.main
+      // _headers is served independently of the worker. A missing rule can
+      // strand clients on an old shell or give a mutable bundle a year-long TTL.
+      const gatewayProps = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({
+          assets: Schema.Struct({ headers: Schema.Unknown }),
+          exports: Schema.Struct({
+            GameRoom: Schema.Unknown,
+            default: Schema.Struct({ fetch: Schema.Unknown }),
+          }),
+        })
+      )(resources["Gateway"]?.Props);
+
+      const { headers } = gatewayProps.assets;
+      assert.ok(Predicate.isString(headers));
+
+      const policies = new Map(
+        headers
+          .trim()
+          .split(/\r?\n\r?\n/u)
+          .map((block) => {
+            const [path, policy] = block.split(/\r?\n/u);
+
+            return [path, policy?.trim()];
+          })
       );
 
-      expect(yield* fs.exists(worker)).toBe(true);
-
-      expect(resources["Rivet"]?.Type).toBe("RivetCloud.Cluster");
-      expect(resources["RivetNamespace"]?.Type).toBe("Rivet.Namespace");
-      expect(resources["GameRoom"]?.Type).toBe("Rivet.DurableObject");
-      expect(resources["GameRooms"]?.Type).toBe("Rivet.Pool");
-
-      const runner = resources["GameRoomsNodes"];
-
-      expect(runner?.Type).toBe("RivetCloud.RunnerPool");
-
-      const entry = yield* bundleNode(compiled);
-
-      const bundle = yield* fs.readFileString(entry);
-
-      expect(bundle).toContain("GameRoom");
-      expect(bundle).toContain("roomCode");
-      expect(bundle).not.toContain("RIVET_ENGINE_ADMIN_TOKEN");
-    }).pipe(
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromUnknown({})
-      ),
-      Effect.provideService(Stage, "production"),
-      Effect.provide(Alchemist.layer())
-    )
-);
-
-it.effect(
-  "rejects missing or multi-address Access configuration before publication",
-  () =>
-    Effect.gen(function* failClosed() {
-      for (const config of [
-        {},
-        {
-          ...access,
-          WORD_RALLY_ACCESS_EMAIL: "one@example.com,two@example.com",
-        },
-        { ...access, WORD_RALLY_ACCESS_IDP_ID: "invalid" },
-        { ...access, WORD_RALLY_ACCESS_EMAIL: "*@example.com" },
-      ]) {
-        const failure = yield* deploymentStack(
-          RivetCloud.getCluster,
-          () => Effect.undefined
-        ).pipe(
-          Effect.provideService(
-            ConfigProvider.ConfigProvider,
-            ConfigProvider.fromUnknown(config)
-          ),
-          Effect.flip
+      for (const path of ["/", "/index.html"]) {
+        expect(policies.get(path), path).toBe(
+          "Cache-Control: public, max-age=0, must-revalidate"
         );
-
-        expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
-        expect(failure.message).toContain("WORD_RALLY_ACCESS_");
       }
+
+      for (const path of [
+        "/chunk-*",
+        "/nunito-latin-wght-normal.woff2",
+        "/lilita-one-latin-400-normal.woff2",
+      ]) {
+        expect(policies.get(path), path).toBe(
+          "Cache-Control: public, max-age=31536000, immutable"
+        );
+      }
+
+      for (const path of [
+        "/app.js",
+        "/app.css",
+        "/theme-*",
+        "/themes.webp",
+        "/sculpture.js",
+        "/favicon.svg",
+        "/speedway.svg",
+        "/word-rally.svg",
+      ]) {
+        expect(policies.get(path), path).toBe(
+          "Cache-Control: public, max-age=300, stale-while-revalidate=86400"
+        );
+      }
+
+      expect(gatewayProps.exports.GameRoom).toMatchObject({
+        kind: "durableObject",
+      });
+      expect(Predicate.isFunction(gatewayProps.exports.default.fetch)).toBe(
+        true
+      );
+
+      // The host Worker binds its own GameRoom class without a scriptName.
+      // Alchemy provisions hosted Durable Object classes as SQLite by default,
+      // so the binding must remain a local durable_object_namespace, not a
+      // legacy KV namespace or a binding to another Worker's class.
+      expect(bindings["Gateway"]).toEqual([
+        {
+          sid: "GameRoom",
+          data: {
+            bindings: [
+              {
+                type: "durable_object_namespace",
+                name: "GameRoom",
+                className: "GameRoom",
+              },
+            ],
+          },
+        },
+      ]);
     }).pipe(
-      Effect.provideService(Stage, "staging"),
+      Effect.provideService(Stage, "production"),
+      Effect.provideService(ConfigProvider.ConfigProvider, config()),
       Effect.provide(Alchemist.layer())
     )
 );
 
-it.effect("compiles the preview without zone, route or sibling resources", () =>
-  Effect.gen(function* checkPreview() {
-    const { resources, output } = yield* deploymentStack(
-      RivetCloud.getCluster,
-      () => Effect.undefined
-    );
+it.effect("rejects retired stages before checking cloud resources", () =>
+  Effect.gen(function* retired() {
+    for (const stage of [
+      "staging",
+      "preview",
+      "preview-room-list",
+      "preview-",
+      "Production",
+    ]) {
+      const checked: Target[] = [];
 
-    expect(Object.keys(resources).toSorted()).toEqual([
-      "Access",
-      "GameRoom",
-      "GameRooms",
-      "GameRoomsNodes",
-      "Gateway",
-      "Rivet",
-      "RivetNamespace",
-      "StageCluster",
-    ]);
-    expect(resources["Gateway"]?.Props).toMatchObject({
-      name: "wordrally-preview-room-list",
-      workersDev: false,
-      env: { TRANSPORT: "relay" },
-    });
-    expect(output.url).toBe("https://room-list-preview-wordrally.devryan.io");
-    expect(resources["Access"]?.Props).toMatchObject({
-      type: "self_hosted",
-      domain: "room-list-preview-wordrally.devryan.io",
-      allowedIdps: [access.WORD_RALLY_ACCESS_IDP_ID],
-      policies: [
-        {
-          decision: "allow",
-          include: [{ email: access.WORD_RALLY_ACCESS_EMAIL }],
-        },
-      ],
-    });
-    expect(JSON.stringify(resources["Gateway"]?.Props.env)).not.toContain(
-      access.WORD_RALLY_ACCESS_EMAIL
-    );
-    expect(resources["StageCluster"]?.Props.stage).toBe("preview-room-list");
-    expect(resources["GameRoomsNodes"]?.Props).toMatchObject({
-      machineType: "e2-small",
-      nodeCount: 1,
-    });
+      const failure = yield* deploymentStack((target) => {
+        checked.push(target);
+
+        return Effect.fail(
+          new HostnameError({ message: "unexpected preflight" })
+        );
+      }).pipe(Effect.provideService(Stage, stage), Effect.flip);
+
+      expect(checked).toEqual([]);
+      expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
+      expect(failure.message).toContain("Only the production cloud stage");
+      expect(failure.message).not.toContain("unexpected preflight");
+    }
   }).pipe(
-    Effect.provideService(Stage, "preview-room-list"),
-    Effect.provideService(
-      ConfigProvider.ConfigProvider,
-      ConfigProvider.fromUnknown(access)
-    ),
+    Effect.provideService(ConfigProvider.ConfigProvider, config()),
     Effect.provide(Alchemist.layer())
   )
 );
 
-it.effect(
-  "uses an explicit engine token without binding Cloud credentials to GameRoom",
-  () => {
-    const fixture = deploymentStack(
-      (auth, cluster) => {
-        expect(Redacted.value(auth.token)).toBe("cloud");
+it.effect("refuses a conflicting hostname before compiling the Gateway", () =>
+  Effect.gen(function* conflict() {
+    const checked: Target[] = [];
 
-        return Effect.succeed({
-          cluster,
-          slug: "fixture",
-          domain: "fixture.invalid",
-          status: { state: "ready" },
-        });
-      },
-      () => Effect.undefined
-    );
+    const failure = yield* deploymentStack((target) => {
+      checked.push(target);
 
-    return Effect.gen(function* checkExplicitToken() {
-      const { resources, output } = yield* fixture;
-
-      expect(output.endpoint).toBe("https://fixture.invalid");
-      expect(resources["Access"]?.Props.domain).toBe(
-        "staging-wordrally.devryan.io"
+      return Effect.fail(
+        new HostnameError({ message: "Domain already in use" })
       );
-      expect(resources["Gateway"]?.Props).toMatchObject({
-        name: "wordrally-staging",
-        workersDev: false,
-        env: { TRANSPORT: "relay" },
-      });
-      expect(resources["Access"]?.Props).toMatchObject({
-        type: "self_hosted",
-        appLauncherVisible: false,
-        allowedIdps: [access.WORD_RALLY_ACCESS_IDP_ID],
-      });
-      expect(resources["Access"]?.Props.policies).toEqual([
-        {
-          name: "Word Rally owner",
-          decision: "allow",
-          include: [{ email: access.WORD_RALLY_ACCESS_EMAIL }],
-        },
-      ]);
-      expect(resources["GameRoomsNodes"]?.Props).toMatchObject({
-        machineType: "e2-small",
-        nodeCount: 1,
-      });
-      expect(resources["StageCluster"]?.Props.cluster).toBe(
-        "word-rally-staging"
-      );
-      expect(resources["GameRoom"]?.Props.env).toEqual({});
-      expect(Redacted.value(resources["RivetNamespace"]?.Props.token)).toBe(
-        "engine"
-      );
-    }).pipe(
-      Effect.provideService(Stage, "staging"),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnvRecord(explicitCredentials)
-      ),
-      Effect.provide(Alchemist.layer())
-    );
-  }
-);
+    }).pipe(Effect.flip);
 
-it.effect(
-  "refuses a conflicting hostname before resolving engine credentials",
-  () =>
-    Effect.gen(function* rejectConflict() {
-      const lookups: string[] = [];
+    expect(checked).toHaveLength(1);
+    const [target] = checked;
+    expect(target?.stage).toBe("production");
+    expect(target?.hostname).toBe("wordrally.devryan.io");
+    expect(target?.worker).toBe("wordrally-production");
+    expect(target?.url).toBe("https://wordrally.devryan.io");
 
-      const failure = yield* deploymentStack(
-        (_auth, cluster) => {
-          lookups.push(cluster);
-
-          return Effect.succeed({
-            cluster,
-            slug: "unexpected",
-            domain: "unexpected.invalid",
-            status: { state: "ready" },
-          });
-        },
-        () =>
-          Effect.fail(new HostnameError({ message: "Domain already in use" }))
-      ).pipe(Effect.flip);
-
-      expect(lookups).toEqual([]);
-      expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
-      expect(failure.message).toContain("Domain already in use");
-    }).pipe(
-      Effect.provideService(Stage, "staging"),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromUnknown(explicitCredentials)
-      ),
-      Effect.provide(Alchemist.layer())
-    )
-);
-
-it.effect("never binds an engine token to the wrong cluster", () =>
-  Effect.gen(function* rejectMismatch() {
-    const lookups: string[] = [];
-
-    const fixture = deploymentStack(
-      (_auth, cluster) => {
-        lookups.push(cluster);
-
-        return Effect.succeed({
-          cluster: "word-rally",
-          slug: "another",
-          domain: "other.invalid",
-          status: { state: "ready" },
-        });
-      },
-      () => Effect.undefined
-    );
-
-    for (const settings of [
-      { ...explicitCredentials, RIVET_CLOUD_CLUSTER: "word-rally" },
-      {
-        ...access,
-        RIVET_ENGINE_ADMIN_TOKEN: "engine",
-        RIVET_CLOUD_TOKEN: "cloud",
-      },
-      explicitCredentials,
-    ]) {
-      const failure = yield* fixture.pipe(
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown(settings)
-        ),
-        Effect.flip
-      );
-
-      expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
-      expect(failure.message).toContain("word-rally-staging");
-      expect(failure.message).not.toContain("other.invalid");
-    }
-
-    expect(lookups).toEqual(["word-rally-staging"]);
+    expect(Predicate.isTagged(failure, "ConfigError")).toBe(true);
+    expect(failure.message).toContain("Domain already in use");
   }).pipe(
-    Effect.provideService(Stage, "staging"),
+    Effect.provideService(Stage, "production"),
+    Effect.provideService(ConfigProvider.ConfigProvider, config()),
     Effect.provide(Alchemist.layer())
   )
 );

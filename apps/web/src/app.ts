@@ -24,7 +24,7 @@ const normalize = (value: string) => value.trim().toUpperCase();
 const initialCode = () => {
   const raw = new URLSearchParams(search).get("room");
 
-  if (!raw) {
+  if (raw === null || raw === "") {
     return "";
   }
 
@@ -37,14 +37,19 @@ const readSeat = () => {
   try {
     const raw = window.sessionStorage.getItem(seatKey);
 
-    if (!raw) {
+    if (raw === null || raw === "") {
       return null;
     }
 
     const code = savedCode.exec(raw)?.groups?.["code"];
     const credential = savedCredential.exec(raw)?.groups?.["credential"];
 
-    if (code && credential && codePattern.test(code)) {
+    if (
+      code !== undefined &&
+      credential !== undefined &&
+      credential !== "" &&
+      codePattern.test(code)
+    ) {
       return { code, credential };
     }
   } catch {
@@ -83,9 +88,9 @@ const startPreflight = (path: string, body: string) => {
     body,
   });
 
-  return (target: string) => {
+  return (target: string): Promise<Response> | undefined => {
     if (target !== path || !pending) {
-      return;
+      return undefined;
     }
 
     const result = pending;
@@ -144,7 +149,9 @@ if (saved && (!code || saved.code === code)) {
     false,
     `/api/rooms/${saved.code}/admissions`,
     `{"_tag":"Resume","credential":${JSON.stringify(saved.credential)}}`,
-    (boot, preflight) => boot.bootRestore(origin, code, preflight)
+    (boot, preflight) => {
+      boot.bootRestore(origin, code, preflight);
+    }
   );
 } else {
   window.addEventListener("pagehide", onPageHide, { once: true });
@@ -242,20 +249,26 @@ if (saved && (!code || saved.code === code)) {
     backBtn.className = "link";
     backBtn.textContent = "Change room";
 
-    hostBtn.addEventListener("pointerenter", () => warm(true));
-    hostBtn.addEventListener("focus", () => warm(true));
+    hostBtn.addEventListener("pointerenter", () => {
+      warm(true);
+    });
+    hostBtn.addEventListener("focus", () => {
+      warm(true);
+    });
     hostBtn.addEventListener("click", () => {
       if (busy) {
         return;
       }
 
       busy = true;
-      void handoff(true, "/api/rooms", createBody, (boot, preflight) =>
-        boot.bootHost(origin, preflight)
-      );
+      void handoff(true, "/api/rooms", createBody, (boot, preflight) => {
+        boot.bootHost(origin, preflight);
+      });
     });
 
-    input.addEventListener("focus", () => warm(false));
+    input.addEventListener("focus", () => {
+      warm(false);
+    });
     input.addEventListener("input", () => {
       feedbackText = "";
 
@@ -271,8 +284,12 @@ if (saved && (!code || saved.code === code)) {
       }
     });
 
-    submitBtn.addEventListener("pointerenter", () => warm(false));
-    submitBtn.addEventListener("focus", () => warm(false));
+    submitBtn.addEventListener("pointerenter", () => {
+      warm(false);
+    });
+    submitBtn.addEventListener("focus", () => {
+      warm(false);
+    });
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -315,8 +332,9 @@ if (saved && (!code || saved.code === code)) {
         false,
         `/api/rooms/${roomCode}/admissions`,
         `{"_tag":"Join","name":${JSON.stringify(nickname)}}`,
-        (boot, preflight) =>
-          boot.bootJoin(origin, roomCode, nickname, preflight)
+        (boot, preflight) => {
+          boot.bootJoin(origin, roomCode, nickname, preflight);
+        }
       );
     });
 

@@ -145,31 +145,27 @@ const request = (game: Game.State, move: Turn, id: string): CommandData => {
   const round =
     edge === "old round" ? "obsolete.1" : `${game.campaign}.${level}`;
 
-  switch (action) {
-    case "Leave": {
-      return Command.cases.Leave.make(base);
-    }
-
-    case "SetTheme": {
-      return Command.cases.SetTheme.make({ ...base, theme: "40" });
-    }
-
-    case "SubmitGuess": {
-      return Command.cases.SubmitGuess.make({ ...base, round, word });
-    }
-
-    case "NextLevel": {
-      return Command.cases.NextLevel.make({ ...base, round });
-    }
-
-    case "PlayAgain": {
-      return Command.cases.PlayAgain.make(base);
-    }
-
-    default: {
-      return Command.cases.StartCampaign.make(base);
-    }
+  if (action === "Leave") {
+    return Command.cases.Leave.make(base);
   }
+
+  if (action === "SetTheme") {
+    return Command.cases.SetTheme.make({ ...base, theme: "40" });
+  }
+
+  if (action === "SubmitGuess") {
+    return Command.cases.SubmitGuess.make({ ...base, round, word });
+  }
+
+  if (action === "NextLevel") {
+    return Command.cases.NextLevel.make({ ...base, round });
+  }
+
+  if (action === "PlayAgain") {
+    return Command.cases.PlayAgain.make(base);
+  }
+
+  return Command.cases.StartCampaign.make(base);
 };
 
 const WireMessage = Schema.Struct({
@@ -187,67 +183,63 @@ const send = (
 ) => {
   const [action, actor, , edge] = move;
 
-  switch (action) {
-    case "advance": {
-      return {
-        state: Effect.runSync(engine.advance(game, now)),
-        receipt: null,
-        integrity: {},
-      };
-    }
-
-    case "expire": {
-      return {
-        state: Effect.runSync(engine.expire(game)),
-        receipt: null,
-        integrity: {},
-      };
-    }
-
-    case "restore": {
-      const state = decode(encode(game));
-
-      return {
-        state,
-        receipt: null,
-        integrity: { restore: !differs("restore", "JSON", state, game) },
-      };
-    }
-
-    default: {
-      const id = String(revision);
-      const command = request(game, move, id);
-      const received = decodeCommand(encodeCommand(command));
-      const next = edge === "same replay" ? game.campaign : id;
-
-      const result = Effect.runSync(
-        engine.decide(
-          game,
-          actor,
-          received,
-          now,
-          deckFor(plan),
-          edge === "empty replay" ? "" : next
-        )
-      );
-
-      const receipt = engine.receipt(id, revision, result);
-      const wire = decodeMessage(encodeMessage(receipt));
-
-      return {
-        state: result.state,
-        receipt: Struct.omit(receipt, ["_tag"]),
-        integrity: {
-          decision: Schema.is(engine.DecisionSchema)(result),
-          withoutState: Schema.is(engine.DecisionSchema)(
-            Struct.omit(result, ["state"])
-          ),
-          command: !differs("command", "JSON", received, command),
-          receipt: !differs("receipt", "JSON", wire, receipt),
-        },
-      };
-    }
+  if (action === "advance") {
+    return {
+      state: Effect.runSync(engine.advance(game, now)),
+      receipt: null,
+      integrity: {},
+    };
   }
+
+  if (action === "expire") {
+    return {
+      state: Effect.runSync(engine.expire(game)),
+      receipt: null,
+      integrity: {},
+    };
+  }
+
+  if (action === "restore") {
+    const state = decode(encode(game));
+
+    return {
+      state,
+      receipt: null,
+      integrity: { restore: !differs("restore", "JSON", state, game) },
+    };
+  }
+
+  const id = String(revision);
+  const command = request(game, move, id);
+  const received = decodeCommand(encodeCommand(command));
+  const next = edge === "same replay" ? game.campaign : id;
+
+  const result = Effect.runSync(
+    engine.decide(
+      game,
+      actor,
+      received,
+      now,
+      deckFor(plan),
+      edge === "empty replay" ? "" : next
+    )
+  );
+
+  const receipt = engine.receipt(id, revision, result);
+  const wire = decodeMessage(encodeMessage(receipt));
+
+  return {
+    state: result.state,
+    receipt: Struct.omit(receipt, ["_tag"]),
+    integrity: {
+      decision: Schema.is(engine.DecisionSchema)(result),
+      withoutState: Schema.is(engine.DecisionSchema)(
+        Struct.omit(result, ["state"])
+      ),
+      command: !differs("command", "JSON", received, command),
+      receipt: !differs("receipt", "JSON", wire, receipt),
+    },
+  };
 };
 
 const checkpoints = (plan: History, observe: Observe, api: Runtime) => {
@@ -335,7 +327,7 @@ const recordView = (
   if (
     s.score >= s.target &&
     s.target > 0 &&
-    s.slots.slice(0, 6).every((slot) => !slot.finder)
+    s.slots.slice(0, 6).every((slot) => slot.finder === null)
   ) {
     states.add("bonus target");
   }
@@ -343,12 +335,15 @@ const recordView = (
   if (
     s.phase === "Playing" &&
     s.slots.length > 6 &&
-    s.slots.slice(0, 6).filter((slot) => slot.finder).length === 5
+    s.slots.slice(0, 6).filter((slot) => slot.finder !== null).length === 5
   ) {
     states.add("extra before last");
   }
 
-  if (s.slots.length && s.slots.slice(0, 6).every((slot) => slot.finder)) {
+  if (
+    s.slots.length &&
+    s.slots.slice(0, 6).every((slot) => slot.finder !== null)
+  ) {
     states.add("complete");
   }
 
@@ -947,6 +942,8 @@ const checkBranches = (
       return violation("other seeds", "invalid alternate permutation", bagLaw);
     }
   }
+
+  return null;
 };
 
 const checkBag = (
@@ -1113,7 +1110,7 @@ oracleProperty({
         (o) =>
           o.checkpoint === "depart" &&
           Schema.is(Bag)(o.value) &&
-          o.value.themeQueue?.length
+          (o.value.themeQueue?.length ?? 0) > 0
       ) &&
       trace.some((o) => o.checkpoint === "reselected")
     ) {
@@ -1227,7 +1224,11 @@ const migrate = (n: SavedId) =>
 const invalidId = (n: SavedId | null) => n === 0 || n === 81;
 
 const legacyModel = ({ active, pool, queue }: Legacy) => {
-  if (invalidId(active) || pool.some(invalidId) || queue?.some(invalidId)) {
+  if (
+    invalidId(active) ||
+    pool.some(invalidId) ||
+    (queue?.some(invalidId) ?? false)
+  ) {
     return null;
   }
 
@@ -1302,11 +1303,11 @@ const legacyFields = ({
     states.push("no active");
   }
 
-  if (active === 0 || pool.includes(0) || queue?.includes(0)) {
+  if (active === 0 || pool.includes(0) || (queue?.includes(0) ?? false)) {
     states.push("zero ID");
   }
 
-  if (pool.includes("classic") && queue?.includes("classic")) {
+  if (pool.includes("classic") && (queue?.includes("classic") ?? false)) {
     states.push("Classic");
   }
 
@@ -1452,13 +1453,12 @@ oracleProperty({
     if (
       expected &&
       "themes" in expected &&
-      expected.themes &&
       expected.themes.length < pool.length
     ) {
       states.push("merge", phase);
     }
 
-    if (!pool.length && queue?.length) {
+    if (!pool.length && (queue?.length ?? 0) > 0) {
       states.push("orphan");
     }
 
@@ -2039,11 +2039,13 @@ const validSave = (input: ReturnType<typeof saveInput>) => {
   const visible = puzzle.tiles.filter((t) => !t.hidden).map((t) => t.face);
 
   const fits = (word: string) =>
-    [...word].every(
-      (letter) =>
-        word.split(letter).length - 1 <=
-        visible.filter((face) => face === letter).length
-    );
+    word
+      .split("")
+      .every(
+        (letter) =>
+          word.split(letter).length - 1 <=
+          visible.filter((face) => face === letter).length
+      );
 
   const words = new Set(finds.map((c) => c.word));
   const bonus = "extras" in puzzle ? (puzzle.extras ?? []) : [];
@@ -2077,7 +2079,7 @@ const validRound = (
 
   if (
     new Set(levels).size !== levels.length ||
-    levels.join("") !== levels.toSorted().join("")
+    levels.join("") !== levels.toSorted((a, b) => a - b).join("")
   ) {
     return false;
   }
@@ -2159,7 +2161,7 @@ oracleProperty({
       ["target", "dealt levels, target and duration"],
     ]).get(fault);
 
-    if (phrase && !String(trace[1]?.value).includes(phrase)) {
+    if (phrase !== undefined && !String(trace[1]?.value).includes(phrase)) {
       return violation("diagnostic", `missing ${phrase}`, storedLaw);
     }
 

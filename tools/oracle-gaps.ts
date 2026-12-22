@@ -71,13 +71,12 @@ const main = Effect.fn("Oracle.main")(function* main(
 
   const code = yield* spawner.exitCode(child);
 
-  if (code !== 0) {
-    return yield* new OracleFailed({ command, code });
-  }
+  yield* code === 0 ? Effect.void : new OracleFailed({ command, code });
 });
 
-export const runOracle = (command: typeof OracleCommand.Type) =>
+export const runOracle = (command: typeof OracleCommand.Type) => {
   BunRuntime.runMain(main(command).pipe(Effect.provide(BunServices.layer)));
+};
 
 if (import.meta.main) {
   runOracle("oracle-gaps");

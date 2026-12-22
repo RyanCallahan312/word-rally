@@ -56,7 +56,11 @@ const required = (
   }
 
   if (wire) {
-    assert.ok(Option.isNone(read({ ...frame, version: 2 })));
+    assert.ok(
+      Option.isNone(
+        read(Object.fromEntries([...Object.entries(frame), ["version", 2]]))
+      )
+    );
     assert.ok(Option.isNone(decode('{"_tag":"Unknown","version":1}')));
     assert.ok(Option.isNone(decode("{")));
   }

@@ -112,7 +112,7 @@ const stylesheets = Effect.gen(function* stylesheets() {
     for (const [url, refs] of svgRefs) {
       const file = svgFiles.get(url);
 
-      if (!file) {
+      if (file === undefined || file === "") {
         continue;
       }
 
@@ -183,7 +183,12 @@ const stylesheets = Effect.gen(function* stylesheets() {
           const layerId = match?.groups?.["id"];
           const layer = match?.groups?.["layer"];
 
-          if (!layerId || !layer) {
+          if (
+            layerId === undefined ||
+            layerId === "" ||
+            layer === undefined ||
+            layer === ""
+          ) {
             return yield* new BuildError({
               message: `Unexpected WebP URL in theme ${id}: ${ref}`,
             });
@@ -215,8 +220,8 @@ const stylesheets = Effect.gen(function* stylesheets() {
   );
 
   const cssResult = yield* Effect.tryPromise({
-    try: () =>
-      Bun.build({
+    try: async () =>
+      await Bun.build({
         entrypoints: ["src/app.css", ...entrypoints],
         naming: "[name].[ext]",
         external: ["/*"],
@@ -236,6 +241,8 @@ const stylesheets = Effect.gen(function* stylesheets() {
       ),
     });
   }
+
+  return yield* Effect.void;
 }).pipe(Effect.scoped);
 
 const build = Effect.gen(function* build() {
@@ -290,8 +297,8 @@ const build = Effect.gen(function* build() {
   yield* fs.writeFileString("dist/licenses.txt", notices.join("\n\n"));
 
   const result = yield* Effect.tryPromise({
-    try: () =>
-      Bun.build({
+    try: async () =>
+      await Bun.build({
         entrypoints: ["src/app.ts", "src/theme/sculpture.ts"],
         naming: {
           entry: "[name].[ext]",
@@ -316,6 +323,11 @@ const build = Effect.gen(function* build() {
                   }
                 }
               );
+              // Why: Keep the optional Three.js bundle at its prefetched /sculpture.js URL.
+              builder.onResolve({ filter: /^#theme\/sculpture$/u }, () => ({
+                path: "/sculpture.js",
+                external: true,
+              }));
             },
           },
         ],
@@ -383,7 +395,7 @@ const build = Effect.gen(function* build() {
 
   const headInject = [preloads, scriptTag].filter(Boolean).join("\n");
 
-  yield* fs.writeFileString(
+  return yield* fs.writeFileString(
     "dist/index.html",
     html
       .replace(scriptTag, () => headInject)

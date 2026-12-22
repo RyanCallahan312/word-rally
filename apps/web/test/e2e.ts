@@ -50,7 +50,10 @@ const emptyLobby = Effect.fn("E2E.emptyLobby")(function* emptyLobby(
       disabled: true,
     })
   );
-  assert.equal(yield* playwright(() => lobby.getByRole("listitem").count()), 0);
+  assert.equal(
+    yield* playwright(async () => await lobby.getByRole("listitem").count()),
+    0
+  );
 });
 
 const nameTaken = Effect.fn("E2E.nameTaken")(function* nameTaken(
@@ -75,7 +78,10 @@ const nameTaken = Effect.fn("E2E.nameTaken")(function* nameTaken(
     .getByRole("textbox", { name: "Nickname", exact: true })
     .and(main.getByPlaceholder("Name", { exact: true }));
 
-  assert.equal(yield* playwright(() => nickname.inputValue()), "kai");
+  assert.equal(
+    yield* playwright(async () => await nickname.inputValue()),
+    "kai"
+  );
 
   for (const name of ["Join game", "Change room", "How to play"]) {
     yield* waitFor(
@@ -101,12 +107,14 @@ const selectTheme = Effect.fn("E2E.selectTheme")(function* selectTheme(
   const picker = host.getByRole("dialog", { name: "Room theme" });
   yield* waitFor(picker);
   assert.equal(
-    yield* playwright(() => picker.locator(".swatch[aria-pressed]").count()),
+    yield* playwright(
+      async () => await picker.locator(".swatch[aria-pressed]").count()
+    ),
     Theme.literals.length
   );
-  yield* playwright(() =>
-    picker.getByRole("button", { name, exact: true }).click()
-  );
+  yield* playwright(async () => {
+    await picker.getByRole("button", { name, exact: true }).click();
+  });
   yield* themed(host, id);
   yield* waitFor(
     picker.getByRole("button", { name, exact: true, pressed: true })
@@ -122,19 +130,21 @@ const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
 ) {
   const puzzle = yield* readPuzzle(host, phone, 1);
   const [word] = puzzle.answers;
-  assert.ok(word);
+  assert.ok(word !== undefined && word.length > 0);
   const guess = phone.getByLabel("Your guess");
-  yield* playwright(() => guess.fill(word));
+  yield* playwright(async () => {
+    await guess.fill(word);
+  });
   yield* selectTheme(host, "Vault Heist", "22");
   yield* themed(phone, "22");
-  assert.equal(yield* playwright(() => guess.inputValue()), word);
+  assert.equal(yield* playwright(async () => await guess.inputValue()), word);
   yield* selectTheme(host, "Vertigo", "49");
   yield* themed(phone, "49");
   yield* waitFor(phone.locator(".tile:has(.prism)").first());
-  assert.equal(yield* playwright(() => guess.inputValue()), word);
+  assert.equal(yield* playwright(async () => await guess.inputValue()), word);
   yield* selectTheme(host, "Classic", "classic");
   yield* themed(phone, "classic");
-  assert.equal(yield* playwright(() => guess.inputValue()), word);
+  assert.equal(yield* playwright(async () => await guess.inputValue()), word);
 
   yield* selectTheme(host, "Kaiju Siege", "61");
   yield* waitFor(phone.locator('.room[data-scene="0"] > .story-art'));
@@ -143,13 +153,14 @@ const restyleRound = Effect.fn("E2E.restyleRound")(function* restyleRound(
   const scored = '.room[data-scene]:not([data-scene="0"])';
   yield* waitFor(host.locator(scored));
 
-  const beat = yield* playwright(() =>
-    host
-      .locator(scored)
-      .evaluate(({ dataset: { scene } }: HTMLElement) => scene)
+  const beat = yield* playwright(
+    async () =>
+      await host
+        .locator(scored)
+        .evaluate(({ dataset: { scene } }: HTMLElement) => scene)
   );
 
-  assert.ok(beat);
+  assert.ok(beat !== undefined && beat.length > 0);
   const sameScene = `.room[data-scene="${beat}"] > .story-art`;
 
   yield* waitFor(phone.locator(sameScene));
@@ -170,8 +181,8 @@ const ready = Effect.fn("E2E.ready")(function* ready(page: Page) {
   );
   yield* themed(page, "07");
   assert.equal(
-    yield* playwright(() =>
-      page.getByRole("button", { name: "Settings" }).count()
+    yield* playwright(
+      async () => await page.getByRole("button", { name: "Settings" }).count()
     ),
     0
   );
@@ -187,7 +198,7 @@ const ready = Effect.fn("E2E.ready")(function* ready(page: Page) {
     yield* waitFor(member.getByText(text, { exact: true }));
   }
 
-  assert.equal(yield* playwright(() => member.count()), 1);
+  assert.equal(yield* playwright(async () => await member.count()), 1);
 });
 
 const validate = Effect.fn("E2E.validate")(function* validate(
@@ -195,10 +206,14 @@ const validate = Effect.fn("E2E.validate")(function* validate(
   code: typeof Code.Type
 ) {
   const field = page.getByLabel("Room code");
-  yield* playwright(() => field.fill("ping"));
+  yield* playwright(async () => {
+    await field.fill("ping");
+  });
   yield* click(page, "Join by code");
   yield* feedback(page, "Enter the four letters on the display.");
-  yield* playwright(() => field.fill(Str.toLowerCase(code)));
+  yield* playwright(async () => {
+    await field.fill(Str.toLowerCase(code));
+  });
   yield* click(page, "Join by code");
   yield* join(page, "!Kai");
   yield* feedback(
@@ -218,11 +233,11 @@ const transfer = Effect.fn("E2E.transfer")(function* transfer(page: Page) {
   const replacement = yield* Effect.acquireUseRelease(
     Effect.sync(() => page.once("popup", onPopup)),
     () =>
-      playwright(() =>
-        page.evaluate(() => {
+      playwright(async () => {
+        await page.evaluate(() => {
           window.open(location.href, "_blank");
-        })
-      ).pipe(
+        });
+      }).pipe(
         Effect.andThen(Deferred.await(opened)),
         Effect.timeout("15 seconds")
       ),
@@ -241,8 +256,9 @@ const exercise = Effect.gen(function* exercise() {
   const diagnostics = MutableList.make<string>();
   const admissions = MutableList.make<number>();
 
-  const onError = (event: WebError) =>
+  const onError = (event: WebError) => {
     MutableList.append(diagnostics, event.error().message);
+  };
 
   const onConsole = (event: ConsoleMessage) => {
     if (event.type() === "warning" || event.type() === "error") {
@@ -266,8 +282,8 @@ const exercise = Effect.gen(function* exercise() {
     height: number,
     path = "/"
   ) {
-    const context = yield* playwright(() =>
-      edge.newContext({ viewport: { width, height } })
+    const context = yield* playwright(
+      async () => await edge.newContext({ viewport: { width, height } })
     );
 
     yield* Effect.acquireRelease(
@@ -285,8 +301,8 @@ const exercise = Effect.gen(function* exercise() {
         })
     );
 
-    const page = yield* playwright(() => context.newPage());
-    yield* playwright(() => page.goto(origin + path));
+    const page = yield* playwright(async () => await context.newPage());
+    yield* playwright(async () => await page.goto(origin + path));
 
     return page;
   });
@@ -312,7 +328,10 @@ const exercise = Effect.gen(function* exercise() {
   yield* nameTaken(other, code);
 
   const replacement = yield* transfer(first);
-  assert.equal(yield* playwright(() => host.getByRole("listitem").count()), 1);
+  assert.equal(
+    yield* playwright(async () => await host.getByRole("listitem").count()),
+    1
+  );
   yield* click(replacement, "Leave");
   yield* waitFor(replacement.getByLabel("Room code"));
   yield* emptyLobby(lobby, code);
@@ -326,9 +345,12 @@ const exercise = Effect.gen(function* exercise() {
   yield* click(host, "Leave");
   yield* feedback(other, "Room closed");
   yield* waitFor(host.getByLabel("Room code"));
-  yield* playwright(() => other.reload());
+  yield* playwright(async () => await other.reload());
   yield* waitFor(other.getByLabel("Room code"));
-  assert.equal(yield* playwright(() => other.getByRole("alert").count()), 0);
+  assert.equal(
+    yield* playwright(async () => await other.getByRole("alert").count()),
+    0
+  );
 
   const url = `${origin}/api/rooms/${code}/admissions`;
   assert.deepEqual(MutableList.toArray(admissions), [200, 409, 200, 200, 409]);

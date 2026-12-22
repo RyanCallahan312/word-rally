@@ -52,12 +52,12 @@ const link = (gl: WebGL2RenderingContext) => {
   const vs = gl.createShader(gl.VERTEX_SHADER);
   const fs = gl.createShader(gl.FRAGMENT_SHADER);
 
-  if (!program || !vs || !fs) {
+  if (!vs || !fs) {
     gl.deleteShader(vs);
     gl.deleteShader(fs);
     gl.deleteProgram(program);
 
-    return;
+    return null;
   }
 
   gl.shaderSource(vs, vertex);
@@ -72,10 +72,10 @@ const link = (gl: WebGL2RenderingContext) => {
   gl.deleteShader(vs);
   gl.deleteShader(fs);
 
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) {
     gl.deleteProgram(program);
 
-    return;
+    return null;
   }
 
   return program;
@@ -92,7 +92,7 @@ export const createShader49 = (win: Window, request: () => void) => {
   });
 
   if (!gl) {
-    return;
+    return null;
   }
 
   const program = link(gl);
@@ -100,7 +100,7 @@ export const createShader49 = (win: Window, request: () => void) => {
   if (!program) {
     gl.getExtension("WEBGL_lose_context")?.loseContext();
 
-    return;
+    return null;
   }
 
   gl.useProgram(program);

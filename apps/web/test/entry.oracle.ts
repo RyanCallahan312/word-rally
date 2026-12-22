@@ -105,8 +105,13 @@ const nameInput = fc.oneof(
   )
 );
 
-const verdict = <T>(law: string, trace: readonly Observation[], expected: T) =>
-  differs("return", law, trace[0]?.value, expected) ?? pass;
+const verdict = (
+  law: string,
+  trace: readonly Observation[],
+  expected: Observation["value"]
+) => differs("return", law, trace[0]?.value, expected) ?? pass;
+
+const chars = (value: string) => Array.from(value, (char) => char);
 
 const when = (condition: boolean, label: string) => (condition ? [label] : []);
 
@@ -131,12 +136,12 @@ oracleProperty({
       {
         name: "both margins",
         enters: ["padded"],
-        build: (raw) => ` ${[...raw].slice(0, 12).join("")}a\t`,
+        build: (raw) => ` ${chars(raw).slice(0, 12).join("")}a\t`,
       },
       {
         name: "middle space",
         enters: ["internal"],
-        build: (raw) => `a bc${[...raw].slice(0, 28).join("")}`,
+        build: (raw) => `a bc${chars(raw).slice(0, 28).join("")}`,
       },
     ],
   },
@@ -222,10 +227,10 @@ type Submission = Draw<typeof submission>;
 const room = (code: string) =>
   code.length === 4 &&
   code !== "PING" &&
-  [...code].every((c) => c >= "A" && c <= "Z");
+  chars(code).every((c) => c >= "A" && c <= "Z");
 
 const nickname = (name: string) => {
-  const points = [...name];
+  const points = chars(name);
 
   return (
     points.length >= 1 &&
@@ -354,9 +359,9 @@ oracleProperty({
       ...when(naming && name.startsWith("-"), "leading hyphen"),
       ...when(naming && /\p{M}/u.test(name), "combining mark"),
       ...when(naming && !name, "empty"),
-      ...when(naming && [...name].length === 1, "one"),
-      ...when(naming && [...name].length === 16, "sixteen"),
-      ...when(naming && [...name].length === 17, "seventeen"),
+      ...when(naming && chars(name).length === 1, "one"),
+      ...when(naming && chars(name).length === 16, "sixteen"),
+      ...when(naming && chars(name).length === 17, "seventeen"),
       ...when(
         naming && [" ", "-", "_"].every((c) => name.includes(c)),
         "separators"

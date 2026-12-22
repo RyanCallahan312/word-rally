@@ -119,7 +119,7 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
     if (
       !zone ||
       !Schema.is(Schema.Literal("active"))(zone.status) ||
-      zone.paused
+      zone.paused === true
     ) {
       return yield* new HostnameError({
         message: `Expected an active ${zoneName} zone in the configured Cloudflare account.`,
@@ -167,6 +167,6 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
       });
     }
 
-    yield* guardHostname(target, [...byHost.result, ...byWorker.result]);
+    return yield* guardHostname(target, [...byHost.result, ...byWorker.result]);
   }
 );

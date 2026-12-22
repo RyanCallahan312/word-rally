@@ -27,9 +27,10 @@
     "./cli": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc -b --force",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
+    "build": "tsrs -b --force",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.test.json",
     "test": "bun ../../tools/run-vitest.ts",
+    "test:oracles": "bun ../../tools/run-vitest.ts --config vitest.oracle.config.ts",
     "candidates": "bun run src/cli.ts candidates",
     "prompts": "bun run src/cli.ts prompts",
     "compile": "bun run src/cli.ts compile",
@@ -46,7 +47,7 @@
     "@types/bun": "catalog:typescript",
     "@word-rally/test-support": "workspace:*",
     "fast-check": "catalog:testing",
-    "typescript": "catalog:typescript",
+    "tsrs": "catalog:typescript",
     "vitest": "catalog:testing"
   }
 }

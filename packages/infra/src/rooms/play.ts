@@ -1,17 +1,21 @@
-import type * as Rivet from "@alchemy.run/rivet";
+import type * as Cloudflare from "@alchemy.run/cloudflare";
 import { catalog } from "@word-rally/core/catalog";
 import * as Game from "@word-rally/core/game";
 import { Command, Receipt, commandJson } from "@word-rally/core/protocol";
-import type { CommandData, OutcomeData } from "@word-rally/core/protocol";
+import type {
+  CommandData,
+  OutcomeData,
+  ReceiptData,
+} from "@word-rally/core/protocol";
 import { Puzzle, difficulty, levels } from "@word-rally/core/puzzle";
 import type { PieceData, PuzzleData } from "@word-rally/core/puzzle";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import type { DateTime } from "effect";
 import {
   Array as Arr,
   Effect,
   Equal,
   HashSet,
-  Number as Num,
   Option,
   Random,
   Schema,
@@ -21,8 +25,8 @@ import {
 import type { Digest } from "effect/crypto";
 
 import { hash } from "#rooms/broker";
-import { Room, charge, depart, idle, resetRoster } from "#rooms/seats";
-import type { Member, RoomData } from "#rooms/seats";
+import { charge, depart, idle, resetRoster } from "#rooms/seats";
+import type { Member, Room, RoomData } from "#rooms/seats";
 
 const alphabet: readonly string[] = Arr.fromIterable(
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -109,10 +113,11 @@ export const randomizePuzzle: (
 
     const hiddenIndices = yield* pickHidden(playable, rule.value.hidden);
 
-    const decoyCount = Num.clamp({
-      minimum: rule.value.minDecoys,
-      maximum: rule.value.maxDecoys,
-    })(rule.value.maxSize - playable.length);
+    // Invariant: A valid rack already has space for at least the required decoys.
+    const decoyCount = Math.min(
+      rule.value.maxDecoys,
+      rule.value.maxSize - playable.length
+    );
 
     const decoys = yield* pickDecoys(playable, decoyCount);
 
@@ -139,7 +144,6 @@ export const deal = Effect.forEach(
 );
 
 const History = Schema.Struct({ fingerprint: Schema.String, receipt: Receipt });
-const Turn = Schema.Struct({ room: Room, reply: Receipt });
 
 export class IngressFull extends Schema.TaggedError<
   IngressFull,
@@ -149,19 +153,41 @@ export class IngressFull extends Schema.TaggedError<
 const actionsPerSecond = 10;
 const denialsPerSecond = 2;
 
+// Why: Narrow the overloaded KV and transaction APIs to the operations a room uses.
+type Stored<A> = Effect.Effect<A, never, RuntimeContext>;
+
 export type RoomStorage = Pick<
-  Rivet.DurableObjectStorage,
-  "transaction" | "put" | "deleteAll" | "setAlarm" | "getAlarm" | "deleteAlarm"
+  Cloudflare.DurableObjectStorage,
+  "deleteAll" | "setAlarm" | "getAlarm" | "deleteAlarm"
 > & {
-  readonly get: (key: string) => Effect.Effect<unknown>;
+  readonly get: (key: string) => Stored<unknown>;
+  readonly put: (
+    key: string,
+    data: typeof Room.Encoded | typeof History.Type
+  ) => Stored<void>;
+  readonly list: (
+    options: Parameters<Cloudflare.DurableObjectStorage["list"]>[0]
+  ) => Stored<Map<string, unknown>>;
+  readonly delete: (keys: string[]) => Stored<number>;
+  readonly transaction: <A, E, R>(
+    body: Effect.Effect<A, E, R>
+  ) => Effect.Effect<
+    A,
+    E | Cloudflare.DurableObjectStorageError,
+    R | RuntimeContext
+  >;
 };
 
 export const journal = (storage: RoomStorage) => ({
-  read: (key: string) => storage.get(key),
-  record: (key: string, entry: typeof History.Type) => storage.put(key, entry),
+  read: (key: string) =>
+    storage.get(key).pipe(Effect.provide(RuntimeContext.phantom)),
+  record: (key: string, entry: typeof History.Type) =>
+    storage.put(key, entry).pipe(Effect.provide(RuntimeContext.phantom)),
 });
 
 type Journal = ReturnType<typeof journal>;
+
+const turn = (room: RoomData, reply: ReceiptData) => ({ room, reply }) as const;
 
 export const play: (
   storage: Journal,
@@ -171,7 +197,7 @@ export const play: (
   now: DateTime.Utc,
   newCampaign: string
 ) => Effect.Effect<
-  typeof Turn.Type,
+  ReturnType<typeof turn>,
   Game.PlanningError | Schema.SchemaError | IngressFull,
   Digest.Digest
 > = Effect.fn("GameRoom.play")(
@@ -207,13 +233,12 @@ export const play: (
       });
 
     if (previous) {
-      return {
+      return turn(
         room,
-        reply:
-          previous.fingerprint === fingerprint
-            ? previous.receipt
-            : denied("Conflict"),
-      };
+        previous.fingerprint === fingerprint
+          ? previous.receipt
+          : denied("Conflict")
+      );
     }
 
     const seats = room.seats.map((s) => (s === member ? seat : s));
@@ -222,7 +247,7 @@ export const play: (
       const reply = denied("Slow down");
       yield* storage.record(key, { fingerprint, receipt: reply });
 
-      return { room: { ...room, seats }, reply };
+      return turn({ ...room, seats }, reply);
     }
 
     const deck =
@@ -268,6 +293,6 @@ export const play: (
     const reply = Game.receipt(command.id, revision, decision);
     yield* storage.record(key, { fingerprint, receipt: reply });
 
-    return { room: { ...next, revision }, reply };
+    return turn({ ...next, revision }, reply);
   }
 );

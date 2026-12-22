@@ -27,10 +27,11 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -b --force && bun dist/puzzle/catalog.js",
-    "dev": "tsc -b --watch",
-    "typecheck": "tsc --noEmit --tsBuildInfoFile .cache/typecheck.tsbuildinfo && tsc -p tsconfig.test.json",
+    "build": "tsrs -b --force && bun dist/puzzle/catalog.js",
+    "dev": "tsrs -b --watch",
+    "typecheck": "tsrs --noEmit --tsBuildInfoFile .cache/typecheck.tsbuildinfo && tsrs -p tsconfig.test.json",
     "test": "bun ../../tools/run-vitest.ts",
+    "test:oracles": "bun ../../tools/run-vitest.ts --config vitest.oracle.config.ts",
     "prepack": "bun run build"
   },
   "dependencies": {
@@ -44,7 +45,7 @@
     "@word-rally/test-support": "workspace:*",
     "effect": "catalog:effect",
     "fast-check": "catalog:testing",
-    "typescript": "catalog:typescript",
+    "tsrs": "catalog:typescript",
     "vitest": "catalog:testing"
   },
   "peerDependencies": {

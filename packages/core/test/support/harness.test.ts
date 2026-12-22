@@ -258,20 +258,26 @@ describe("test support harness", () => {
         logs.expectWarnings(/degraded mode/u);
 
         yield* Effect.logWarning("running in degraded mode").pipe(logs.provide);
-        expect(() => logs.verify()).not.toThrow();
+        expect(() => {
+          logs.verify();
+        }).not.toThrow();
 
         yield* Effect.logWarning("surprise warning").pipe(logs.provide);
-        expect(() => logs.verify()).toThrow(/surprise warning/u);
+        expect(() => {
+          logs.verify();
+        }).toThrow(/surprise warning/u);
 
         logs.expectWarnings(/never emitted/u);
-        expect(() => logs.verify()).toThrow(/never emitted/u);
+        expect(() => {
+          logs.verify();
+        }).toThrow(/never emitted/u);
       })
   );
 
   it("runChecks executes every check and aggregates multiple failures", () => {
     const ran: string[] = [];
 
-    expect(() =>
+    expect(() => {
       runChecks(
         () => {
           ran.push("first");
@@ -281,8 +287,8 @@ describe("test support harness", () => {
           ran.push("second");
           throw new Error("second failure");
         }
-      )
-    ).toThrow(AggregateError);
+      );
+    }).toThrow(AggregateError);
 
     expect(ran).toEqual(["first", "second"]);
   });
@@ -346,10 +352,10 @@ describe("test support harness", () => {
     const root = makeTestDir("starter-env-");
     const env = isolatedTestEnv(root);
 
-    expect(env["HOME"]?.startsWith(root)).toBe(true);
-    expect(env["TMPDIR"]?.startsWith(root)).toBe(true);
-    expect(env["XDG_CONFIG_HOME"]?.startsWith(root)).toBe(true);
-    expect(env["GIT_CONFIG_NOSYSTEM"]).toBe("1");
+    expect(env.HOME?.startsWith(root)).toBe(true);
+    expect(env.TMPDIR?.startsWith(root)).toBe(true);
+    expect(env.XDG_CONFIG_HOME?.startsWith(root)).toBe(true);
+    expect(env.GIT_CONFIG_NOSYSTEM).toBe("1");
   });
 
   it.effect(

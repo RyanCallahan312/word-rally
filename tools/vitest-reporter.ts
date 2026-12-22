@@ -40,7 +40,7 @@ const matchesTags = (expression: string, tags: readonly string[]) => {
         return value;
       }
 
-      if (!token) {
+      if (token === undefined || token === "") {
         throw new Error(`Invalid tag expression: ${expression}`);
       }
 
@@ -87,7 +87,7 @@ export default class StrictReporter implements Reporter {
     specifications
   ) => {
     for (const spec of specifications) {
-      if (spec.testLines?.length) {
+      if (spec.testLines !== undefined && spec.testLines.length > 0) {
         this.lines.set(spec.moduleId, spec.testLines);
       }
     }
@@ -97,8 +97,8 @@ export default class StrictReporter implements Reporter {
     const lines = this.lines.get(test.module.moduleId);
 
     return (
-      (this.pattern && !this.pattern.test(test.fullName)) ||
-      (lines && !matchesLine(test, lines)) ||
+      (this.pattern !== undefined && !this.pattern.test(test.fullName)) ||
+      (lines !== undefined && !matchesLine(test, lines)) ||
       this.tags.some((filter) => !matchesTags(filter, test.tags))
     );
   }

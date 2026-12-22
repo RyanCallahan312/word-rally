@@ -172,12 +172,15 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
             const flag = options?.flag;
             const previous = files.get(key);
 
-            if (dirs.has(key) || (flag?.includes("x") && previous)) {
+            if (
+              dirs.has(key) ||
+              (flag?.includes("x") === true && previous !== undefined)
+            ) {
               return alreadyExists("writeFile", p);
             }
 
             if (previous) {
-              if (flag?.startsWith("a")) {
+              if (flag?.startsWith("a") === true) {
                 const joined = new Uint8Array(
                   previous.data.length + data.length
                 );
@@ -213,7 +216,7 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
             if (dirs.has(key)) {
               const prefix = prefixOf(key);
 
-              if (options?.recursive) {
+              if (options?.recursive === true) {
                 for (const f of files.keys()) {
                   if (f.startsWith(prefix)) {
                     files.delete(f);
@@ -240,7 +243,9 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
               return Effect.void;
             }
 
-            return options?.force ? Effect.void : notFound("remove", p);
+            return options?.force === true
+              ? Effect.void
+              : notFound("remove", p);
           });
 
         const tempPath = (
@@ -317,8 +322,8 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
               }
 
               if (
-                (options?.readable && !hasPermission(mode, 4)) ||
-                (options?.writable && !hasPermission(mode, 2))
+                (options?.readable === true && !hasPermission(mode, 4)) ||
+                (options?.writable === true && !hasPermission(mode, 2))
               ) {
                 return failure("PermissionDenied")("access", p);
               }
@@ -414,7 +419,7 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
               const key = normalize(p);
 
               if (dirs.has(key)) {
-                return options?.recursive
+                return options?.recursive === true
                   ? Effect.void
                   : alreadyExists("makeDirectory", p);
               }
@@ -431,7 +436,7 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
                 current = path.dirname(current);
               }
 
-              if (!options?.recursive && missing.length > 1) {
+              if (options?.recursive !== true && missing.length > 1) {
                 return notFound("makeDirectory", p);
               }
 
@@ -451,7 +456,7 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
             Effect.acquireRelease(makeTempFile(options), (filePath) =>
               Effect.ignore(removeImpl(filePath, { force: true }))
             ),
-          readDirectory: (p) =>
+          readDirectory: (p, options) =>
             Effect.suspend(() => {
               const key = normalize(p);
 
@@ -462,19 +467,15 @@ export const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> =
               const prefix = prefixOf(key);
               const names = new Set<string>();
 
-              for (const f of files.keys()) {
-                if (f.startsWith(prefix)) {
-                  const rest = f.slice(prefix.length);
+              for (const entry of [...files.keys(), ...dirs.keys()]) {
+                if (entry !== key && entry.startsWith(prefix)) {
+                  const rest = entry.slice(prefix.length);
                   const slash = rest.indexOf("/");
-                  names.add(slash === -1 ? rest : rest.slice(0, slash));
-                }
-              }
-
-              for (const d of dirs.keys()) {
-                if (d !== key && d.startsWith(prefix)) {
-                  const rest = d.slice(prefix.length);
-                  const slash = rest.indexOf("/");
-                  names.add(slash === -1 ? rest : rest.slice(0, slash));
+                  names.add(
+                    options?.recursive === true || slash === -1
+                      ? rest
+                      : rest.slice(0, slash)
+                  );
                 }
               }
 

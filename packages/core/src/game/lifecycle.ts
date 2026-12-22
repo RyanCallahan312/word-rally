@@ -79,12 +79,16 @@ export const Campaign = Machine.make({
       update: {
         root: ({ root, event }) => selectTheme(root, event),
       },
-      commands: (_, enqueue) => enqueue.emit(Reply.Credit(award("OK"))),
+      commands: (_, enqueue) => {
+        enqueue.emit(Reply.Credit(award("OK")));
+      },
     },
     SubmitGuess: {
       guard: ({ root, event }) => !online(root, event.player),
       stay: true,
-      commands: (_, enqueue) => enqueue.emit(Reply.Credit(award("Wrong role"))),
+      commands: (_, enqueue) => {
+        enqueue.emit(Reply.Credit(award("Wrong role")));
+      },
     },
     Expire: {
       update: {
@@ -110,7 +114,9 @@ export const Campaign = Machine.make({
           ),
         }),
       },
-      commands: (_, enqueue) => enqueue.emit(Reply.Credit(award("Left"))),
+      commands: (_, enqueue) => {
+        enqueue.emit(Reply.Credit(award("Left")));
+      },
     },
   },
   states: {
@@ -151,7 +157,9 @@ export const Campaign = Machine.make({
           target: "Playing",
           data: ({ state }) => state,
           // Why: A single delayed wake can cross the start, reveal and end deadlines.
-          commands: ({ event }, enqueue) => enqueue.raise(event),
+          commands: ({ event }, enqueue) => {
+            enqueue.raise(event);
+          },
         },
       },
     },
@@ -254,7 +262,9 @@ export const Campaign = Machine.make({
             campaign: event.campaign,
             ...Struct.pick(root, ["players", "theme", "themes", "themeQueue"]),
           }),
-          commands: (_, enqueue) => enqueue.emit(Reply.Credit(award("OK"))),
+          commands: (_, enqueue) => {
+            enqueue.emit(Reply.Credit(award("OK")));
+          },
         },
       },
     },

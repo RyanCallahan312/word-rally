@@ -659,7 +659,10 @@ it.layer(Digest.layerWebCrypto, { buildPerTest: true })((test) => {
       );
 
       assert.equal(board.score, 7);
-      assert.equal(board.slots.filter((slot) => slot.finder).length, 1);
+      assert.equal(
+        board.slots.filter((slot) => (slot.finder ?? "") !== "").length,
+        1
+      );
       assert.equal(board.tiles[2]?.face, "A");
       assert.equal(
         reserve(back, join("Late"), "late", "another", now).reply,

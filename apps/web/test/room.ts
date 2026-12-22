@@ -79,7 +79,9 @@ export const room = (
       return saved.size;
     },
     key: (index) => [...saved.keys()][index] ?? null,
-    clear: () => saved.clear(),
+    clear: () => {
+      saved.clear();
+    },
     getItem: (key) => saved.get(key) ?? null,
     setItem: (key, value) => {
       saved.set(key, value);
@@ -99,7 +101,7 @@ export const room = (
       assert.ok(Predicate.isTagged(request.body, "Uint8Array"));
       const body = new TextDecoder().decode(request.body.body);
       const reply = responses[admissions.length];
-      assert.ok(reply, "Unexpected admission request");
+      assert.ok(reply !== undefined, "Unexpected admission request");
 
       const latest = yield* Schema.decodeEffect(
         Schema.fromJsonString(Admission)

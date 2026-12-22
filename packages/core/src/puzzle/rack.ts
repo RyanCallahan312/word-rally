@@ -107,7 +107,7 @@ export const matchTiles = (tiles: readonly PieceData[], word: string) => {
     let picked = -1;
 
     for (const [j, tile] of tiles.entries()) {
-      if (!taken[j] && tile.face === letter) {
+      if (taken[j] === 0 && tile.face === letter) {
         if (!tile.hidden) {
           picked = j;
           break;
@@ -171,7 +171,9 @@ const coversRack = ({ tiles, answers, extras }: typeof Board.Type) => {
 
   if (
     tiles.some(
-      (tile) => tile.decoy && (tile.hidden || playable[letterCode(tile.face)])
+      (tile) =>
+        tile.decoy &&
+        (tile.hidden || (playable[letterCode(tile.face)] ?? 0) > 0)
     )
   ) {
     return false;
@@ -219,6 +221,8 @@ const coversRack = ({ tiles, answers, extras }: typeof Board.Type) => {
       }
     }
   }
+
+  return true;
 };
 
 // Why: A restored rack can have fewer hidden tiles after a discovery or the automatic reveal.
@@ -262,7 +266,7 @@ export const make = (
   extras?: string
 ) => {
   const rule = Option.getOrUndefined(difficulty(level));
-  const extraText = extras ? Str.trim(extras) : "";
+  const extraText = extras === undefined ? "" : Str.trim(extras);
 
   const base = {
     level,

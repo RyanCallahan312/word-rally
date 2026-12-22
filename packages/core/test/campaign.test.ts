@@ -116,7 +116,10 @@ it.effect("scores the worked round, including a tie and an exact target", () =>
     assert.equal((yield* submit(pass, "ANT", 78_000)).outcome, "Round closed");
     const done = yield* Game.advance(pass, at(78_000));
     assert.equal(done.phase, "Results");
-    assert.equal(view(done).slots.filter((slot) => !slot.finder).length, 5);
+    assert.equal(
+      view(done).slots.filter((slot) => slot.finder === null).length,
+      5
+    );
     assert.equal(view(done).tiles[4]?.decoy, true);
     assert.deepEqual(yield* Game.advance(done, at(90_000)), done);
   })
@@ -274,7 +277,7 @@ it.effect(
       }
 
       const last = puzzle.answers.at(-1);
-      assert.ok(last);
+      assert.ok(last !== undefined);
       const finished = (yield* submit(game, last)).state;
       assert.equal(finished.phase, "Final");
       assert.equal(view(finished).slots.length, 11);

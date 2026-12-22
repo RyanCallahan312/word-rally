@@ -24,9 +24,11 @@ import {
   Array as Arr,
   Console,
   Effect,
+  Equal,
   Layer,
   Order,
   Queue,
+  Result,
   Schema,
 } from "effect";
 import {
@@ -44,20 +46,61 @@ const failed = (message: string) => new LocalError({ message });
 const check = (ok: boolean, message: string) =>
   ok ? Effect.void : Effect.fail(failed(message));
 
-const post = Effect.fn("Integration.admit")(function* post(
+const post = Effect.fn("Integration.post")(function* post(
   origin: string,
   body: AdmissionData,
   code?: string
 ) {
-  const path = code ? `/api/rooms/${code}/admissions` : "/api/rooms";
+  const path =
+    code !== undefined && code !== ""
+      ? `/api/rooms/${code}/admissions`
+      : "/api/rooms";
 
   const request = yield* HttpClientRequest.post(origin + path, {
     headers: { origin },
   }).pipe(HttpClientRequest.bodyJson(body));
 
-  return yield* HttpClient.execute(request).pipe(
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(AdmissionResponse))
-  );
+  const response = yield* HttpClient.execute(request);
+
+  return {
+    status: response.status,
+    body: yield* response.pipe(
+      HttpClientResponse.schemaBodyJson(AdmissionResponse)
+    ),
+  };
+});
+
+const probeSocket = Effect.fn("Integration.probeSocket")(function* probeSocket(
+  origin: string,
+  code: string
+) {
+  const url = `${origin}/api/rooms/${code}/socket`;
+
+  // Why: Effect's fetch client rejects upgrade headers before sending them.
+  const send = yield* FetchHttpClient.Fetch;
+
+  const response = yield* Effect.tryPromise({
+    try: async (signal) =>
+      await send(url, {
+        signal,
+        headers: {
+          connection: "Upgrade",
+          origin,
+          "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+          "sec-websocket-version": "13",
+          upgrade: "websocket",
+        },
+      }),
+    catch: () => failed("Unknown room socket probe failed"),
+  });
+
+  return {
+    status: response.status,
+    body: yield* HttpClientResponse.fromWeb(
+      HttpClientRequest.get(url),
+      response
+    ).pipe(HttpClientResponse.schemaBodyJson(Schema.String)),
+  };
 });
 
 const admit = Effect.fnUntraced(function* admit(
@@ -65,11 +108,22 @@ const admit = Effect.fnUntraced(function* admit(
   body: AdmissionData,
   code?: string
 ) {
-  const response = yield* post(origin, body, code);
+  const { status, body: response } = yield* post(origin, body, code);
 
   if (!Schema.is(Connection)(response)) {
     return yield* failed(response);
   }
+
+  const path = `/api/rooms/${response.code}/socket`;
+
+  yield* check(
+    status === 200 && response.protocols.length === 0 && response.url === path,
+    "Admission grant escaped the same-origin room socket"
+  );
+  yield* check(
+    code === undefined || response.code === code,
+    "Admission grant named another room"
+  );
 
   return response;
 });
@@ -77,16 +131,13 @@ const admit = Effect.fnUntraced(function* admit(
 const open = Effect.fn("Integration.open")(function* open(
   origin: string,
   grant: ConnectionData,
-  authenticate = true
+  authenticate?: boolean
 ) {
   const url = new URL(grant.url, origin.replace("http", "ws"));
 
-  const socket = yield* Socket.makeWebSocket(
-    url.href,
-    grant.protocols.length
-      ? { protocols: [...grant.protocols] }
-      : { headers: { origin } }
-  );
+  const socket = yield* Socket.makeWebSocket(url.href, {
+    headers: { origin },
+  });
 
   const reader = yield* socket.reader;
   const writer = yield* socket.writer;
@@ -127,7 +178,7 @@ const open = Effect.fn("Integration.open")(function* open(
     Effect.filterOrFail(Schema.is(Receipt), () => failed("Expected receipt"))
   );
 
-  if (authenticate) {
+  if (authenticate !== false) {
     const frame = yield* Schema.encodeEffect(admitJson)(
       Admit.make({ ticket: grant.ticket, version: 1 })
     );
@@ -159,58 +210,104 @@ const resume = (origin: string, grant: ConnectionData) =>
 const reject = Effect.fnUntraced(function* reject(
   origin: string,
   grant: ConnectionData,
-  authenticate = true
+  authenticate?: boolean
 ) {
   const peer = yield* open(origin, grant, authenticate);
-  yield* peer.receive.pipe(
-    Effect.flip,
-    Effect.filterOrFail(Socket.isSocketError, () =>
-      failed("An unadmitted socket saw a frame")
-    )
+
+  const result = yield* peer.receive.pipe(
+    Effect.result,
+    Effect.timeout("10 seconds")
+  );
+
+  yield* check(
+    Result.isFailure(result) &&
+      Socket.isSocketError(result.failure) &&
+      Schema.is(Socket.SocketCloseError)(result.failure.reason) &&
+      result.failure.reason.code === 4003,
+    "Unadmitted socket was not closed for an admission failure"
   );
 });
 
 const join = (name: string) => Admission.cases.Join.make({ name });
 
 const run = Effect.fn("Integration.run")(function* run<E, R>(
-  direct: string,
-  relay: string,
+  origin: string,
   restart: Effect.Effect<void, E, R>
 ) {
-  const host = yield* admit(direct, Admission.cases.Create.make({}));
-  const { code } = host;
-  const display = yield* open(direct, host);
-  const lobby = yield* display.board();
-
-  const first = yield* admit(direct, join("June"), code);
-  const second = yield* admit(relay, join("Jay"), code);
+  const unknown = "XXXX";
+  const missing = yield* post(origin, join("Nobody"), unknown);
   yield* check(
-    !second.protocols.length && second.url.startsWith("/api/"),
-    "Relay leaked a gateway grant"
+    missing.status === 404 &&
+      Schema.is(Schema.Literal("Unknown room"))(missing.body),
+    "Unknown room accepted a join"
   );
-  const a = yield* open(direct, first);
-  const b = yield* open(relay, second);
-  yield* b.board();
-  yield* display.board((s) => s.players.length === 2);
-  yield* Console.log("Lobby reached over direct and relayed sockets");
-  yield* reject(direct, first);
-  yield* reject(direct, host, false);
-  const other = yield* admit(direct, Admission.cases.Create.make({}));
-  yield* reject(direct, { ...other, ticket: host.ticket });
-  yield* reject(direct, { ...other, protocols: host.protocols });
+  const missingSocket = yield* probeSocket(origin, unknown);
+  yield* check(
+    missingSocket.status === 404 &&
+      Schema.is(Schema.Literal("Unknown room"))(missingSocket.body),
+    "Unknown room accepted a socket"
+  );
+
+  const host = yield* admit(origin, Admission.cases.Create.make({}));
+  const { code } = host;
+  const display = yield* open(origin, host);
+  const lobby = yield* display.board();
+  yield* check(
+    Schema.is(Schema.Literal("Lobby"))(lobby.phase) &&
+      lobby.players.length === 0,
+    "New room did not open on an empty lobby"
+  );
+
+  const connect = Effect.fnUntraced(function* connect(name: string) {
+    const grant = yield* admit(origin, join(name), code);
+    const peer = yield* open(origin, grant);
+    const board = yield* peer.board();
+    yield* check(
+      Schema.is(Schema.Literal("Lobby"))(board.phase) &&
+        board.players.some((player) => player.name === name && player.online),
+      `${name} did not see their own seat`
+    );
+
+    return { grant, peer };
+  });
+
+  const [{ grant: first, peer: a }, { grant: second, peer: b }, ...joined] =
+    yield* Effect.all(
+      [
+        connect("June"),
+        connect("Jay"),
+        connect("Mae"),
+        connect("Ray"),
+        connect("Nico"),
+        connect("Lex"),
+        connect("Ava"),
+        connect("Lee"),
+      ],
+      { concurrency: 8 }
+    );
+
+  const others = joined.map(({ peer }) => peer);
+  const phones = [a, b, ...others];
+  yield* display.board((s) => s.players.filter((p) => p.online).length === 8);
+  yield* Console.log("Lobby reached over same-origin sockets");
+  yield* reject(origin, first);
+  yield* reject(origin, host, false);
+  const other = yield* admit(origin, Admission.cases.Create.make({}));
+  // Why: An unused ticket from another room must be refused without being spent.
+  yield* reject(origin, { ...host, ticket: other.ticket });
 
   const invalid = yield* post(
-    direct,
+    origin,
     Admission.cases.Resume.make({ credential: host.credential }),
     other.code
   );
 
   yield* check(
-    Schema.is(Schema.Literal("Expired"))(invalid),
+    Schema.is(Schema.Literal("Expired"))(invalid.body),
     "Accepted wrong room credential"
   );
 
-  const otherDisplay = yield* open(direct, other);
+  const otherDisplay = yield* open(origin, other);
   const otherLobby = yield* otherDisplay.board();
   yield* otherDisplay.send(
     Command.cases.Leave.make({
@@ -226,23 +323,9 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
 
   const base = { campaign: lobby.campaign, version: 1 as const };
 
-  const others = yield* Effect.forEach(
-    ["Mae", "Ray", "Nico", "Lex", "Ava", "Lee"],
-    (name, index) => {
-      const origin = index % 2 ? direct : relay;
-
-      return admit(origin, join(name), code).pipe(
-        Effect.flatMap((grant) => open(origin, grant))
-      );
-    },
-    { concurrency: 6 }
-  );
-
-  const phones = [a, b, ...others];
-  yield* display.board((s) => s.players.filter((p) => p.online).length === 8);
-  const overflow = yield* post(relay, join("Nine"), code);
+  const overflow = yield* post(origin, join("Nine"), code);
   yield* check(
-    Schema.is(Schema.Literal("Room full"))(overflow),
+    Schema.is(Schema.Literal("Room full"))(overflow.body),
     "Accepted a ninth player"
   );
 
@@ -261,7 +344,7 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
   const playing = yield* a.board((s) => isPlaying(s.phase));
   const initial = yield* display.board((s) => isPlaying(s.phase));
   yield* check(
-    initial.slots.every((slot) => !slot.word && !slot.points),
+    initial.slots.every((slot) => (slot.word ?? "") === "" && !slot.points),
     "Unsolved answer visible to host"
   );
   const rack = sorted(playing.tiles.map((t) => t.face));
@@ -274,12 +357,12 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
   const [puzzle] = matches;
   const word = puzzle?.answers[0];
 
-  if (!puzzle || !word) {
+  if (!puzzle || word === undefined || word === "") {
     return yield* failed("Unexpected rack");
   }
 
   yield* check(
-    playing.slots.every((slot) => !slot.word && !slot.points),
+    playing.slots.every((slot) => (slot.word ?? "") === "" && !slot.points),
     "Unsolved answer visible"
   );
 
@@ -297,7 +380,7 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
     discard: true,
   });
   yield* a.close;
-  const recovered = yield* resume(direct, first);
+  const recovered = yield* resume(origin, first);
   yield* recovered.send(race);
   const once = yield* recovered.receipt;
 
@@ -319,22 +402,23 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
     "Eight racing phones disagreed on the award"
   );
   const scored = yield* display.board((s) => s.score > 0);
-  const transferred = yield* resume(relay, second);
+  const transferred = yield* resume(origin, second);
   const matching = yield* transferred.board((s) => s.score > 0);
   yield* check(
     scored.score === points(word) &&
       matching.score === scored.score &&
-      scored.slots.filter((s) => s.finder).length === 1 &&
-      once.finder === scored.slots.find((s) => s.finder)?.finder,
+      Equal.equals(matching.slots, scored.slots) &&
+      scored.slots.filter((s) => (s.finder ?? "") !== "").length === 1 &&
+      once.finder === scored.slots.find((s) => (s.finder ?? "") !== "")?.finder,
     "Simultaneous guesses diverged"
   );
   yield* Console.log(
-    "Eight phones credited one discovery across reconnect. Restarting the runner."
+    "Eight phones credited one discovery across reconnect. Restarting workerd."
   );
   yield* restart;
-  const restored = yield* resume(direct, host);
-  const active = yield* resume(relay, first);
-  const rejoined = yield* resume(direct, second);
+  const restored = yield* resume(origin, host);
+  const active = yield* resume(origin, first);
+  const rejoined = yield* resume(origin, second);
 
   const saved = yield* restored.board(
     (s) => s.players.filter((p) => p.online).length === 2
@@ -348,10 +432,7 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
   );
   yield* active.send(race);
   const again = yield* active.receipt;
-  yield* check(
-    again.revision === once.revision && again.outcome === once.outcome,
-    "Lost original receipt"
-  );
+  yield* check(Equal.equals(again, once), "Lost original receipt");
   yield* active.send(guess("XXX", "race"));
   yield* check(
     Schema.is(Schema.Literal("Conflict"))((yield* active.receipt).outcome),
@@ -368,7 +449,8 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
   }
 
   const result = yield* restored.board(
-    (s) => s.slots.every((slot) => slot.finder) && s.slots.length > 0
+    (s) =>
+      s.slots.every((slot) => (slot.finder ?? "") !== "") && s.slots.length > 0
   );
 
   yield* check(
@@ -381,17 +463,17 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
     Schema.is(Schema.Literal("Left"))((yield* restored.receipt).outcome),
     "Leave not acknowledged"
   );
-  yield* Console.log(
+
+  return yield* Console.log(
     "Restored both seats and deadline, replayed receipt and completed a perfect round"
   );
 });
 
 export const verifyGame = <E, R>(
-  direct: string,
-  relay: string,
+  origin: string,
   restart: Effect.Effect<void, E, R>
 ) =>
-  run(direct, relay, restart).pipe(
+  run(origin, restart).pipe(
     Effect.scoped,
     Effect.provide(
       Layer.merge(FetchHttpClient.layer, BunSocket.layerWebSocketConstructor)

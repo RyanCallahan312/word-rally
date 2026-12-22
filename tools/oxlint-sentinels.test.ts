@@ -90,13 +90,18 @@ const withTempPackageFixture = (
   baseSubdir: string,
   filename: string,
   content: string,
-  verify: (outcome: ReturnType<typeof runOxlintFixture>) => void
+  verify: (outcome: ReturnType<typeof runOxlintFixture>) => void,
+  ambient?: string
 ) => {
   const parent = path.join(repoRoot, baseSubdir);
   mkdirSync(parent, { recursive: true });
-  const tempDir = mkdtempSync(path.join(parent, ".oxlint-sentinel-"));
+  const tempDir = mkdtempSync(path.join(parent, "__oxlint-sentinel-"));
 
   try {
+    if (ambient !== undefined) {
+      writeFileSync(path.join(tempDir, "ambient.d.ts"), ambient);
+    }
+
     const relative = path.relative(repoRoot, path.join(tempDir, filename));
     verify(runOxlintFixture(relative, content));
   } finally {
@@ -104,7 +109,94 @@ const withTempPackageFixture = (
   }
 };
 
+const testStubs = [
+  "declare global {",
+  "  interface ProgramLike {",
+  "    readonly [Symbol.iterator]: () => Generator<ProgramLike, ProgramLike>;",
+  "    readonly pipe: (...fns: readonly unknown[]) => ProgramLike;",
+  "  }",
+  "  interface TestSuite {",
+  "    (name: string, fn: () => unknown): void;",
+  "    readonly each: (items: unknown) => (name: string, fn: () => unknown) => void;",
+  "    readonly fails: (name: string, fn: () => unknown) => void;",
+  "    readonly only: (name: string, fn: () => unknown) => void;",
+  "    readonly prop: (name: string, inputs: unknown, check: unknown, options?: unknown) => void;",
+  "    readonly skip: (name: string, fn: () => unknown) => void;",
+  "  }",
+  "  interface TestApi {",
+  "    readonly effect: TestSuite;",
+  "    readonly live: TestSuite;",
+  "    readonly prop: (name: string, inputs: unknown, check: unknown, options?: unknown) => void;",
+  "  }",
+  "  const vi: {",
+  "    readonly fn: () => void;",
+  "    readonly spyOn: (target: object, method: string) => void;",
+  "    readonly stubEnv: (name: string, value: string) => void;",
+  "    readonly stubGlobal: (name: string, value: unknown) => void;",
+  "  };",
+  "  const Effect: {",
+  "    readonly flatMap: (value: unknown, fn: unknown) => ProgramLike;",
+  "    readonly forkChild: unknown;",
+  "    readonly gen: (fn: () => Generator<ProgramLike, ProgramLike>) => ProgramLike;",
+  "    readonly runFork: (program: unknown) => void;",
+  "    readonly runPromise: (program: unknown) => void;",
+  "    readonly runPromiseExit: (program: unknown) => void;",
+  "    readonly runSync: (program: unknown) => void;",
+  "    readonly runSyncExit: (program: unknown) => void;",
+  "    readonly scoped: (program: unknown) => ProgramLike;",
+  "    readonly scopedWith: (fn: unknown) => ProgramLike;",
+  "  };",
+  "  const other: {",
+  "    readonly effect: (name: string, fn: () => unknown) => void;",
+  "    readonly prop: (inputs: unknown) => void;",
+  "    readonly runPromise: (program: unknown) => void;",
+  "    readonly spyOn: (target: object, method: string) => void;",
+  "  };",
+  "  const it: TestApi;",
+  "  const test: TestApi;",
+  "  const effect: TestSuite;",
+  "  const live: TestSuite;",
+  "  const prop: TestSuite['prop'];",
+  "  const program: ProgramLike;",
+  "  const inputs: unknown;",
+  "  const check: () => void;",
+  "  const checkProperty: (inputs: unknown, check: unknown) => void;",
+  "  const options: Readonly<Record<string, unknown>>;",
+  "  const arbitrary: Readonly<Record<string, unknown>>;",
+  "  const pipe: (...args: readonly unknown[]) => ProgramLike;",
+  "  const transform: unknown;",
+  "  const again: unknown;",
+  "  const enabled: boolean;",
+  "  const setup: () => void;",
+  "  const cleanup: () => void;",
+  "  const fake: () => void;",
+  "  const service: { readonly read: () => void };",
+  "}",
+  "export {};",
+  "",
+].join("\n");
+
+const packageTestDiagnostics = (outcome: SentinelOutcome) =>
+  outcome.diagnostics.filter((code) => code.startsWith("package-tests("));
+
 describe("oxlint sentinel rules", () => {
+  test("enforces type-aware linting in the default oxlint config", () => {
+    withTempPackageFixture(
+      "packages/core/src",
+      "floating-promise.ts",
+      "export const launch = () => {\n  Promise.resolve(1);\n};\n",
+      (outcome) => {
+        assert.equal(outcome.stderr, "");
+        assert.equal(outcome.files, 1);
+        assert.notEqual(outcome.code, 0);
+        assert.ok(
+          outcome.diagnostics.includes("typescript(no-floating-promises)"),
+          outcome.diagnostics.join(", ")
+        );
+      }
+    );
+  });
+
   test("passes a clean Effect source file including Schema.TaggedError", () => {
     withTempPackageFixture(
       "packages/core/src",
@@ -269,7 +361,8 @@ describe("oxlint sentinel rules", () => {
             outcome.diagnostics,
             Array.from({ length: 3 }, () => "package-tests(no-vitest-patching)")
           );
-        }
+        },
+        testStubs
       );
     }
 
@@ -277,9 +370,15 @@ describe("oxlint sentinel rules", () => {
       ["packages/core/test", "helper.ts"],
       ["tools", "outside.test.ts"],
     ] as const) {
-      withTempPackageFixture(directory, file, violations, (outcome) => {
-        assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
-      });
+      withTempPackageFixture(
+        directory,
+        file,
+        violations,
+        (outcome) => {
+          assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
+        },
+        testStubs
+      );
     }
   });
 
@@ -312,7 +411,8 @@ describe("oxlint sentinel rules", () => {
           "package-tests(require-property-seed)",
           "package-tests(require-property-seed)",
         ]);
-      }
+      },
+      testStubs
     );
 
     for (const [directory, file] of [
@@ -320,10 +420,16 @@ describe("oxlint sentinel rules", () => {
       ["packages/infra/test", "case.oracle.ts"],
       ["tools", "outside.test.ts"],
     ] as const) {
-      withTempPackageFixture(directory, file, violations, (outcome) => {
-        assert.equal(outcome.files, 1);
-        assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
-      });
+      withTempPackageFixture(
+        directory,
+        file,
+        violations,
+        (outcome) => {
+          assert.equal(outcome.files, 1);
+          assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
+        },
+        testStubs
+      );
     }
   });
 
@@ -343,10 +449,11 @@ describe("oxlint sentinel rules", () => {
       source,
       (outcome) => {
         assert.deepEqual(
-          outcome.diagnostics,
+          packageTestDiagnostics(outcome),
           Array.from({ length: 4 }, () => "package-tests(no-manual-runner)")
         );
-      }
+      },
+      testStubs
     );
   });
 
@@ -372,7 +479,8 @@ describe("oxlint sentinel rules", () => {
           outcome.diagnostics,
           cases.map(() => "package-tests(no-redundant-scope)")
         );
-      }
+      },
+      testStubs
     );
   });
 
@@ -399,11 +507,12 @@ describe("oxlint sentinel rules", () => {
       "seed.test.ts",
       source,
       (outcome) => {
-        assert.deepEqual(outcome.diagnostics, [
-          "eslint(no-void)",
-          ...cases.map(() => "package-tests(require-property-seed)"),
-        ]);
-      }
+        assert.deepEqual(
+          packageTestDiagnostics(outcome),
+          cases.map(() => "package-tests(require-property-seed)")
+        );
+      },
+      testStubs
     );
   });
 
@@ -423,7 +532,7 @@ describe("oxlint sentinel rules", () => {
       source,
       (outcome) => {
         assert.deepEqual(
-          outcome.diagnostics,
+          packageTestDiagnostics(outcome),
           Array.from({ length: 4 }, () => "package-tests(no-vitest-patching)")
         );
       }
@@ -454,7 +563,8 @@ describe("oxlint sentinel rules", () => {
       (outcome) => {
         assert.equal(outcome.files, 1);
         assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
-      }
+      },
+      testStubs
     );
   });
 

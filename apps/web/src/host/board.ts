@@ -16,9 +16,11 @@ import type { State, UI } from "#room/model";
 import { prism } from "#theme/picker";
 import { hasDepth } from "#theme/styles";
 
-export const Invitation = Component.lazy("Invitation", () =>
-  import("#host/invitation").then((module) => module.Invitation)
-);
+export const Invitation = Component.lazy("Invitation", async () => {
+  const module = await import("#host/invitation");
+
+  return module.Invitation;
+});
 
 const status = (online: boolean) => (online ? "Ready" : "Offline");
 const initial = flow(Str.takeLeft(1), Str.toUpperCase);
@@ -139,7 +141,7 @@ export const decoys = (count: number) =>
 
 const board = (h: UI, s: State, b: SnapshotData) => {
   const done = finished(b.phase);
-  const left = Arr.countBy(b.slots, (slot) => !slot.finder);
+  const left = Arr.countBy(b.slots, (slot) => slot.finder === null);
   const found = b.slots.length - left;
   // Invariant: All answers fit in 16 cards; later slots are bonus finds in discovery order.
   const [cards, bonus] = Arr.splitAt(b.slots, 16);
@@ -195,13 +197,13 @@ const board = (h: UI, s: State, b: SnapshotData) => {
           cards,
           Arr.map((slot) =>
             h.div
-              .class(slot.finder ? "slot found" : "slot")
+              .class(slot.finder === null ? "slot" : "slot found")
               .children(
                 h.b(slot.word ?? "–".repeat(slot.length)),
                 h.small(
-                  slot.finder
-                    ? `${slot.finder} +${slot.points}`
-                    : clue(done, slot.length)
+                  slot.finder === null
+                    ? clue(done, slot.length)
+                    : `${slot.finder} +${slot.points}`
                 )
               )
           )

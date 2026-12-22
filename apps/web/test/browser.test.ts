@@ -9,7 +9,7 @@ import { Array as Arr, Effect, Option, Random, Schema, pipe } from "effect";
 
 import { Meter, matchesBoard } from "./browser.ts";
 
-const alphabet = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 const playableCounts = (puzzle: PuzzleData) => {
   const counts = new Map<string, number>();

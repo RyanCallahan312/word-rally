@@ -45,7 +45,7 @@ const capture = (page: Page, code: string) =>
     const hasSettings = (await settings.count()) > 0;
     const openerFocused = await settings.and(page.locator(":focus")).count();
 
-    return page.evaluate(
+    return await page.evaluate(
       ({ room, settingsButton, focusedSettings }) => {
         const root = document.querySelector<HTMLElement>(".room");
         const active = document.querySelector<HTMLElement>(":focus");
@@ -195,7 +195,7 @@ const always = (
   }
 };
 
-const next = (before: State, after: State) => {
+const transition = (before: State, after: State) => {
   if (before.host.settingsOpen && !after.host.settingsOpen) {
     assert.ok(after.host.focusedSettings);
     assert.deepEqual(
@@ -241,7 +241,7 @@ export const monitor = (
           previous = state;
 
           if (before) {
-            return next(before, state);
+            transition(before, state);
           }
         })
       )

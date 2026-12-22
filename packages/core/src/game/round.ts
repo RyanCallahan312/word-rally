@@ -202,7 +202,8 @@ export const validBoard = Schema.makeFilter<SavedRound>(
       deck,
       Arr.every((next) => next.level > puzzle.level)
     ) &&
-    (!revealed || !pipe(puzzle.tiles, Arr.some(Struct.get("hidden")))) &&
+    (revealed !== true ||
+      !pipe(puzzle.tiles, Arr.some(Struct.get("hidden")))) &&
     goal === target(puzzle.answers, puzzle.percent) &&
     end - start === puzzle.seconds * 1000,
   {
@@ -330,7 +331,7 @@ export const nextWake = ({
   end,
   revealed,
 }: Pick<typeof Round.Type, "puzzle" | "start" | "end" | "revealed">) =>
-  !revealed &&
+  revealed !== true &&
   pipe(
     puzzle.tiles,
     Arr.some((tile) => tile.hidden || tile.decoy)

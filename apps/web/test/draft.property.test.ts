@@ -74,7 +74,7 @@ it.prop(
 );
 
 it("keeps tapped copies through edits without reusing a tile consumed by an earlier edit", () => {
-  const tiles = rack([..."?TEATE"]);
+  const tiles = rack("?TEATE".split(""));
   const initial = fresh(tiles);
   const chosen = tap(tap(initial, 5, "E"), 1, "T");
   assert.deepEqual(tap(chosen, 5, "E"), chosen);
@@ -97,9 +97,9 @@ it("keeps tapped copies through edits without reusing a tile consumed by an earl
 });
 
 it("preserves a guessed letter on reveal until the player edits that position", () => {
-  const tiles = rack([..."?TEATS"]);
+  const tiles = rack("?TEATS".split(""));
   const guess = tap(tap(fresh(tiles), 0, "?"), 0, "A");
-  const revealed = rack([..."RTEATS"]);
+  const revealed = rack("RTEATS".split(""));
   const typed = typeWord(revealed, guess, "aat");
 
   assert.equal(word(typed), "AAT");
@@ -122,7 +122,10 @@ it.prop(
     );
 
     const shuffled = shuffle(draft);
-    assert.deepEqual(shuffled.order.toSorted(), draft.order);
+    assert.deepEqual(
+      shuffled.order.toSorted((a, b) => a - b),
+      draft.order
+    );
     assert.notDeepEqual(shuffled.order, draft.order);
     assert.deepEqual(shuffled.picked, draft.picked);
     assert.equal(shuffled.picker, 1);
@@ -131,7 +134,7 @@ it.prop(
 );
 
 it("shuffles alternate positions before moving the first tile to the end", () => {
-  const initial = fresh(rack([..."STREAM"]));
+  const initial = fresh(rack("STREAM".split("")));
   const shuffled = shuffle(initial);
   assert.deepEqual(shuffled.order, [1, 3, 5, 2, 4, 0]);
   assert.deepEqual(shuffle(shuffled).order, [3, 2, 0, 5, 4, 1]);
@@ -142,7 +145,7 @@ it("leaves an empty selection alone before the first board arrives", () => {
 });
 
 it("requires a single letter and a numeric tile ID in every saved pick", () => {
-  const selection = tap(fresh(rack([..."AEETST"])), 0, "A");
+  const selection = tap(fresh(rack("AEETST".split(""))), 0, "A");
   const valid = Schema.is(Draft);
   assert.ok(valid(selection));
   assert.ok(!valid({}));

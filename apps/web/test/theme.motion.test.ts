@@ -67,9 +67,9 @@ it.layer(sources, { buildPerTest: true })((suite) => {
           }
         };
 
-        const board = observe("resize", update, update, (time) =>
-          samples.push(time)
-        );
+        const board = observe("resize", update, update, (time) => {
+          samples.push(time);
+        });
 
         yield* TestGlobalEvents.fire("window", "resize");
         yield* TestGlobalEvents.fire("window", "resize");
@@ -109,7 +109,9 @@ it.layer(sources, { buildPerTest: true })((suite) => {
             cleared += 1;
             frame.request();
           },
-          () => frame.request(),
+          () => {
+            frame.request();
+          },
           () => {
             still.push(frame.reduced());
 

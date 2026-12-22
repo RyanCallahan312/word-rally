@@ -137,7 +137,7 @@ const bind = (
       return yield* unavailable(false);
     }
 
-    yield* writeCommand(output)(action);
+    return yield* writeCommand(output)(action);
   }),
 });
 
@@ -200,7 +200,10 @@ const make = Effect.fnUntraced(function* make(
               reason: new Socket.SocketOpenError({ kind: "Unknown", cause }),
             }),
         }),
-        (peer) => Effect.sync(() => peer.close(1000))
+        (peer) =>
+          Effect.sync(() => {
+            peer.close(1000);
+          })
       ),
       { openTimeout: "12 seconds", disableReconnects: true }
     );

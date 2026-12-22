@@ -236,7 +236,7 @@ it("normalizes irregular spacing and case, keeping equal-length answers in input
   ]);
   assert.deepEqual(
     puzzle.tiles.map(({ face }) => face),
-    [..."STREAM"]
+    "STREAM".split("")
   );
   assert.equal(puzzle.level, 1);
   assert.equal(puzzle.percent, 35);

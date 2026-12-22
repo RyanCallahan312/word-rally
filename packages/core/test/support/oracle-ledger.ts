@@ -69,7 +69,7 @@ export const boards: readonly PuzzleData[] = racks.map(
     level: i + 1,
     seconds,
     percent,
-    tiles: [...rack].map((face, index) => ({
+    tiles: rack.split("").map((face, index) => ({
       face,
       hidden:
         (hidden > 0 && index === rack.indexOf("A")) ||
@@ -355,14 +355,18 @@ const projection = (
   );
 
   const { puzzle, score, target, end, claims } = boardAt(ledger, deck);
-  const shown = puzzle && phase !== "Countdown";
+  const shown = phase === "Countdown" ? undefined : puzzle;
   const finished = phase === "Results" || phase === "Final";
   const revealAt = end - Math.ceil((end - start) / 3);
   const exposed = finished || now >= revealAt;
 
-  const tiles = shown ? expectedTiles(puzzle, claims, exposed) : [];
-  const decoys = shown ? puzzle.tiles.filter((t) => t.decoy).length : 0;
-  const main = shown ? puzzle.answers : [];
+  const tiles =
+    shown === undefined ? [] : expectedTiles(shown, claims, exposed);
+
+  const decoys =
+    shown === undefined ? 0 : shown.tiles.filter((t) => t.decoy).length;
+
+  const main = shown === undefined ? [] : shown.answers;
 
   const slots = expectedSlots(main, claims, finished);
 
@@ -380,7 +384,7 @@ const projection = (
     start,
     end,
     total: sum(ledger.claims),
-    target: shown ? target : 0,
+    target: shown === undefined ? 0 : target,
     score,
     decoys,
     level: puzzle?.level ?? 0,

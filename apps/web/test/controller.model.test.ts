@@ -53,7 +53,7 @@ const frame = (
       total: 0,
       decoys: 0,
       players: [{ name: "June", points: 0, finds: 0, online: true }],
-      tiles: [..."STREAM"].map((face, id) => ({
+      tiles: Array.from("STREAM", (face, id) => ({
         face,
         id,
         value: 1,
@@ -221,9 +221,9 @@ const checkPhone = (trace: MachineTest.Trace<typeof handoff>) => {
 const phoneAgrees = MachineTest.invariants(handoff).trace(
   "only the current round can own a draft, pending guess or submission",
   ({ trace }) =>
-    Result.try(() => checkPhone(trace)).pipe(
-      Result.match({ onSuccess: () => true, onFailure: String })
-    )
+    Result.try(() => {
+      checkPhone(trace);
+    }).pipe(Result.match({ onSuccess: () => true, onFailure: String }))
 );
 
 it.effect(
@@ -492,7 +492,7 @@ it.prop(
           const id = [...pending.keys()].at(newest ? -1 : 0) ?? "phone.1";
           const submitted = pending.get(id);
 
-          if (submitted) {
+          if (submitted !== undefined) {
             pending.delete(id);
             feedback = `${submitted}  +3 pts`;
           }

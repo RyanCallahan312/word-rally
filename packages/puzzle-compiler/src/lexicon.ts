@@ -71,7 +71,7 @@ export const parseWordList = (
 
     const word = Str.toUpperCase(line.split(/[\s,]+/u)[0] ?? "");
 
-    if (!isAnswerWord(word) || denylist?.has(word) || seen.has(word)) {
+    if (!isAnswerWord(word) || denylist?.has(word) === true || seen.has(word)) {
       continue;
     }
 

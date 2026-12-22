@@ -6,7 +6,7 @@ import * as BunFileSystem from "@effect/platform-bun/BunFileSystem";
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import { Config, Console, Effect, FileSystem } from "effect";
 import type { PlatformError } from "effect";
-import * as ts from "typescript/unstable/ast";
+import * as ts from "tsrs/ast";
 
 const defaultSkillRoot = resolve(import.meta.dir, "..");
 const repoRoot = resolve(defaultSkillRoot, "../../..");

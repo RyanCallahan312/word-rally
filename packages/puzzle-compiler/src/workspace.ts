@@ -285,7 +285,11 @@ const make = Effect.fnUntraced(function* makeWorkspace(
           name
         )?.[1];
 
-        if (!batchNumber || Number(batchNumber) <= batchCount) {
+        if (
+          batchNumber === undefined ||
+          batchNumber === "" ||
+          Number(batchNumber) <= batchCount
+        ) {
           continue;
         }
 

@@ -3,21 +3,21 @@ import path from "node:path";
 
 import { it } from "@effect/vitest";
 import { Effect, Result } from "effect";
-import { SyntaxKind } from "typescript/unstable/ast";
-import type { Statement } from "typescript/unstable/ast";
+import { SyntaxKind } from "tsrs/ast";
+import type { Statement } from "tsrs/ast";
 import {
   isImportDeclaration,
   isExportDeclaration,
   isStringLiteralLikeNode,
-} from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/async";
-import type { Project } from "typescript/unstable/async";
+} from "tsrs/ast/is";
+import { API } from "tsrs/async";
+import type { Project } from "tsrs/async";
 
 const root = path.resolve(import.meta.dirname, "..");
 const src = path.join(root, "src");
 const config = path.join(root, "tsconfig.json");
 
-const runtimeImport = (statement: Statement) => {
+const runtimeImport = (statement: Statement): string | undefined => {
   if (
     (isImportDeclaration(statement) &&
       statement.importClause?.phaseModifier !== SyntaxKind.TypeKeyword) ||
@@ -29,9 +29,11 @@ const runtimeImport = (statement: Statement) => {
       return specifier.text;
     }
   }
+
+  return undefined;
 };
 
-const resolveLocal = (from: string, specifier: string) => {
+const resolveLocal = (from: string, specifier: string): string | undefined => {
   if (specifier.startsWith("#")) {
     const target = specifier.slice(1);
 
@@ -41,6 +43,8 @@ const resolveLocal = (from: string, specifier: string) => {
   if (specifier.startsWith(".")) {
     return path.posix.join(path.posix.dirname(from), specifier);
   }
+
+  return undefined;
 };
 
 const checkBoundary = (from: string, to: string) => {
@@ -51,7 +55,7 @@ const checkBoundary = (from: string, to: string) => {
     return;
   }
 
-  if (from === "cloudflare/admission.ts" && to === "rooms/broker.ts") {
+  if (from === "cloudflare/gateway.ts" && to === "rooms/rooms.ts") {
     return;
   }
 
@@ -76,7 +80,7 @@ const checkGraph = async ({ program }: Project) => {
   );
 
   const sources = await Promise.all(
-    files.map((file) => program.getSourceFile(file))
+    files.map(async (file) => await program.getSourceFile(file))
   );
 
   for (const source of sources) {
@@ -87,7 +91,7 @@ const checkGraph = async ({ program }: Project) => {
     for (const statement of source.statements) {
       const specifier = runtimeImport(statement);
 
-      if (!specifier) {
+      if (specifier === undefined || specifier === "") {
         continue;
       }
 
@@ -137,23 +141,39 @@ it.effect("keeps runtime imports acyclic and inside slice boundaries", () =>
     const api = yield* Effect.acquireRelease(
       Effect.sync(() => new API({ cwd: root })),
       (client) =>
-        Effect.tryPromise(() => client.close()).pipe(
+        Effect.tryPromise(async () => {
+          await client.close();
+        }).pipe(
           Effect.result,
-          Effect.map(Result.getOrThrow)
+          Effect.tap((outcome) =>
+            Effect.sync(() => {
+              Result.getOrThrow(outcome);
+            })
+          )
         )
     );
 
     const snapshot = yield* Effect.acquireRelease(
-      Effect.tryPromise(() => api.updateSnapshot({ openProjects: [config] })),
+      Effect.tryPromise(
+        async () => await api.createSnapshot({ openProjects: [config] })
+      ),
       (current) =>
-        Effect.tryPromise(() => current.dispose()).pipe(
+        Effect.tryPromise(async () => {
+          await current.dispose();
+        }).pipe(
           Effect.result,
-          Effect.map(Result.getOrThrow)
+          Effect.tap((outcome) =>
+            Effect.sync(() => {
+              Result.getOrThrow(outcome);
+            })
+          )
         )
     );
 
-    const project = snapshot.getProject(config);
+    const project = snapshot.getConfiguredProject(config);
     assert.ok(project);
-    yield* Effect.tryPromise(() => checkGraph(project));
+    yield* Effect.tryPromise(async () => {
+      await checkGraph(project);
+    });
   })
 );

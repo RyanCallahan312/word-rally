@@ -52,12 +52,14 @@ const App = Html.component({
     room: {
       query: Frames,
       args: ({ model }) => model.entry ?? undefined,
-      onChange: (result) => {
-        if (AsyncResult.isSuccess(result)) {
-          return result.waiting
-            ? Msg.Reconnecting()
-            : Msg.Received({ signal: result.value });
+      onChange: (result): typeof Msg.Type | undefined => {
+        if (!AsyncResult.isSuccess(result)) {
+          return undefined;
         }
+
+        return result.waiting
+          ? Msg.Reconnecting()
+          : Msg.Received({ signal: result.value });
       },
     },
   },
@@ -192,10 +194,10 @@ export const Game = App.make({
         feedback: "Reconnecting…",
       }),
     Tick: ($, { time }) => $.evolve({ time }),
-    StartCampaign: send(Command.cases.StartCampaign.make),
-    PlayAgain: send(Command.cases.PlayAgain.make),
-    NextLevel: send(Command.cases.NextLevel.make),
-    Leave: send(Command.cases.Leave.make),
+    StartCampaign: send((data) => Command.cases.StartCampaign.make(data)),
+    PlayAgain: send((data) => Command.cases.PlayAgain.make(data)),
+    NextLevel: send((data) => Command.cases.NextLevel.make(data)),
+    Leave: send((data) => Command.cases.Leave.make(data)),
     SubmitGuess: submit,
     Focused: ($) => $.model,
     Sent: ($, { id, ok, reason }) =>
@@ -208,7 +210,7 @@ export const Game = App.make({
       const tile = $.model.board?.tiles[id];
       const picking = tile?.value === null && $.model.draft.picker === id;
 
-      if (tile?.decoy || (tile?.face !== face && !picking)) {
+      if (tile?.decoy === true || (tile?.face !== face && !picking)) {
         return $.model;
       }
 
@@ -243,7 +245,7 @@ export const Game = App.make({
       .children("Leave");
 
     return h.div
-      .class(s.player ? "room small" : "room")
+      .class(s.player === null ? "room" : "room small")
       .attrs({
         "data-theme": current,
         "data-scene": String(frame.beat),
@@ -261,9 +263,8 @@ export const Game = App.make({
         h.header(
           h.b("Word Rally!"),
           h.span(s.online ? s.code : "Reconnecting…"),
-          s.player
-            ? leave
-            : h.div.class("room-actions").children(
+          s.player === null
+            ? h.div.class("room-actions").children(
                 Button(h, { onPress: Msg.Settings({ open: true }) })
                   .class("link settings")
                   .attr("aria-haspopup", "dialog")
@@ -272,16 +273,17 @@ export const Game = App.make({
                   .children("Settings"),
                 leave
               )
+            : leave
         ),
-        s.feedback && s.online && (!s.player || !playing(s.board.phase))
+        s.feedback && s.online && (s.player === null || !playing(s.board.phase))
           ? h.p.class("warning").attr("role", "status").children(s.feedback)
           : null,
         h.div.class("sr").attr("aria-live", "polite").children(s.announcement),
-        s.player
-          ? phone(h, s, s.board)
-          : display(h, s, s.board, h.props.origin),
+        s.player === null
+          ? display(h, s, s.board, h.props.origin)
+          : phone(h, s, s.board),
         hasStory(current) ? h.lazy(stage) : null,
-        s.settings && !s.player
+        s.settings && s.player === null
           ? h.lazy(settings, current, s.board.themes ?? [current], !canAct(s))
           : null
       );

@@ -58,10 +58,30 @@
       "dependsOn": [
         "@word-rally/core#test",
         "@word-rally/puzzle-compiler#test",
-        "@word-rally/web#test",
-        "@word-rally/infra#test"
+        "@word-rally/web#test"
       ],
-      "outputs": []
+      "outputs": [],
+      "inputs": [
+        "tools/**",
+        "*.config.ts",
+        "package.json",
+        "bun.lock",
+        "turbo.json",
+        "README.md",
+        "AGENTS.md",
+        ".agents/skills/testing/**/*.md",
+        ".agents/skills/effect-ts/SKILL.md",
+        ".agents/skills/effect-ts/references/installed-version.md",
+        "packages/test-support/*.ts",
+        "packages/*/package.json",
+        "packages/*/tsconfig*.json",
+        "packages/*/test/**/*.oracle.ts",
+        "packages/*/src/**/*.ts",
+        "apps/*/package.json",
+        "apps/*/tsconfig*.json",
+        "apps/*/test/**/*.oracle.ts",
+        "apps/*/src/**/*.ts"
+      ]
     },
     "build": {
       "dependsOn": ["^build"],
@@ -94,6 +114,28 @@
       ],
       "dependsOn": ["build", "@word-rally/web#build"],
       "outputs": []
+    },
+    "test:oracles": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/run-vitest.ts",
+        "$TURBO_ROOT$/tools/vitest-reporter.ts",
+        "$TURBO_ROOT$/packages/test-support/*.ts"
+      ],
+      "dependsOn": ["build"],
+      "outputs": [],
+      "env": ["ORACLE_SEED"]
+    },
+    "@word-rally/infra#test:oracles": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tools/run-vitest.ts",
+        "$TURBO_ROOT$/tools/vitest-reporter.ts",
+        "$TURBO_ROOT$/packages/test-support/*.ts"
+      ],
+      "dependsOn": ["build", "@word-rally/web#build"],
+      "outputs": [],
+      "env": ["ORACLE_SEED"]
     }
   }
 }

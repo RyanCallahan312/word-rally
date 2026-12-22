@@ -358,7 +358,7 @@ const compileCommand = Command.make(
         yield* Console.log(`Wrote ${destination}`);
       }
 
-      yield* Console.log(
+      return yield* Console.log(
         [
           formatSummary("Compiled catalog", summary),
           `  reviews:   keep=${String(outcome.stats.reviewedKeep)} trim=${String(outcome.stats.reviewedTrim)} drop=${String(outcome.stats.reviewedDrop)} unreviewed=${String(outcome.stats.unreviewedUsed)}`,
@@ -403,9 +403,7 @@ if (import.meta.main) {
     Layer.provideMerge(BunServices.layer)
   );
 
-  cli.pipe(
-    Command.run({ version: "0.0.0" }),
-    Effect.provide(appLayer),
-    BunRuntime.runMain
+  BunRuntime.runMain(
+    cli.pipe(Command.run({ version: "0.0.0" }), Effect.provide(appLayer))
   );
 }

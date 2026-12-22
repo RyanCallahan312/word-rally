@@ -135,7 +135,6 @@ it.effect.prop(
       });
 
       const [controlSchema] = Machine.inputEventSchemas(machine);
-      assert.ok(controlSchema);
 
       const send = MachineTest.sendCommand(
         yield* controlSchema.makeEffect({ action: actions[0] })

@@ -14,9 +14,12 @@ const preloadUrl = pathToFileURL(
 ).href;
 
 export const resolveNodeBinary = (): string => {
-  const node = searchPath && Bun.which("node", { PATH: searchPath });
+  const node =
+    searchPath !== undefined && searchPath !== ""
+      ? Bun.which("node", { PATH: searchPath })
+      : null;
 
-  if (!node) {
+  if (node === null || node === "") {
     throw new Error(
       "Install Node.js 24 or newer to run Stryker and mutant-cafe."
     );
@@ -30,7 +33,7 @@ export const nodeChildEnv = (
 ) => {
   const env = { ...extra };
 
-  if (searchPath) {
+  if (searchPath !== undefined && searchPath !== "") {
     env["PATH"] = searchPath;
   }
 

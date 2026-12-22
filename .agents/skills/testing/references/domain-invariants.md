@@ -15,12 +15,12 @@ Concrete invariants and historical bug classes guarded across Word Rally's four 
   - Socket attachment removal on `webSocketClose` runs under the actor's commit lock (`lock.withPermits(1)`) so earlier queued guesses cannot lose their score/receipt before commit.
   - Per-socket admission `lock` is acquired outside the actor-wide commit lock (deadlock-free).
   - **Pipelined frames during admission:** A 2nd WebSocket frame (`Command`) arriving before Frame 1 (`Admit`) finishes `serializeAttachment` re-checks `socketId(socket)` after `settle` releases so it dispatches instead of dropping silently.
-  - **Unified admission/disconnect/timeout decision:** Admission, disconnect, and the 5-second `4003 Admission timeout` share one terminal decision; successful attachment clears `pending` and cancels/guards the timeout inside `Effect.ensuring` so an interrupted post-commit `push` cannot let the 5s timer close an admitted socket.
-- **No silent storage writes or attachment leaks:** Rejected admission tickets (`Unauthorized`/`Expired`) do not call `serializeAttachment` or write storage; uncreated-room `admit`/`alarm`/`webSocketMessage` perform zero storage writes; commands crossing `end` without a prior `alarm()` emit receipts whose `revision` matches the advanced `Final` board.
+  - **Unified admission/disconnect/timeout decision:** Admission, disconnect, and the 5-second `4003 Admission timeout` share one terminal decision; successful attachment clears `pending` and cancels/guards the timeout inside `Effect.onExit` so an interrupted post-commit `push` cannot let the 5s timer close an admitted socket.
+- **No silent storage writes or attachment leaks:** Rejected admission tickets never call `serializeAttachment`; a missing room rejects joins, resumes and socket upgrades without writes; commands crossing `end` without a prior `alarm()` emit receipts whose `revision` matches the advanced `Final` board.
 - **Gateway, local site & deployment (`cloudflare/{admission,gateway}.ts`, `local/site.ts`, `deployment/{target,release}.ts`):**
-  - Inject random/HTTP/WebSocket capabilities via Effect services and assert abort-signal propagation on both `/api/*` and `/health`.
-  - Verify `Create` grants emit `player: null`, non-GET static requests return `405` with `allow: "GET"`, missing assets return `404`, and `release.ts` rejects detached HEAD (`""`) and option-like (`"-bad"`) branch names with redacted `ReleaseError` causes.
-  - Verify `previewStage` avoids invalid `xn--` Punycode ACE preview hostnames (Bun's WHATWG `new URL()` rejects invalid `xn--` labels that Node accepts).
+  - Inject a room namespace and random layer into `makeGateway`. Check that `/health` times out after 15 seconds and that the socket proxy forwards only the WebSocket upgrade to `/socket`.
+  - Verify `Create` grants emit `player: null`, non-GET static requests return `405` with `allow: "GET"`, missing assets return `404`, and `release.ts` rejects non-production targets and extra arguments with redacted `ReleaseError` causes.
+  - Verify direct Alchemy stage selection rejects staging and previews before provider lookups. Production requires one Gateway Worker with a SQLite-backed `GameRoom` Durable Object namespace.
 
 ## 3. Web Client, Session & Mounted UI (`apps/web`)
 

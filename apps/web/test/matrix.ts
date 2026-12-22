@@ -25,24 +25,25 @@ const audit = Effect.fn("Browser.audit")(function* audit(
   page: Page,
   screen: string
 ) {
-  const result = yield* playwright(() =>
-    page.evaluate(async () => {
-      await document.fonts.ready;
+  const result = yield* playwright(
+    async () =>
+      await page.evaluate(async () => {
+        await document.fonts.ready;
 
-      const checks = await axe.run({
-        runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
-        resultTypes: ["violations"],
-      });
+        const checks = await axe.run({
+          runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+          resultTypes: ["violations"],
+        });
 
-      return {
-        clipped: document.documentElement.scrollWidth > innerWidth,
-        passes: checks.passes.length,
-        violations: checks.violations.map(({ id, nodes }) => ({
-          id,
-          nodes: nodes.map((node) => [node.target, node.failureSummary]),
-        })),
-      };
-    })
+        return {
+          clipped: document.documentElement.scrollWidth > innerWidth,
+          passes: checks.passes.length,
+          violations: checks.violations.map(({ id, nodes }) => ({
+            id,
+            nodes: nodes.map((node) => [node.target, node.failureSummary]),
+          })),
+        };
+      })
   );
 
   assert.equal(result.clipped, false, screen);
@@ -67,12 +68,12 @@ const intercept = Effect.fn("Browser.intercept")(function* intercept(
   const first =
     yield* Deferred.make<readonly [WebSocketRoute, WebSocketRoute]>();
 
-  yield* playwright(() =>
-    phone.routeWebSocket("**/*", (client) => {
+  yield* playwright(async () => {
+    await phone.routeWebSocket("**/*", (client) => {
       const server = client.connectToServer();
       Deferred.doneUnsafe(first, Effect.succeed([client, server] as const));
-    })
-  );
+    });
+  });
 
   return {
     connected: Deferred.await(first).pipe(Effect.timeout("15 seconds")),
@@ -88,19 +89,28 @@ const playAndResume = Effect.fn("Browser.playAndResume")(
     yield* click(host, "Start game");
     const puzzle = yield* readPuzzle(host, phone, 1);
     const [word, next] = puzzle.answers;
-    assert.ok(word && next);
+    assert.ok(
+      word !== undefined &&
+        word.length > 0 &&
+        next !== undefined &&
+        next.length > 0
+    );
     yield* audit(host, "board");
     yield* audit(phone, "controller");
     const field = phone.getByLabel("Your guess");
     const send = phone.getByRole("button", { name: "Send" });
 
     const tapLetter = (letter: string) =>
-      playwright(() =>
-        phone.locator(".tile:enabled").filter({ hasText: letter }).first().tap()
-      );
+      playwright(async () => {
+        await phone
+          .locator(".tile:enabled")
+          .filter({ hasText: letter })
+          .first()
+          .tap();
+      });
 
     yield* pipe(word, Effect.forEach(tapLetter));
-    assert.equal(yield* playwright(() => field.inputValue()), word);
+    assert.equal(yield* playwright(async () => await field.inputValue()), word);
 
     // Why: let the actor commit the find but withhold its snapshot and acknowledgement.
     const dropped = yield* Deferred.make<string>();
@@ -108,16 +118,19 @@ const playAndResume = Effect.fn("Browser.playAndResume")(
       Deferred.doneUnsafe(dropped, Effect.succeed(String(frame)))
     );
     const admission = yield* Deferred.make<Route>();
-    yield* playwright(() =>
-      phone.route(
-        "**/admissions",
-        (route) => {
-          Deferred.doneUnsafe(admission, Effect.succeed(route));
-        },
-        { times: 1 }
-      )
+    yield* playwright(
+      async () =>
+        await phone.route(
+          "**/admissions",
+          (route) => {
+            Deferred.doneUnsafe(admission, Effect.succeed(route));
+          },
+          { times: 1 }
+        )
     );
-    yield* playwright(() => send.tap());
+    yield* playwright(async () => {
+      await send.tap();
+    });
     yield* waitFor(host.locator(".found").getByText(word, { exact: true }));
 
     const receipt = yield* Deferred.await(dropped).pipe(
@@ -128,12 +141,12 @@ const playAndResume = Effect.fn("Browser.playAndResume")(
     assert.equal(receipt.outcome, "Scored");
     assert.equal(receipt.points, points(word));
     yield* waitFor(phone.getByText("Uma · 0 pts"));
-    yield* playwright(() =>
-      socket.close({ code: 3012, reason: "test interruption" })
-    );
-    yield* playwright(() =>
-      server.close({ code: 3012, reason: "test interruption" })
-    );
+    yield* playwright(async () => {
+      await socket.close({ code: 3012, reason: "test interruption" });
+    });
+    yield* playwright(async () => {
+      await server.close({ code: 3012, reason: "test interruption" });
+    });
 
     const retry = yield* Deferred.await(admission).pipe(
       Effect.timeout("15 seconds")
@@ -146,22 +159,33 @@ const playAndResume = Effect.fn("Browser.playAndResume")(
     assert.ok(Admission.guards.Resume(request));
 
     yield* waitFor(phone.getByText("Reconnecting…", { exact: true }).first());
-    yield* playwright(() => field.fill(next));
-    assert.ok(yield* playwright(() => send.isDisabled()));
-    yield* playwright(() => field.press("Enter"));
-    assert.equal(yield* playwright(() => field.inputValue()), next);
-    yield* playwright(() => retry.continue());
+    yield* playwright(async () => {
+      await field.fill(next);
+    });
+    assert.ok(yield* playwright(async () => await send.isDisabled()));
+    yield* playwright(async () => {
+      await field.press("Enter");
+    });
+    assert.equal(yield* playwright(async () => await field.inputValue()), next);
+    yield* playwright(async () => {
+      await retry.continue();
+    });
     yield* waitFor(phone.getByText(`Uma · ${points(word)} pts`));
     yield* waitFor(phone.locator(".personal").getByText(word, { exact: true }));
-    assert.equal(yield* playwright(() => field.inputValue()), next);
-    yield* playwright(() => field.press("Enter"));
+    assert.equal(yield* playwright(async () => await field.inputValue()), next);
+    yield* playwright(async () => {
+      await field.press("Enter");
+    });
     yield* waitFor(host.locator(".found").getByText(next, { exact: true }));
     yield* waitFor(phone.getByText(`Uma · ${points(word) + points(next)} pts`));
     yield* enter(phone, "Your guess", word);
     yield* waitFor(
       phone.getByRole("status").and(phone.getByText(`${word} · Found by Uma`))
     );
-    assert.equal(yield* playwright(() => host.locator(".found").count()), 2);
+    assert.equal(
+      yield* playwright(async () => await host.locator(".found").count()),
+      2
+    );
   }
 );
 
@@ -173,9 +197,12 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
   yield* waitFor(dialog);
   const swatches = dialog.locator(".theme-grid > .swatch");
   const pressed = dialog.locator('.swatch[aria-pressed="true"]');
-  assert.equal(yield* playwright(() => swatches.count()), 24);
-  assert.equal(yield* playwright(() => dialog.getByRole("button").count()), 26);
-  assert.equal(yield* playwright(() => pressed.count()), 1);
+  assert.equal(yield* playwright(async () => await swatches.count()), 24);
+  assert.equal(
+    yield* playwright(async () => await dialog.getByRole("button").count()),
+    26
+  );
+  assert.equal(yield* playwright(async () => await pressed.count()), 1);
   yield* waitFor(dialog.getByText("Classic · Pick more to shuffle each round"));
 
   const preview = dialog
@@ -183,10 +210,11 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
     .locator(".sample");
 
   assert.equal(
-    yield* playwright(() =>
-      preview.evaluate(
-        (element) => getComputedStyle(element).backgroundPosition
-      )
+    yield* playwright(
+      async () =>
+        await preview.evaluate(
+          (element) => getComputedStyle(element).backgroundPosition
+        )
     ),
     "100% 100%"
   );
@@ -214,30 +242,45 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
   yield* waitFor(
     dialog.locator('.swatch[data-active="true"]').getByText("Now")
   );
-  yield* playwright(() => page.mouse.move(0, 0));
+  yield* playwright(async () => {
+    await page.mouse.move(0, 0);
+  });
 
   for (const viewport of [
     { width: 360, height: 640 },
     { width: 1280, height: 720 },
   ]) {
-    yield* playwright(() => page.setViewportSize(viewport));
+    yield* playwright(async () => {
+      await page.setViewportSize(viewport);
+    });
     yield* audit(page, `settings ${viewport.width}`);
 
-    const overflow = yield* playwright(() =>
-      dialog.evaluate((element) =>
-        [
-          element,
-          ...element.querySelectorAll(
-            ".settings-bar, .settings-actions, button, .theme-grid"
-          ),
-        ].flatMap((node) =>
-          node.scrollWidth > node.clientWidth ||
-          (!node.classList.contains("theme-grid") &&
-            node.scrollHeight > node.clientHeight)
-            ? [node.className || node.id]
-            : []
+    const overflow = yield* playwright(
+      async () =>
+        await dialog.evaluate((element) =>
+          [
+            element,
+            ...element.querySelectorAll(
+              ".settings-bar, .settings-actions, button, .theme-grid"
+            ),
+          ].flatMap((node) => {
+            if (
+              node.scrollWidth > node.clientWidth ||
+              (!node.classList.contains("theme-grid") &&
+                node.scrollHeight > node.clientHeight)
+            ) {
+              const classAttr = node.getAttribute("class");
+
+              return [
+                classAttr !== null && classAttr.length > 0
+                  ? classAttr
+                  : node.id,
+              ];
+            }
+
+            return [];
+          })
         )
-      )
     );
 
     assert.deepEqual(overflow, []);
@@ -248,7 +291,9 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
   yield* select("Classic", 2, "Classic");
   yield* select("Clear", 1, "Classic");
   yield* click(page, "Done");
-  yield* playwright(() => dialog.waitFor({ state: "detached" }));
+  yield* playwright(async () => {
+    await dialog.waitFor({ state: "detached" });
+  });
 });
 
 const run = Effect.fn("Browser.run")(function* run(
@@ -256,8 +301,11 @@ const run = Effect.fn("Browser.run")(function* run(
   target: URL
 ) {
   const browser = yield* Effect.acquireRelease(
-    playwright(() => engine.launch({ headless: true })),
-    (current) => playwright(() => current.close()).pipe(Effect.orDie)
+    playwright(async () => await engine.launch({ headless: true })),
+    (current) =>
+      playwright(async () => {
+        await current.close();
+      }).pipe(Effect.orDie)
   );
 
   const issues = MutableList.make<string>();
@@ -265,21 +313,24 @@ const run = Effect.fn("Browser.run")(function* run(
   const createPage = Effect.fn("Browser.createPage")(function* createPage(
     hasTouch: boolean
   ) {
-    const page = yield* playwright(() =>
-      browser.newPage({
-        viewport: hasTouch
-          ? { width: 360, height: 640 }
-          : { width: 1280, height: 720 },
-        hasTouch,
-        deviceScaleFactor: 1,
-        reducedMotion: "reduce",
-        locale: "en-US",
-      })
+    const page = yield* playwright(
+      async () =>
+        await browser.newPage({
+          viewport: hasTouch
+            ? { width: 360, height: 640 }
+            : { width: 1280, height: 720 },
+          hasTouch,
+          deviceScaleFactor: 1,
+          reducedMotion: "reduce",
+          locale: "en-US",
+        })
     );
 
     yield* diagnostics(page, issues);
     page.setDefaultTimeout(15_000);
-    yield* playwright(() => page.addInitScript({ content: axeSource.source }));
+    yield* playwright(
+      async () => await page.addInitScript({ content: axeSource.source })
+    );
 
     return page;
   });
@@ -287,7 +338,7 @@ const run = Effect.fn("Browser.run")(function* run(
   const open = Effect.fn("Browser.open")(function* open(hasTouch: boolean) {
     const page = yield* createPage(hasTouch);
     const wire = hasTouch ? yield* intercept(page) : null;
-    yield* playwright(() => page.goto(target.origin));
+    yield* playwright(async () => await page.goto(target.origin));
     yield* waitFor(page.getByLabel("Room code"));
     const name = hasTouch ? "phone" : "desktop";
     yield* audit(page, name);
@@ -332,23 +383,27 @@ const run = Effect.fn("Browser.run")(function* run(
       yield* click(page, "Settings");
       yield* waitFor(page.getByRole("dialog", { name: "Room theme" }));
       yield* audit(page, "settings");
-      yield* playwright(() => page.mouse.move(0, 0));
+      yield* playwright(async () => {
+        await page.mouse.move(0, 0);
+      });
 
       if (engine === chromium) {
-        yield* playwright(() =>
-          page.evaluate(async () => {
+        yield* playwright(async () => {
+          await page.evaluate(async () => {
             const previews = new Image();
             previews.src = "/themes.webp";
             await previews.decode();
-          })
-        );
+          });
+        });
         yield* visual(page, "settings");
       }
 
-      yield* playwright(() => page.keyboard.press("Escape"));
-      yield* playwright(() =>
-        page.getByRole("dialog").waitFor({ state: "detached" })
-      );
+      yield* playwright(async () => {
+        await page.keyboard.press("Escape");
+      });
+      yield* playwright(async () => {
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+      });
     }
   }
 
@@ -360,8 +415,10 @@ const run = Effect.fn("Browser.run")(function* run(
 
 const matrix = Effect.gen(function* matrix() {
   const origin = yield* localOrigin;
-  yield* Effect.forEach([chromium, firefox, webkit], (engine) =>
-    run(engine, origin).pipe(Effect.scoped)
+  yield* Effect.forEach(
+    [chromium, firefox, webkit],
+    (engine) => run(engine, origin).pipe(Effect.scoped),
+    { concurrency: 3, discard: true }
   );
 });
 

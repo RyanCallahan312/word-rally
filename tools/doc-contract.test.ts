@@ -262,13 +262,20 @@ describe("repository doc and metadata contracts", () => {
 
     for (const name of ["effect", "@effect/vitest", "@effect/tsgo"]) {
       const spec = rootManifest.devDependencies?.[name];
-      assert.ok(spec, `root devDependencies must declare ${name}`);
+
+      assert.ok(
+        spec !== undefined && spec !== "",
+        `root devDependencies must declare ${name}`
+      );
 
       const version = spec.startsWith("catalog:")
         ? rootManifest.catalogs?.[spec.slice("catalog:".length)]?.[name]
         : spec;
 
-      assert.ok(version, `Cannot resolve ${name} from ${spec}`);
+      assert.ok(
+        version !== undefined && version !== "",
+        `Cannot resolve ${name} from ${spec}`
+      );
 
       const pin = `${name}@${version}`;
       assert.ok(

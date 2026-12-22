@@ -15,13 +15,19 @@ import {
 import { Deferred, Effect, Fiber, Schema } from "effect";
 import { TestClock } from "effect/testing";
 
-import { makeRoom } from "../src/rooms/game-room.ts";
+import { makeRoom, RoomInfo } from "../src/rooms/game-room.ts";
 import { upgradeFixture } from "./support/upgrade.ts";
+
+it("rejects room info without a non-empty room code", () => {
+  const valid = Schema.is(RoomInfo);
+  assert.equal(valid({}), false);
+  assert.equal(valid({ roomCode: "" }), false);
+});
 
 const upgraded = Effect.gen(function* upgraded() {
   const witness = yield* sleepWitness();
   const room = yield* upgradeFixture(makeRoom);
-  assert.deepEqual(yield* room.handlers.info(), { roomCode: "ABCD" });
+  assert.deepEqual(yield* room.handlers.info("ABCD"), { roomCode: "ABCD" });
   assert.equal((yield* room.fetch("/wrong")).status, 404);
   assert.equal((yield* room.fetch("/socket", "")).status, 404);
   assert.equal((yield* witness.provide(room.fetch())).status, 101);
@@ -57,7 +63,70 @@ it.effect("an admitted socket cancels waitUntil before its deadline", () =>
     assert.equal(room.attached(), true);
     assert.equal(room.frames.length, 1);
     yield* room.close();
+    assert.deepEqual(room.closes, [[1000, "Disconnected"]]);
     assert.equal(room.room().seats[0]?.socket, null);
+  })
+);
+
+it.effect(
+  "webSocketClose closes with 1000 Disconnected and retires the deadline",
+  () =>
+    Effect.gen(function* disconnect() {
+      const room = yield* upgraded;
+      yield* room.close();
+      yield* TestClock.adjust(0);
+      assert.deepEqual(room.closes, [[1000, "Disconnected"]]);
+      assert.equal(yield* Deferred.isDone(room.finished), true);
+      yield* TestClock.adjust("5 seconds");
+      assert.deepEqual(room.closes, [[1000, "Disconnected"]]);
+      assert.equal(room.attached(), false);
+      assert.equal(room.room().seats[0]?.claimed, false);
+    })
+);
+
+it.effect("refuses an upgrade before the room is created", () =>
+  Effect.gen(function* uncreated() {
+    const room = yield* upgradeFixture(makeRoom, { create: false });
+    assert.equal((yield* room.fetch()).status, 404);
+    assert.equal(room.accepted(), 0);
+    assert.equal(room.pairs(), 0);
+    assert.deepEqual(room.closes, []);
+    assert.equal(yield* Deferred.isDone(room.finished), false);
+  })
+);
+
+it.effect("refuses an upgrade after the stored room expires", () =>
+  Effect.gen(function* expired() {
+    const room = yield* upgradeFixture(makeRoom);
+    assert.equal(room.room().game.phase, "Lobby");
+    yield* TestClock.adjust("60 seconds");
+    assert.equal(room.room().game.phase, "Lobby");
+    assert.equal((yield* room.fetch()).status, 404);
+    assert.equal(room.accepted(), 0);
+    assert.equal(room.pairs(), 0);
+    assert.deepEqual(room.closes, []);
+    assert.equal(yield* Deferred.isDone(room.finished), false);
+  })
+);
+
+it.effect("restores the WebSocketPair and Response globals after a fetch", () =>
+  Effect.gen(function* isolated() {
+    const webSocketPair = Object.getOwnPropertyDescriptor(
+      global,
+      "WebSocketPair"
+    );
+
+    const response = Object.getOwnPropertyDescriptor(global, "Response");
+
+    yield* upgraded;
+    assert.deepEqual(
+      Object.getOwnPropertyDescriptor(global, "WebSocketPair"),
+      webSocketPair
+    );
+    assert.deepEqual(
+      Object.getOwnPropertyDescriptor(global, "Response"),
+      response
+    );
   })
 );
 

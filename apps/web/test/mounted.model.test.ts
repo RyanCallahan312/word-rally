@@ -89,7 +89,7 @@ const play = Effect.fnUntraced(function* play() {
         decoys: 1,
         theme,
         players: [{ name: player, points: 0, finds: 0, online: true }],
-        tiles: [...rack].map((face, id) => ({
+        tiles: Array.from(rack, (face, id) => ({
           id,
           face,
           value: face === "?" ? null : 1,
@@ -148,7 +148,10 @@ const play = Effect.fnUntraced(function* play() {
       root.model()?.pending.map(({ id }) => id),
       pending
     );
-    assert.ok(root.model()?.draft.picked.every(({ id }) => id !== 3));
+    assert.equal(
+      root.model()?.draft.picked.every(({ id }) => id !== 3),
+      true
+    );
     const announcement = Locator.textOf(root.get(live));
 
     if (found) {

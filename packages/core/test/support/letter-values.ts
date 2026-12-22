@@ -13,7 +13,7 @@ export const wordValue = (word: string) => {
 
   for (const letter of word) {
     const value = values[alphabet.indexOf(letter)];
-    assert.ok(value, letter);
+    assert.ok(value !== undefined, letter);
     total += value;
   }
 

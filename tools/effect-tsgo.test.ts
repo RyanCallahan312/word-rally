@@ -13,8 +13,8 @@ const packageTestTsconfig = path.join(packageRoot, "tsconfig.test.json");
 const tscBinary = path.join(
   repoRoot,
   process.platform === "win32"
-    ? "node_modules/.bin/tsc.exe"
-    : "node_modules/.bin/tsc"
+    ? "node_modules/.bin/tsrs.exe"
+    : "node_modules/.bin/tsrs"
 );
 
 interface Diagnostic {

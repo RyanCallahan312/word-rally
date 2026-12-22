@@ -7,7 +7,8 @@ import { expect, it } from "vitest";
 import { oracleOutput, runVitest, validateVitest } from "./run-vitest.ts";
 
 const runProbe = (file: string, config: string, args: string[]) => {
-  const location = args[0]?.startsWith(":") ? args.shift() : "";
+  const location =
+    args[0]?.startsWith(":") === true ? (args.shift() ?? "") : "";
 
   return spawnSync(
     "bun",
@@ -42,9 +43,9 @@ it("rejects watch and reporter overrides before spawning Vitest", () => {
     "--watch=true",
     "-w",
   ]) {
-    expect(() => runVitest([flag])).toThrow(
-      /requires StrictReporter and a single run/u
-    );
+    expect(() => {
+      runVitest([flag]);
+    }).toThrow(/requires StrictReporter and a single run/u);
   }
 });
 

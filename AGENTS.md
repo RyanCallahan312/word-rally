@@ -16,10 +16,12 @@ Work from the narrowest check outward:
 - Run a single Vitest file or case: `bun run --cwd packages/core test -- test/<path> [-t "<title>"]` (substitute package name as needed).
 - Tooling/lint/config changes: `bun run check:tools` and `bun run test:tools`.
 - Standard completion gate: `bun run check` (`lint`, `typecheck`, `check:tools`, `check:effect-skill`, `boundaries`, `test`, and `test:tools`).
-- Additional behavioral checks: `ORACLE_SEED=42 bun run test:oracles`, `bun run oracle:gaps:changed` (committed diff against `origin/main...HEAD`; pass `--base <ref>` for another base), and `bun run test:ui:bombadil` (disposable local room stack).
+- Additional behavioral checks: `ORACLE_SEED=42 bun run test:oracles`, `bun run oracle:gaps:changed` (daemon by default; `--no-daemon` for a one-off run; committed diff against `origin/main...HEAD`; pass `--base <ref>` for another base), and `bun run test:ui:bombadil` (disposable local room stack).
+- `@tanstack/oracles` (`bun run oracle:gaps --daemon`) exclusively mutation-tests oracle-owned `src/` files. Stryker (`bun run test:mutation` / `bun run verify`) targets only non-oracle sources in `stryker.config.ts` and runs `*.test.ts` suites. Remove a target from Stryker when an oracle takes ownership.
+- `bun run verify` mutates diff-affected scopes by default; `bun run verify --all` mutates every Stryker scope. `bun run test:mutation` parallelizes scopes and `bun run test:oracles` parallelizes packages. Run heavy suites one at a time.
 - Do not add GitHub Actions workflows (`.github/workflows/`); all verification, mutation checks, and deployments run locally.
 
-**Zero-diagnostic invariant:** Lint, formatting, typecheck, builds, and tests exit `0` with zero errors, warnings, hints, Vitest stderr, skipped tests, or unexpected Effect `Warn`/`Error`/`Fatal` logs. `ignoreEffectSuggestionsInTscExitCode: false` causes Effect language-service suggestions to fail `tsc`. Capture intentional logged warnings via `createLogCapture` / `expectWarnings` from `@word-rally/test-support/logs`. Fix causes rather than silencing diagnostics with disable comments, ignores, or relaxed configs.
+**Zero-diagnostic invariant:** Lint, formatting, typecheck, builds, and tests exit `0` with zero errors, warnings, hints, Vitest stderr, skipped tests, or unexpected Effect `Warn`/`Error`/`Fatal` logs. `ignoreEffectSuggestionsInTscExitCode: false` causes Effect language-service suggestions to fail `tsrs`. Capture intentional logged warnings via `createLogCapture` / `expectWarnings` from `@word-rally/test-support/logs`. Fix causes rather than silencing diagnostics with disable comments, ignores, or relaxed configs.
 
 Shared test utilities for every package live in `@word-rally/test-support/{logs,sync,memory-fs,env,schema-coverage}`.
 
@@ -28,6 +30,7 @@ Shared test utilities for every package live in `@word-rally/test-support/{logs,
 Use the `.agents/skills/oracles-*` skills (`oracles-explore`, `oracles-design`, `oracles-review`, `oracles-evaluate-review`) when working on oracle files (`{apps,packages}/*/test/**/*.oracle.ts`) or oracle-owned `src/` files. Repo-specific constraints:
 
 - Work oracle-first: reproduce confirmed bugs as a failing law/history on unchanged production before fixing production; propose new or changed laws for maintainer approval before adopting them.
-- Judge oracle work through the gap check—`bun run oracle:gaps --package <apps|packages>/<pkg> --config vitest.oracle.config.ts --source <src/file.ts> --seed <n>`—run in the background to a unique non-`/tmp` log path through `oracle-gaps: done` (stop only by recorded PID).
-- Lint oracle files with `bun run lint` / `bun run oxlint` and typecheck with `bun run typecheck` (this repo uses TypeScript 7 + Oxlint rather than ESLint, and Vitest strips types without checking them).
+- Fix failing oracle baselines first. Batch sources per package: `bun run oracle:gaps --package <apps|packages>/<pkg> --config vitest.oracle.config.ts --source src/a.ts,src/b.ts --seed 42 --daemon`. Add `--gaps-of <prev-dir>` for focused retries. Never overlap non-daemon checks against the same store.
+- Run gap checks in the background to a unique non-`/tmp` log through `oracle-gaps: done` (stop only by recorded PID). Check the exit code and `results.json`.
+- Lint oracle files with `bun run lint` / `bun run oxlint` and typecheck with `bun run typecheck` (this repo uses `tsrs` + Oxlint rather than ESLint, and Vitest strips types without checking them).
 - Production `src/` files cannot use `process.env.NODE_ENV` state probes (`anti-slop/no-dev-env-branch`, `processEnvInEffect`); use `reached(...)` or `observe("reach", ...)` instead.

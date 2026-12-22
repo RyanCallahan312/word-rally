@@ -239,7 +239,7 @@ const disposition = (
   }
 
   if (loss === undefined) {
-    return;
+    return null;
   }
 
   if (loss !== displaced && pending?.control === "Leave") {
@@ -377,6 +377,8 @@ const run = Effect.fnUntraced(function* run(
               )
             );
           }
+
+          return yield* Effect.void;
         }),
         Effect.sync(() => {
           if (!forgotten) {
@@ -939,13 +941,14 @@ oracleProperty({
     })),
     { checkpoint: "terminal", value: ["done", "done"] },
   ],
-  driver: (plan, observe) =>
-    Effect.runPromise(
+  driver: async (plan, observe) => {
+    await Effect.runPromise(
       lifecycle(plan, observe).pipe(
         Effect.scoped,
         Effect.provide(TestClock.layer())
       )
-    ),
+    );
+  },
   check: (_, trace, expected) =>
     differs("lifecycle", "finality", trace, expected) ?? pass,
   calibrations: [

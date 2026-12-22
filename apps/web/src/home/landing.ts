@@ -33,12 +33,12 @@ const warm = <A>(key: string, load: () => Promise<A>) =>
   );
 
 // Why: Preload room runtime, connection machine and QR code chunk in parallel on user intent.
-const warmRoom = warm("landing-room", () => import("#room/boot"));
-const warmLink = warm("landing-link", () => import("#room/link"));
+const warmRoom = warm("landing-room", async () => await import("#room/boot"));
+const warmLink = warm("landing-link", async () => await import("#room/link"));
 
 const warmInvitation = warm(
   "landing-invitation",
-  () => import("#host/invitation")
+  async () => await import("#host/invitation")
 );
 
 export const Landing = Html.component({

@@ -610,7 +610,7 @@ const animate = (
       still,
     });
 
-    if (renderer?.active || moving || hitting || pressing) {
+    if (renderer?.active === true || moving || hitting || pressing) {
       frame.request();
     }
   };
@@ -620,7 +620,15 @@ const animate = (
     frame.request();
   };
 
-  const frame = motion("blur", blur, () => frame.request(), draw);
+  const frame = motion(
+    "blur",
+    blur,
+    () => {
+      frame.request();
+    },
+    draw
+  );
+
   const { request } = frame;
 
   const invalidate = () => {
@@ -671,10 +679,8 @@ const animate = (
 };
 
 // Why: this optional module ships separately so Classic and the CSS themes never download Three.js.
-const fetchModule = (path: string): Promise<typeof Sculpture> => import(path);
-
 const load = Effect.tryPromise({
-  try: () => fetchModule("/sculpture.js"),
+  try: async () => await import("#theme/sculpture"),
   catch: () => "Renderer unavailable" as const,
 });
 
@@ -700,7 +706,7 @@ export const preloadShader49 = async () => {
 };
 
 const createAsyncShader49 = (win: Window, request: () => void): Renderer => {
-  let inner: Renderer | undefined;
+  let inner: Renderer | null = null;
   let disposed = false;
 
   const mount = async () => {
@@ -730,7 +736,7 @@ const createAsyncShader49 = (win: Window, request: () => void): Renderer => {
     destroy: () => {
       disposed = true;
       inner?.destroy();
-      inner = undefined;
+      inner = null;
     },
   };
 };

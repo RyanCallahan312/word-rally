@@ -88,7 +88,7 @@ const props = {
 };
 
 const tilesOf = (rack: string): TileData[] =>
-  [...rack].map((face, id) => ({
+  Array.from(rack, (face, id) => ({
     face,
     id,
     value: face === "?" ? null : 1,
@@ -159,7 +159,11 @@ const budget = { runs: 100, fixedSeeds: [1606] };
 // Name the first broken checkpoint even if the trace was cut short.
 const compare =
   (law: string) =>
-  <T>(_: T, trace: readonly Observation[], expected: readonly unknown[]) => {
+  (
+    _: Observation["value"],
+    trace: readonly Observation[],
+    expected: readonly Observation["value"][]
+  ) => {
     for (const [i, value] of expected.entries()) {
       const item = trace[i];
 
@@ -178,11 +182,11 @@ const compare =
     return differs("trace length", law, trace.length, expected.length) ?? pass;
   };
 
-const calibration = <Patch>(
+const calibration = (
   law: string,
   constructed: string,
   name: string,
-  patch: Patch
+  patch: Record<string, Observation["value"]>
 ) => [
   {
     law,
@@ -261,7 +265,7 @@ const editCase = (name: string, rack: string, steps: Edits["steps"]) => ({
 // candidates for each replacement letter: an earlier edit can exhaust a later
 // reservation (draft.property). The displayed order never decides eligibility.
 const ledger = ({ rack, steps }: Edits) => {
-  const inventory = [...rack];
+  const inventory = rack.split("");
   const order = inventory.map((_, id) => id);
   const spent = new Map<number, string>();
   let picker: number | null = null;
@@ -320,6 +324,10 @@ const ledger = ({ rack, steps }: Edits) => {
           }
 
           picker = null;
+          break;
+        }
+
+        case "refresh": {
           break;
         }
 
@@ -609,7 +617,7 @@ oracleProperty({
     }),
   },
   model: ({ prefix, picked, early }) => {
-    const playable = [...prefix].map((face, id) => ({ face, id }));
+    const playable = Array.from(prefix, (face, id) => ({ face, id }));
     const decoy = { id: prefix.length, face: "X" };
     const visible = early ? [decoy, ...playable] : [...playable, decoy];
     const clean = { word: prefix, picked: playable };
@@ -629,11 +637,12 @@ oracleProperty({
     const tiles = tilesOf(`${prefix}X`);
     const tap = Msg.Tap({ id: prefix.length, face: "X" });
 
-    const record = (label: string) =>
+    const record = (label: string) => {
       observe(label, {
         word: word(story.model.draft),
         picked: story.model.draft.picked,
       });
+    };
 
     story.loaded("room", frame(board({ tiles, decoys: 1 })));
 
@@ -641,7 +650,7 @@ oracleProperty({
       story.send(tap);
     }
 
-    for (const [id, face] of [...prefix].entries()) {
+    for (const [id, face] of prefix.split("").entries()) {
       story.send(Msg.Tap({ id, face }));
     }
 
@@ -789,7 +798,7 @@ oracleProperty({
   model: (h) => {
     const changed = h.revision >= 2;
     const found = h.found ? `Pat found TEA for ${h.points} points.` : "";
-    const reveal = h.faces ? `Revealed ${[...h.faces].join(", ")}` : "";
+    const reveal = h.faces ? `Revealed ${h.faces.split("").join(", ")}` : "";
     const text = [found, reveal].filter(Boolean).join(" ") || "Playing";
     let announcement: string | boolean = "Playing";
 
@@ -1120,7 +1129,7 @@ oracleProperty({
       expected[0]?.allowed === null &&
       Predicate.isObject(value) &&
       "allowed" in value &&
-      value["allowed"]
+      value["allowed"] === true
     ) {
       states.push("three on four accepted");
     }
@@ -1129,15 +1138,15 @@ oracleProperty({
   },
   check: (h, trace, expected) =>
     expected[0]?.allowed === null
-      ? (differs("tick", clockLaw, trace[0]?.value, {
+      ? ((differs("tick", clockLaw, trace[0]?.value, {
           ...expected[0],
           allowed: true,
         }) &&
           differs("tick", clockLaw, trace[0]?.value, {
             ...expected[0],
             allowed: false,
-          })) ||
-        pass
+          })) ??
+        pass)
       : compare(clockLaw)(h, trace, expected),
   calibrations: calibration(clockLaw, "expired", "submitted at expiry", {
     allowed: true,
@@ -1195,28 +1204,31 @@ const commandModel = (h: Delivery) => {
     actions: [...actions],
   });
 
-  const issue = (control: boolean, round: string) => {
+  const issue = (control: boolean, round: string): string | null => {
     sequence += 1;
     const id = `phone.${sequence}`;
     const fields = { version: 1, id, campaign: "day" };
 
     if (control) {
-      controlId = id;
       actions.push({ action: Issued.cases.Leave.make(fields) });
-    } else {
-      pending.set(id, h.guess);
-      actions.push({
-        action: Issued.cases.SubmitGuess.make({
-          ...fields,
-          round,
-          word: h.guess,
-        }),
-      });
-      draft = "";
+
+      return id;
     }
+
+    pending.set(id, h.guess);
+    actions.push({
+      action: Issued.cases.SubmitGuess.make({
+        ...fields,
+        round,
+        word: h.guess,
+      }),
+    });
+    draft = "";
+
+    return controlId;
   };
 
-  issue(h.control, "day.1");
+  controlId = issue(h.control, "day.1");
   draft = "RAT";
   const views = [view()];
 
@@ -1241,8 +1253,8 @@ const commandModel = (h: Delivery) => {
 
   views.push(view());
 
-  if (online && h.boundary !== "results" && !controlId) {
-    issue(false, h.boundary === "next" ? "day.2" : "day.1");
+  if (online && h.boundary !== "results" && controlId === null) {
+    controlId = issue(false, h.boundary === "next" ? "day.2" : "day.1");
   }
 
   views.push(view());
@@ -1251,20 +1263,20 @@ const commandModel = (h: Delivery) => {
   for (const answer of [h.answerFirst, !h.answerFirst]) {
     const submitted = pending.get(id);
 
-    if (controlId === id || submitted) {
+    if (controlId === id || submitted !== undefined) {
       controlId = controlId === id ? null : controlId;
       pending.delete(id);
 
       if (!answer) {
         feedback = h.reason ? "Round closed" : "Connection lost. Try again.";
-      } else if (submitted) {
+      } else if (submitted === undefined) {
+        feedback = "Slow down";
+      } else {
         feedback = {
           Scored: `${submitted}  +3 pts`,
           "Already found": `${submitted} · Found by Pat`,
           "Outside puzzle": `${submitted} · Outside puzzle`,
         }[h.outcome];
-      } else {
-        feedback = "Slow down";
       }
     }
 
@@ -1384,8 +1396,12 @@ oracleProperty({
         break;
       }
 
-      default: {
+      case "same": {
         story.loaded("room", frame(board({ revision: 2 })));
+        break;
+      }
+
+      default: {
         break;
       }
     }
@@ -1507,8 +1523,12 @@ const selection = (h: Choice) => {
       return { theme: h.theme, themes: ["classic", "01"] as const };
     }
 
-    default: {
+    case "other": {
       return { theme: h.theme, themes: ["01", "37"] as const };
+    }
+
+    default: {
+      return h.pool;
     }
   }
 };

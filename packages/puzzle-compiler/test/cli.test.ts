@@ -44,7 +44,11 @@ const words = [
 ].flatMap((root) => [
   root,
   ...["0123", "0132", "0213", "0231", "0312", "0321", "1023", "1032"].map(
-    (order) => [...order].map((i) => root.charAt(Number(i))).join("")
+    (order) =>
+      order
+        .split("")
+        .map((i) => root.charAt(Number(i)))
+        .join("")
   ),
 ]);
 
@@ -62,6 +66,23 @@ const environment = PuzzleWorkspace.layer(paths).pipe(
 
 const run = (...argv: string[]) =>
   Command.runWith(cli, { version: "0.0.0" })(argv);
+
+it.effect(
+  "compile help explains how to validate a catalog safely before publishing",
+  () =>
+    Effect.gen(function* help() {
+      yield* run("compile", "--help");
+
+      const helpText = (yield* TestConsole.logLines)
+        .join(" ")
+        .replaceAll(/\s+/gu, " ");
+
+      assert.ok(helpText.includes("puzzle-compiler compile"), helpText);
+      assert.ok(helpText.includes("without writing catalog.ts"), helpText);
+      assert.ok(helpText.includes("approved in reviews.json"), helpText);
+      assert.ok(helpText.includes("Custom output path"), helpText);
+    }).pipe(Effect.provide(environment))
+);
 
 const one = ["--per-level", "1", "--reserve", "1", "--seed", "cli-test"];
 
@@ -283,7 +304,12 @@ it.effect(
         (word) => word !== first.root
       );
 
-      assert.ok(spare && answers[0]);
+      assert.ok(
+        spare !== undefined &&
+          spare !== "" &&
+          answers[0] !== undefined &&
+          answers[0] !== ""
+      );
 
       const reviewed = CandidateSpec.make({
         ...first,
@@ -352,7 +378,7 @@ it.effect.prop(
 
       assert.ok(chosen && dropped);
       const remove = chosen.answers[index];
-      assert.ok(remove);
+      assert.ok(remove !== undefined && remove !== "");
 
       const verdicts = ReviewFile.make({
         version: 1,

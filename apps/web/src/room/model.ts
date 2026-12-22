@@ -188,7 +188,8 @@ export const join = (state: State) =>
 const announce = (previous: SnapshotData, board: SnapshotData) => {
   const found = Arr.findFirst(
     board.slots,
-    (slot, i) => slot.finder !== null && !previous.slots[i]?.finder
+    (slot, i) =>
+      slot.finder !== null && (previous.slots[i]?.finder ?? null) === null
   ).pipe(
     Option.map(
       ({ finder, word, points }) =>
@@ -220,7 +221,7 @@ const feedback = (receipt: ReceiptData, submitted?: string) => {
     return `${submitted}  +${receipt.points} pts`;
   }
 
-  if (receipt.finder) {
+  if (receipt.finder !== null) {
     return `${submitted} · Found by ${receipt.finder}`;
   }
 
@@ -250,7 +251,8 @@ export const settleCommand = (
 
 const keepDraft = (draft: State["draft"], board: SnapshotData) =>
   UiStruct.evolve(draft, {
-    picked: (picked) => picked.filter(({ id }) => !board.tiles[id]?.decoy),
+    picked: (picked) =>
+      picked.filter(({ id }) => board.tiles[id]?.decoy !== true),
     picker:
       draft.picker !== null && board.tiles[draft.picker]?.value === null
         ? draft.picker

@@ -1,42 +1,46 @@
+/// <reference types="bun" />
 import { availableParallelism } from "node:os";
 
 import { defineConfig } from "@systemfsoftware/stryker-js/config";
 
-const targets = [
-  "packages/core/src/game/*.ts",
-  "packages/core/src/scoring/points.ts",
+// Oracle-owned sources are mutated by oracle:gaps instead.
+export const targets = [
   "packages/core/src/protocol/wire.ts",
-  "packages/core/src/puzzle/rack.ts",
-  "apps/web/src/home/entry.ts",
-  "apps/web/src/player/{controller,draft}.ts",
-  "apps/web/src/room/{admission,app,connection,link,model,session}.ts",
-  "apps/web/src/theme/{browser,picker,preload,scene,styles,surface}.ts",
-  "packages/infra/src/rooms/{actor,broker,game-room,play,probe,seats}.ts",
-  "packages/infra/src/deployment/{release,smoke,target,verification}.ts",
-  "packages/infra/src/local/{changes,site}.ts",
-  "packages/infra/src/cloudflare/{host,admission,gateway,access}.ts",
-  "packages/infra/src/rivet/{clusters,free-cluster}.ts",
-  "packages/puzzle-compiler/src/{schema,lexicon,review,emit,solver,workspace,cli}.ts",
+  "apps/web/src/player/controller.ts",
+  "apps/web/src/theme/browser.ts",
+  "packages/infra/src/rooms/game-room.ts",
+  "packages/infra/src/deployment/{deployment,smoke,verification}.ts",
+  "packages/infra/src/local/session.ts",
+  "packages/infra/src/platform/{assets,command}.ts",
+  "packages/puzzle-compiler/src/cli.ts",
 ];
 
-const scope = process.env["WORD_RALLY_MUTATION_SCOPE"];
+const {
+  WORD_RALLY_MUTATION_SCOPE: scope,
+  WORD_RALLY_MUTATION_WORKERS: rawWorkers,
+} = process.env;
 
-const scopePrefix = scope
+const hasScope = scope !== undefined && scope !== "";
+
+const scopePrefix = hasScope
   ? `${scope === "web" || scope.startsWith("web/") ? "apps" : "packages"}/${scope.replace("/", "/src/")}/`
   : undefined;
 
-const mutate = scopePrefix
-  ? targets.filter((glob) => glob.startsWith(scopePrefix))
-  : targets;
+const mutate =
+  scopePrefix === undefined
+    ? targets
+    : targets.filter((glob) => glob.startsWith(scopePrefix));
 
-const scopeSlug = scope?.replace("/", "-");
+const scopeSlug = hasScope ? scope.replace("/", "-") : undefined;
 
-const reportDir = scope ? `reports/mutation/${scope}` : "reports/mutation";
+const reportDir = hasScope ? `reports/mutation/${scope}` : "reports/mutation";
 
-const defaultConcurrency = Math.max(
-  2,
-  Math.min(4, Math.floor(availableParallelism() / 4))
-);
+const workers = Number(rawWorkers);
+
+const defaultConcurrency =
+  Number.isSafeInteger(workers) && workers > 0
+    ? workers
+    : Math.max(2, Math.min(12, Math.floor(availableParallelism() / 2)));
 
 export default defineConfig(({ isCi }) => ({
   // Why: In-process Vitest threads keep local loops fast and avoid Windows
@@ -48,6 +52,7 @@ export default defineConfig(({ isCi }) => ({
       : {
           configFile: "tools/vitest.mutation.config.ts",
           pool: "threads",
+          // On Windows, related mode can skip every covering test for a mutant.
           related: false,
         },
   },
@@ -74,11 +79,15 @@ export default defineConfig(({ isCi }) => ({
     "mutants.out*",
     "reports",
   ],
-  concurrency: defaultConcurrency,
+  concurrency: isCi ? Math.min(4, defaultConcurrency) : defaultConcurrency,
+  progressStreamFile: hasScope
+    ? `${reportDir}/mutation-stream.jsonl`
+    : "reports/mutation-stream.jsonl",
   incremental: !isCi,
-  incrementalFile: scopeSlug
-    ? `reports/stryker-incremental-${scopeSlug}.json`
-    : "reports/stryker-incremental.json",
+  incrementalFile:
+    scopeSlug === undefined
+      ? "reports/stryker-incremental.json"
+      : `reports/stryker-incremental-${scopeSlug}.json`,
   reporters: ["clear-text", "progress", "html", "json"],
   htmlReporter: { fileName: `${reportDir}/mutation.html` },
   jsonReporter: { fileName: `${reportDir}/mutation.json` },

@@ -123,7 +123,7 @@ const campaign = Effect.fnUntraced(function* campaign(
       Command.cases.SubmitGuess.make({ ...request(), round: id, word });
 
     const [first] = answers;
-    assert.ok(first);
+    assert.ok(first !== undefined);
     const countdown = view();
     assert.equal(countdown.phase, "Countdown");
     assert.equal(countdown.score, 0);

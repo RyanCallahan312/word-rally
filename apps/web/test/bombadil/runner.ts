@@ -63,8 +63,8 @@ const open = Effect.fn("Explorer.open")(function* open(
   height: number,
   errors: string[]
 ) {
-  const page = yield* playwright(() =>
-    edge.newPage({ viewport: { width, height } })
+  const page = yield* playwright(
+    async () => await edge.newPage({ viewport: { width, height } })
   );
 
   page.setDefaultTimeout(10_000);
@@ -76,24 +76,25 @@ const open = Effect.fn("Explorer.open")(function* open(
     }
   });
 
-  yield* playwright(() =>
-    page.addInitScript(() => {
-      document.addEventListener(
-        "webglcontextlost",
-        (event) => {
-          if (
-            [...document.querySelectorAll("canvas")].some(
-              (canvas) => canvas === event.target
-            )
-          ) {
-            throw new Error("Live WebGL context lost");
-          }
-        },
-        true
-      );
-    })
+  yield* playwright(
+    async () =>
+      await page.addInitScript(() => {
+        document.addEventListener(
+          "webglcontextlost",
+          (event) => {
+            if (
+              [...document.querySelectorAll("canvas")].some(
+                (canvas) => canvas === event.target
+              )
+            ) {
+              throw new Error("Live WebGL context lost");
+            }
+          },
+          true
+        );
+      })
   );
-  yield* playwright(() => page.goto(url));
+  yield* playwright(async () => await page.goto(url));
 
   return page;
 });
@@ -126,7 +127,9 @@ type Room = Effect.Success<typeof setup>;
 const submit = Effect.fn("Explorer.submit")(function* submit(room: Room) {
   const { phone, secret, sample, eventually } = room;
   const word = yield* Random.choice(secret);
-  yield* playwright(() => phone.getByLabel("Your guess").fill(word));
+  yield* playwright(async () => {
+    await phone.getByLabel("Your guess").fill(word);
+  });
   const before = yield* sample();
   assert.equal(before.phone.draft, word);
   assert.equal(before.phone.sendDisabled, false);
@@ -147,7 +150,9 @@ const switchTheme = Effect.fn("Explorer.theme")(function* switchTheme(
   const { host, phone, sample, eventually } = room;
   const field = phone.getByLabel("Your guess");
   const word = yield* Random.choice(room.secret);
-  yield* playwright(() => field.fill(word.slice(0, 3)));
+  yield* playwright(async () => {
+    await field.fill(word.slice(0, 3));
+  });
   const before = yield* sample();
   assert.equal(before.phone.draft.length, 3);
 
@@ -163,9 +168,9 @@ const switchTheme = Effect.fn("Explorer.theme")(function* switchTheme(
   yield* waitFor(dialog);
   const opened = yield* sample();
   assert.ok(opened.host.settingsOpen);
-  yield* playwright(() =>
-    dialog.getByRole("button", { name, exact: true }).click()
-  );
+  yield* playwright(async () => {
+    await dialog.getByRole("button", { name, exact: true }).click();
+  });
   yield* eventually(`both screens show ${name}`, (state) => {
     assert.equal(state.phone.draft, before.phone.draft);
 
@@ -174,7 +179,9 @@ const switchTheme = Effect.fn("Explorer.theme")(function* switchTheme(
   yield* click(host, "Clear");
   yield* waitFor(dialog.getByText("Pick more to shuffle", { exact: false }));
   yield* id === "37"
-    ? playwright(() => host.keyboard.press("Escape"))
+    ? playwright(async () => {
+        await host.keyboard.press("Escape");
+      })
     : click(host, "Done");
   yield* eventually("settings closed", (state) => !state.host.settingsOpen);
   assert.equal((yield* sample()).phone.draft, before.phone.draft);
@@ -191,13 +198,15 @@ const mystery = Effect.fn("Explorer.mystery")(function* mystery(
   const face = yield* Random.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
 
   yield* escape
-    ? playwright(() => phone.keyboard.press("Escape"))
-    : playwright(() =>
-        phone
+    ? playwright(async () => {
+        await phone.keyboard.press("Escape");
+      })
+    : playwright(async () => {
+        await phone
           .locator(".alphabet")
           .getByRole("button", { name: face, exact: true })
-          .click()
-      );
+          .click();
+      });
 
   yield* eventually("mystery picker dismissed", (state) => !state.phone.picker);
   assert.equal((yield* sample()).phone.draft, escape ? "" : face);
@@ -210,10 +219,10 @@ const resume = Effect.fn("Explorer.resume")(function* resume(
   const { phone } = room;
 
   if (history) {
-    yield* playwright(() => phone.goto("about:blank"));
-    yield* playwright(() => phone.goBack({ waitUntil: "commit" }));
+    yield* playwright(async () => await phone.goto("about:blank"));
+    yield* playwright(async () => await phone.goBack({ waitUntil: "commit" }));
   } else {
-    yield* playwright(() => phone.reload());
+    yield* playwright(async () => await phone.reload());
   }
 
   yield* waitFor(phone.getByLabel("Your guess"));
@@ -246,8 +255,8 @@ const disconnect = Effect.fn("Explorer.disconnect")(function* disconnect(
   };
 
   yield* Effect.acquireUseRelease(
-    playwright(() =>
-      phone.routeWebSocket(
+    playwright(async () => {
+      await phone.routeWebSocket(
         () => intercept,
         (client) => {
           const server = client.connectToServer();
@@ -256,8 +265,8 @@ const disconnect = Effect.fn("Explorer.disconnect")(function* disconnect(
             Effect.succeed([client, server] as const)
           );
         }
-      )
-    ),
+      );
+    }),
     () =>
       Effect.gen(function* probe() {
         yield* resume(room, false);
@@ -267,16 +276,23 @@ const disconnect = Effect.fn("Explorer.disconnect")(function* disconnect(
         );
 
         const word = yield* Random.choice(secret);
-        yield* playwright(() => phone.getByLabel("Your guess").fill(word));
+        yield* playwright(async () => {
+          await phone.getByLabel("Your guess").fill(word);
+        });
 
         yield* Effect.acquireUseRelease(
-          playwright(() => phone.route("**/admissions", hold, { times: 1 })),
+          playwright(
+            async () => await phone.route("**/admissions", hold, { times: 1 })
+          ),
           () =>
             Effect.gen(function* interrupt() {
               for (const side of pair) {
-                yield* playwright(() =>
-                  side.close({ code: 3012, reason: "test interruption" })
-                );
+                yield* playwright(async () => {
+                  await side.close({
+                    code: 3012,
+                    reason: "test interruption",
+                  });
+                });
               }
 
               const retry = yield* Deferred.await(reconnect).pipe(
@@ -317,31 +333,37 @@ const explore = Effect.fn("Explorer.explore")(function* explore(room: Room) {
   const tiles = phone.locator(".rack button:enabled");
 
   const chooseTile = Effect.gen(function* chooseTile() {
-    if ((yield* playwright(() => tiles.count())) === 0) {
+    if ((yield* playwright(async () => await tiles.count())) === 0) {
       yield* click(phone, "Clear");
     }
 
-    const available = yield* playwright(() => tiles.all());
+    const available = yield* playwright(async () => await tiles.all());
 
     return yield* Random.choice(available);
   });
 
   const actions = {
     tap: chooseTile.pipe(
-      Effect.flatMap((tile) => playwright(() => tile.click()))
+      Effect.flatMap((tile) =>
+        playwright(async () => {
+          await tile.click();
+        })
+      )
     ),
     type: chooseTile.pipe(
       Effect.flatMap((tile) =>
         playwright(async () => {
           const label = await tile.getAttribute("aria-label");
           const face = label?.at(0);
-          assert.ok(face);
+          assert.ok(face !== undefined);
           await field.press("End");
           await field.press(face);
         })
       )
     ),
-    backspace: playwright(() => field.press("Backspace")),
+    backspace: playwright(async () => {
+      await field.press("Backspace");
+    }),
     shuffle: click(phone, "Shuffle"),
     submit: submit(room),
     theme: switchTheme(room),
@@ -350,7 +372,11 @@ const explore = Effect.fn("Explorer.explore")(function* explore(room: Room) {
       { width: 390, height: 400 },
       { width: 640, height: 360 },
     ]).pipe(
-      Effect.flatMap((size) => playwright(() => phone.setViewportSize(size)))
+      Effect.flatMap((size) =>
+        playwright(async () => {
+          await phone.setViewportSize(size);
+        })
+      )
     ),
     reload: resume(room, false),
     history: resume(room, true),

@@ -77,15 +77,21 @@ export const connection = (
           src: "receive",
           onElement: {
             stay: true,
-            commands: ({ element }, enqueue) => enqueue.raise(element),
+            commands: ({ element }, enqueue) => {
+              enqueue.raise(element);
+            },
           },
           onFailure: {
             stay: true,
-            commands: ({ error }, enqueue) => enqueue.raise(error),
+            commands: ({ error }, enqueue) => {
+              enqueue.raise(error);
+            },
           },
           onDone: {
             stay: true,
-            commands: (_, enqueue) => enqueue.raise(unavailable(true)),
+            commands: (_, enqueue) => {
+              enqueue.raise(unavailable(true));
+            },
           },
         },
         on: {
@@ -135,14 +141,18 @@ export const connection = (
                 onDone: { stay: true },
                 onFailure: {
                   stay: true,
-                  commands: ({ error }, enqueue) => enqueue.raise(error),
+                  commands: ({ error }, enqueue) => {
+                    enqueue.raise(error);
+                  },
                 },
               },
               {
                 src: "confirmation",
                 onDone: {
                   stay: true,
-                  commands: (_, enqueue) => enqueue.raise(unavailable(true)),
+                  commands: (_, enqueue) => {
+                    enqueue.raise(unavailable(true));
+                  },
                 },
               },
             ],

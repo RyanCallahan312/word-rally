@@ -1,42 +1,24 @@
-import * as Rivet from "@alchemy.run/rivet";
-import * as RivetCloud from "@alchemy.run/rivet/Cloud";
-import { ALCHEMY_PHASE } from "alchemy/Phase";
-import { Effect, Layer, Schema } from "effect";
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import { Effect, Schema } from "effect";
 
 import { actor } from "#rooms/actor";
 
 export const RoomInfo = Schema.Struct({ roomCode: Schema.NonEmptyString });
-export const poolName = "game-rooms";
-
-const isPlan = Schema.is(Schema.Literal("plan"));
-
-// Why: Cloud credentials belong to the plan and must stay out of the actor runtime.
-const rooms = Layer.unwrap(
-  ALCHEMY_PHASE.pipe(
-    Effect.map((phase) =>
-      isPlan(phase)
-        ? RivetCloud.Pool("GameRooms", {
-            name: poolName,
-            nodeCount: 1,
-            machineType: "e2-small",
-          })
-        : Layer.empty
-    )
-  )
-);
 
 export const makeRoom = Effect.gen(function* makeRoom() {
-  const { id } = yield* Rivet.DurableObjectState;
-  const room = RoomInfo.make({ roomCode: id.name });
-
   return {
     ...(yield* actor),
-    info: () => Effect.succeed(room),
+    info: (roomCode: string) => Effect.succeed(RoomInfo.make({ roomCode })),
   };
 }).pipe(Effect.withSpan("GameRoom.make"));
 
-export default class GameRoom extends Rivet.DurableObject<GameRoom>()(
-  "GameRoom",
-  { main: import.meta.url },
-  Effect.succeed(makeRoom).pipe(Effect.provide(rooms))
-) {}
+const roomId = "GameRoom";
+
+// Compat: beta.88 uses newSqliteClasses (storage: "sqlite") for all new Effect classes.
+export default class GameRoom extends Cloudflare.DurableObject<
+  GameRoom,
+  Effect.Success<typeof makeRoom>
+>()(roomId) {
+  static readonly LogicalId = roomId;
+  static readonly live = GameRoom.make(Effect.succeed(makeRoom));
+}

@@ -8,7 +8,11 @@ const formatHidden = (hidden: readonly number[]): string =>
 
 const formatEntry = (spec: CandidateSpecData): string => {
   const words = spec.answers.join(" ");
-  const extras = spec.extras?.length ? spec.extras.join(" ") : "";
+
+  const extras =
+    spec.extras !== undefined && spec.extras.length > 0
+      ? spec.extras.join(" ")
+      : "";
 
   const lines = [
     "  make(",

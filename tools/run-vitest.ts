@@ -65,9 +65,10 @@ export const oracleOutput = (stdout: string) => {
   const report: string[] = [];
 
   for (const line of stdout.split(/\r?\n/u)) {
-    const reach = line.match(
-      /^.+ (?:fixed seed -?\d+: .+|random seed: .+|enumerated) reach (?<counts>\{.*\})$/u
-    );
+    const reach =
+      /^.+ (?:fixed seed -?\d+: .+|random seed: .+|enumerated) reach (?<counts>\{.*\})$/u.exec(
+        line
+      );
 
     if (
       (reach && Option.isSome(decodeReach(reach.groups?.["counts"]))) ||
@@ -91,7 +92,7 @@ export const runVitest = (
     /^(?:--reporter|--watch|-w)(?:=|$)/u.test(arg)
   );
 
-  if (unsupported) {
+  if (unsupported !== undefined) {
     throw new Error(
       `Remove ${unsupported}: the test script requires StrictReporter and a single run. Use bun run vitest directly for watch or custom reporters.`
     );

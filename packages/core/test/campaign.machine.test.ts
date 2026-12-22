@@ -74,7 +74,7 @@ const events = [
 
 const invariants = [
   law.trace(
-    "Rivet owns all work and outbound commands",
+    "GameRoom owns all work and outbound commands",
     ({ trace }) =>
       trace.work.length === 0 &&
       trace.initial.plan.commands.length === 0 &&
@@ -101,7 +101,7 @@ const invariants = [
       }
 
       const draw =
-        before.value.themes &&
+        before.value.themes !== undefined &&
         before.state.path !== "Countdown" &&
         after.state.path === "Countdown";
 
@@ -126,7 +126,7 @@ const invariants = [
       if (delta <= 0) {
         return (
           plan.emittedEvents.length <= 1 &&
-          !reply?.points &&
+          (reply?.points ?? 0) === 0 &&
           reply?.outcome !== "Scored"
         );
       }
@@ -765,7 +765,7 @@ it.effect(
       assert.equal(opened.phase, "Playing");
       assert.equal(opened.target, 25);
       assert.equal(opened.slots.length, 10);
-      assert.ok(opened.slots.every((slot) => !slot.finder));
+      assert.ok(opened.slots.every((slot) => slot.finder === null));
     })
 );
 

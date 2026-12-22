@@ -47,7 +47,7 @@ export const firstClaim = (
   const word = input.trim().toUpperCase();
   const { level, answers, extras } = puzzle;
 
-  if (!(answers.includes(word) || extras?.includes(word))) {
+  if (!(answers.includes(word) || (extras?.includes(word) ?? false))) {
     return { claims, reply: credit("Outside puzzle") };
   }
 

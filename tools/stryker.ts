@@ -27,10 +27,16 @@ const main = Effect.fn("Stryker.main")(function* main() {
 
   const allowLocal =
     process.env["ALLOW_LOCAL_MUTATION"] ??
-    (process.env["CI"] ? undefined : "1");
+    (process.env["CI"] !== undefined && process.env["CI"] !== ""
+      ? undefined
+      : "1");
 
   const child = ChildProcess.make(node, [cli, ...Bun.argv.slice(2)], {
-    env: nodeChildEnv(allowLocal ? { ALLOW_LOCAL_MUTATION: allowLocal } : {}),
+    env: nodeChildEnv(
+      allowLocal !== undefined && allowLocal !== ""
+        ? { ALLOW_LOCAL_MUTATION: allowLocal }
+        : {}
+    ),
     extendEnv: true,
     stdin: "inherit",
     stdout: "inherit",
@@ -39,9 +45,7 @@ const main = Effect.fn("Stryker.main")(function* main() {
 
   const code = yield* spawner.exitCode(child);
 
-  if (code !== 0) {
-    return yield* new StrykerFailed({ code });
-  }
+  yield* code === 0 ? Effect.void : new StrykerFailed({ code });
 });
 
 BunRuntime.runMain(main().pipe(Effect.provide(BunServices.layer)));

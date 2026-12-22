@@ -443,7 +443,7 @@ const changes = [
   "split coverage",
 ] as const;
 
-const faceArb = fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+const faceArb = fc.constantFrom(..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""));
 
 const rowArb = fc.record({
   level: integer(0, 6),
@@ -467,40 +467,19 @@ const extraWords = (
 ) => {
   const extras = [spell("001"), spell("010")];
 
-  switch (change) {
-    case "short extra": {
-      extras.push(spell("01"));
-      break;
-    }
+  const added: Partial<Record<Row["change"], () => string>> = {
+    "short extra": () => spell("01"),
+    "long extra": () => letters.slice(0, 10),
+    "lowercase extra": () => spell("100").toLowerCase(),
+    "extra decoy": () => trapLetters + spell("01"),
+    "extra overdraw": () => spell("000"),
+    overlap: () => spell("201"),
+  };
 
-    case "long extra": {
-      extras.push(letters.slice(0, 10));
-      break;
-    }
+  const extra = added[change]?.();
 
-    case "lowercase extra": {
-      extras.push(spell("100").toLowerCase());
-      break;
-    }
-
-    case "extra decoy": {
-      extras.push(trapLetters + spell("01"));
-      break;
-    }
-
-    case "extra overdraw": {
-      extras.push(spell("000"));
-      break;
-    }
-
-    case "overlap": {
-      extras.push(spell("201"));
-      break;
-    }
-
-    default: {
-      break;
-    }
+  if (extra !== undefined) {
+    extras.push(extra);
   }
 
   return extras;
@@ -513,7 +492,10 @@ const vocabulary = (
   trapLetters: string
 ) => {
   const spell = (positions: string) =>
-    [...positions].map((i) => letters.charAt(Number(i))).join("");
+    positions
+      .split("")
+      .map((i) => letters.charAt(Number(i)))
+      .join("");
 
   const permutations = ["012", "021", "102", "120", "201", "210"].map(spell);
 
@@ -524,89 +506,66 @@ const vocabulary = (
 
   const extras = extraWords(change, spell, letters, trapLetters);
 
-  switch (change) {
-    case "split coverage": {
+  const addSixteen = () => {
+    answers.push(
+      ...[
+        "100",
+        "002",
+        "020",
+        "200",
+        "0012",
+        "0021",
+        "0102",
+        "0120",
+        "0201",
+      ].map(spell)
+    );
+  };
+
+  const mutations: Partial<Record<Row["change"], () => void>> = {
+    "split coverage": () => {
       answers.splice(0, 1, bag.slice(0, 4), bag.slice(2));
-      break;
-    }
-
-    case "duplicate": {
+    },
+    duplicate: () => {
       answers.push(spell("012"));
-      break;
-    }
-
-    case "five": {
+    },
+    five: () => {
       answers.length = 5;
-      break;
-    }
-
-    case "six": {
+    },
+    six: () => {
       answers.length = 6;
-      break;
-    }
-
-    case "overdraw": {
+    },
+    overdraw: () => {
       answers.push(spell("000"));
-      break;
-    }
-
-    case "foreign": {
+    },
+    foreign: () => {
       answers.push(letters.slice(-1) + spell("01"));
-      break;
-    }
-
-    case "decoy answer": {
+    },
+    "decoy answer": () => {
       answers.push(trapLetters + spell("01"));
-      break;
-    }
-
-    case "duplicate extra": {
+    },
+    "duplicate extra": () => {
       extras.push(spell("010"));
-      break;
-    }
-
-    case "short word": {
+    },
+    "short word": () => {
       answers.push(spell("01"));
-      break;
-    }
-
-    case "long word": {
+    },
+    "long word": () => {
       answers.push(letters.slice(0, 10));
-      break;
-    }
-
-    case "lowercase": {
+    },
+    lowercase: () => {
       answers.push(spell("100").toLowerCase());
-      break;
-    }
+    },
+    sixteen: () => {
+      addSixteen();
+    },
+    seventeen: () => {
+      addSixteen();
+      answers.push(spell("0210"));
+    },
+  };
 
-    case "sixteen":
-    case "seventeen": {
-      answers.push(
-        ...[
-          "100",
-          "002",
-          "020",
-          "200",
-          "0012",
-          "0021",
-          "0102",
-          "0120",
-          "0201",
-        ].map(spell)
-      );
-
-      if (change === "seventeen") {
-        answers.push(spell("0210"));
-      }
-
-      break;
-    }
-
-    default: {
-      break;
-    }
-  }
+  mutations[change]?.();
 
   return { answers, extras };
 };
@@ -662,7 +621,7 @@ const board = ({ level, wide, alphabet, decoys, change }: Row): PuzzleData => {
       ? `${bag}?${trapLetters.slice(1)}`
       : bag + trapLetters;
 
-  const tiles = [...faces].map((face, i) => ({
+  const tiles = faces.split("").map((face, i) => ({
     face: change === "collision" && i === bag.length ? bag.charAt(0) : face,
     hidden:
       change === "hidden decoy"
@@ -687,37 +646,35 @@ const board = ({ level, wide, alphabet, decoys, change }: Row): PuzzleData => {
 };
 
 const constructionLevel = (base: Row, change: Row["change"]) => {
-  switch (change) {
-    case "many decoys": {
-      return 5;
-    }
-
-    case "few decoys": {
-      return base.level === 3 ? 3 : 4;
-    }
-
-    case "bad face":
-    case "collision":
-    case "hidden decoy":
-    case "extra decoy":
-    case "decoy answer": {
-      return base.level === 3 || (base.level === 5 && base.decoys > 0)
-        ? base.level
-        : 4;
-    }
-
-    case "partly revealed": {
-      return base.level === 5 ? 5 : 4;
-    }
-
-    case "revealed": {
-      return base.level >= 2 && base.level <= 5 ? base.level : 2;
-    }
-
-    default: {
-      return settings[base.level - 1] ? base.level : 4;
-    }
+  if (change === "many decoys") {
+    return 5;
   }
+
+  if (change === "few decoys") {
+    return base.level === 3 ? 3 : 4;
+  }
+
+  if (
+    change === "bad face" ||
+    change === "collision" ||
+    change === "hidden decoy" ||
+    change === "extra decoy" ||
+    change === "decoy answer"
+  ) {
+    return base.level === 3 || (base.level === 5 && base.decoys > 0)
+      ? base.level
+      : 4;
+  }
+
+  if (change === "partly revealed") {
+    return base.level === 5 ? 5 : 4;
+  }
+
+  if (change === "revealed") {
+    return base.level >= 2 && base.level <= 5 ? base.level : 2;
+  }
+
+  return settings[base.level - 1] ? base.level : 4;
 };
 
 const rows = changes.map((change) => ({
@@ -748,39 +705,35 @@ const boundaries = indices.flatMap((level) =>
 const rowStates = (row: Row) => {
   const { tiles, extras = [] } = board(row);
 
-  switch (row.change) {
-    case "short extra": {
-      return mark(
-        extras.some((word) => word.length === 2),
-        row.change
-      );
-    }
-
-    case "long extra": {
-      return mark(
-        extras.some((word) => word.length === 10),
-        row.change
-      );
-    }
-
-    case "lowercase extra": {
-      return mark(
-        extras.some((word) => /^[a-z]{3}$/u.test(word)),
-        row.change
-      );
-    }
-
-    case "bad face": {
-      return mark(
-        tiles.some((tile) => tile.decoy && tile.face === "?"),
-        row.change
-      );
-    }
-
-    default: {
-      return [row.change];
-    }
+  if (row.change === "short extra") {
+    return mark(
+      extras.some((word) => word.length === 2),
+      row.change
+    );
   }
+
+  if (row.change === "long extra") {
+    return mark(
+      extras.some((word) => word.length === 10),
+      row.change
+    );
+  }
+
+  if (row.change === "lowercase extra") {
+    return mark(
+      extras.some((word) => /^[a-z]{3}$/u.test(word)),
+      row.change
+    );
+  }
+
+  if (row.change === "bad face") {
+    return mark(
+      tiles.some((tile) => tile.decoy && tile.face === "?"),
+      row.change
+    );
+  }
+
+  return [row.change];
 };
 
 const histories = {
@@ -861,7 +814,9 @@ const selected = (row: Row): PuzzleData => {
     tiles: tiles.map((t) => ({ ...t, decoy: faces.has(t.face) })),
   };
 
-  return extras?.length ? { ...base, extras: ordered(extras) } : base;
+  return extras !== undefined && extras.length > 0
+    ? { ...base, extras: ordered(extras) }
+    : base;
 };
 
 const schemaFailure = Schema.is(
@@ -928,7 +883,7 @@ oracleProperty({
 // Rank by occurrence in the word, not a mutable taken bitmap. The
 // next step re-ranks newly visible copies at their original id.
 const occurrences = (tiles: readonly PieceData[], word: string) => {
-  const ids = [...word].map((face, i) => {
+  const ids = word.split("").map((face, i) => {
     const copies = tiles
       .flatMap((tile, id) => (tile.face === face ? [{ ...tile, id }] : []))
       .toSorted((a, b) => Number(a.hidden) - Number(b.hidden));
@@ -1065,7 +1020,7 @@ oracleProperty({
       steps.some(
         (s) =>
           s.after.some((t) => t.hidden) &&
-          s.after.some((t, i) => !t.hidden && tiles[i]?.hidden)
+          s.after.some((t, i) => !t.hidden && tiles[i]?.hidden === true)
       ),
       "partial"
     ),

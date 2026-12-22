@@ -400,7 +400,7 @@ it.layer(runtime(grant("first")), { buildPerTest: true })((suite) => {
               : Effect.void
           ),
           Effect.provideService(Clock.Clock, {
-            ...clock,
+            currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
             currentTimeMillis: Deferred.isDone(ready).pipe(
               Effect.flatMap((seen) =>
                 seen
@@ -410,6 +410,11 @@ it.layer(runtime(grant("first")), { buildPerTest: true })((suite) => {
                   : clock.currentTimeMillis
               )
             ),
+            currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+            currentTimeNanos: clock.currentTimeNanos,
+            monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+            monotonicTimeNanos: clock.monotonicTimeNanos,
+            sleep: (duration) => clock.sleep(duration),
           }),
           Effect.forkChild
         );
@@ -645,11 +650,16 @@ it.layer(runtime(grant("first"), grant("second")), { buildPerTest: true })(
 
           const pending = yield* Send.make({ action }).effect.pipe(
             Effect.provideService(Clock.Clock, {
-              ...clock,
+              currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
               currentTimeMillis: Deferred.succeed(checking, undefined).pipe(
                 Effect.andThen(Deferred.await(proceed)),
                 Effect.andThen(clock.currentTimeMillis)
               ),
+              currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+              currentTimeNanos: clock.currentTimeNanos,
+              monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+              monotonicTimeNanos: clock.monotonicTimeNanos,
+              sleep: (duration) => clock.sleep(duration),
             }),
             Effect.forkChild
           );

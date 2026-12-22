@@ -139,7 +139,11 @@ export const createSculpture = (id: number, doc: Document) => {
     if (
       active &&
       (context.isContextLost() ||
-        Result.isFailure(Result.try(() => draw(frame))))
+        Result.isFailure(
+          Result.try(() => {
+            draw(frame);
+          })
+        ))
     ) {
       destroy();
     }

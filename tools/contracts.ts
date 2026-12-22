@@ -65,7 +65,7 @@ const readFlagValue = (
       return args[index + 1];
     }
 
-    if (arg?.startsWith(`${flag}=`)) {
+    if (arg?.startsWith(`${flag}=`) === true) {
       return arg.slice(flag.length + 1);
     }
   }
@@ -135,7 +135,10 @@ const rewriteFileArgs = (
         index += 1;
       }
 
-      if (names?.split(",").includes(pkg) && !hasFlag(args, "--advisory")) {
+      if (
+        names?.split(",").includes(pkg) === true &&
+        !hasFlag(args, "--advisory")
+      ) {
         rewritten.push("--advisory");
       }
 
@@ -325,7 +328,7 @@ const runPackage = Effect.fn("Contracts.runPackage")(function* runPackage(
       `Invalid mutant-cafe JSON in ${packageDir[pkg]}: ${list.failure.message}`
     );
 
-    return { code: code || 1, body, entries: [] };
+    return { code: code === 0 ? 1 : code, body, entries: [] };
   }
 
   const entries =
@@ -342,9 +345,10 @@ const selectPackages = Effect.fn("Contracts.selectPackages")(
 
     const fileFlag = readFlagValue(args, "--file");
 
-    const packageFromFile = fileFlag
-      ? parsePackageFromPath(fileFlag)
-      : undefined;
+    const packageFromFile =
+      fileFlag !== undefined && fileFlag !== ""
+        ? parsePackageFromPath(fileFlag)
+        : undefined;
 
     const diffRange = readFlagValue(args, "--in-diff-range");
 
@@ -354,7 +358,7 @@ const selectPackages = Effect.fn("Contracts.selectPackages")(
       selectedPackages = [explicitPackage];
     } else if (packageFromFile) {
       selectedPackages = [packageFromFile.pkg];
-    } else if (diffRange) {
+    } else if (diffRange !== undefined && diffRange !== "") {
       const changed = yield* changedPackagesInDiff(diffRange);
       selectedPackages = Option.getOrElse(changed, () => Package.literals);
     } else {
@@ -367,8 +371,8 @@ const selectPackages = Effect.fn("Contracts.selectPackages")(
 
 export const main = Effect.fn("Contracts.main")(function* main(
   rawArgs: readonly string[],
-  cli = resolveCli(),
-  write = (text: string) => {
+  cli: string = resolveCli(),
+  write: (text: string) => void = (text: string) => {
     process.stdout.write(text);
   }
 ) {
@@ -381,9 +385,13 @@ export const main = Effect.fn("Contracts.main")(function* main(
   const marker = readFlagValue(args, "--summary-marker") ?? summaryMarker;
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const destination = output && paths.resolve(repoRoot, output);
 
-  if (destination) {
+  const destination =
+    output !== undefined && output !== ""
+      ? paths.resolve(repoRoot, output)
+      : undefined;
+
+  if (destination !== undefined) {
     yield* fs.makeDirectory(paths.dirname(destination), { recursive: true });
     yield* fs.remove(destination, { force: true });
   }
@@ -421,24 +429,25 @@ export const main = Effect.fn("Contracts.main")(function* main(
     }
   }
 
-  if (destination && sections.length > 1) {
+  if (destination !== undefined && sections.length > 1) {
     yield* fs.writeFileString(destination, `${sections.join("\n\n")}\n`);
   }
 
   if (jsonList) {
     const json = yield* encodeJson(entries);
-    yield* Effect.sync(() => write(`${json}\n`));
+
+    yield* Effect.sync(() => {
+      write(`${json}\n`);
+    });
   } else if (selectedPackages.length === 0) {
-    yield* Effect.sync(() =>
+    yield* Effect.sync(() => {
       write(
         `No changed package sources in ${diffRange ?? "diff"}; skipping mutant-cafe.\n`
-      )
-    );
+      );
+    });
   }
 
-  if (failure) {
-    return yield* failure;
-  }
+  yield* failure ?? Effect.void;
 });
 
 if (import.meta.main) {

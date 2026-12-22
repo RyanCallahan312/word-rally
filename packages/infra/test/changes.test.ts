@@ -31,20 +31,28 @@ it.effect("reports watch stream failures as local errors", () =>
 
 const { Update } = Data.taggedEnum<FileSystem.WatchEvent>();
 
-it.effect("watches nested TypeScript edits in both source trees", () =>
+const roots = [
+  "src",
+  "../core/src",
+  "../../apps/web/src",
+  "../../apps/web/artwork/experiments",
+];
+
+it.effect("watches nested eligible edits in every source tree", () =>
   Effect.gen(function* watchSources() {
     const edits = Stream.make(
       Update({ path: "rooms/old.ts" }),
       Update({ path: "rooms/current.ts" }),
       Update({ path: "rooms/notes.md" }),
       Update({ path: ".cache/generated.ts" }),
+      Update({ path: "nested/.hidden/file.ts" }),
       Update({ path: "node_modules/unrelated.ts" })
     );
 
-    for (const root of ["src", "../core/src"]) {
+    for (const root of roots) {
       const fs = FileSystem.layerNoop({
         watch: (path, options) =>
-          path === root && options?.recursive ? edits : Stream.empty,
+          path === root && options?.recursive === true ? edits : Stream.empty,
       });
 
       const paths = yield* changes.pipe(
@@ -53,7 +61,7 @@ it.effect("watches nested TypeScript edits in both source trees", () =>
         Effect.provide(fs)
       );
 
-      expect(paths).toEqual(["rooms/current.ts"]);
+      expect(paths, root).toEqual(["rooms/current.ts"]);
     }
   })
 );
@@ -95,7 +103,9 @@ it.effect.prop(
         Effect.forkChild({ startImmediately: true })
       );
 
-      const drain = Effect.sync(() => dispatcher.flush());
+      const drain = Effect.sync(() => {
+        dispatcher.flush();
+      });
 
       for (const [
         index,

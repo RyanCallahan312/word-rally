@@ -1,29 +1,26 @@
 /**
- * A room grants one-use seats, journals commands once per credential and publishes
- * only committed turns. We check reservations, receipts, alarms and socket calls
- * in src/rooms/seats.ts, src/rooms/play.ts, src/rooms/broker.ts and src/rooms/actor.ts.
+ * A room journals commands once per credential and publishes only committed
+ * turns. We check receipts, alarms and socket calls in src/rooms/play.ts,
+ * src/rooms/broker.ts and src/rooms/actor.ts#makeActor.
  * An uncreated room refuses non-create traffic without writing. A queued
  * host command survives registry removal and an intervening alarm.
  *
  * ```ts
- * reserve(room, join, key, ticket, now) // → Name taken even when the name is pending
  * play(log, room, seat, retry, now, next) // → original receipt even at the rate limit
  * actor.webSocketMessage(peer, frame) // → private receipt, changed board to all
- * actor.fetch // → upgrade /socket, close unadmitted peers after five seconds
  * actor.alarm() // → next deadline or no stored room after expiry
  * actor.webSocketMessage(peer, late) // → terminal close, no further sends to that peer
  * ```
  *
- * Can a phone issue a command after disappearing from the registry? Yes: Rivet
- * removes it before delivering queued frames and the ordered close. A replacement
- * ticket alone cannot evict it; consuming the ticket can. An error notification
- * is not a close. Restarting loses all volatile attachments.
+ * Can a phone issue a command after disappearing from the registry? Yes: workerd
+ * can remove it before delivering queued frames and the ordered close. A replacement
+ * ticket alone cannot evict it; consuming the ticket can. A wake restores live
+ * attachments; a cold restart with no peers loses them. Each callback may
+ * wrap the same native socket anew. Only open sockets receive frames.
+ * For every admit(code, request) a grant carries that code. Reclaim clears
+ * receipt pages in the transaction; expiry removes the room and alarm there
+ * and calls deleteAll after commit.
  *
- * For every saved lobby one host and unique rights match the claimed roster.
- * For every lobby history each credential holds at most one current ticket,
- * good for 60 seconds. One host and eight case-folded names fit, including
- * reservations. Every attempt counts toward 40 in ten seconds. The earliest
- * ticket, game transition or 30-minute idle deadline sets the alarm.
  * For every command history, ten new IDs per second execute and two more get
  * durable denials. Further new IDs have no receipt. Identical retries replay;
  * changing the payload gives Conflict without replacing the original.
@@ -34,21 +31,15 @@
  * socket sees its receipt. For every terminal close the peer adapter receives
  * no later sends or closes in that operation, including at the exact deadline.
  *
- * For every upgrade, admission or close cancels its five-second deadline.
- * A timed-out socket closes once and cannot be admitted by a late ticket.
- * A command pipelined behind admission receives its receipt. Interrupting the
- * first board delivery cannot undo the attachment or rearm the deadline.
- * A virtual clock varies the first frame on either side of that deadline.
+ * Ordered close replies with 1000 Disconnected. Binary frames, including
+ * ArrayBuffer, close with 1009 before command decoding.
  *
- * Issue numbers identify seats and tickets. A per-sender ledger predicts receipts.
+ * A per-sender ledger predicts receipts.
  * A two-peer script drives real callbacks against rollback storage and a virtual
  * clock. We compare the saved game projection, alarm, deliveries and close calls
  * after each step. Credentials and campaign ids only route requests; random rack
- * contents belong to the deal oracle. The Room codec governs durable rows, not
- * transient hostless empty and expired values that must never be persisted.
+ * contents belong to the deal oracle.
  */
-import { createHash } from "node:crypto";
-
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import {
@@ -62,15 +53,14 @@ import {
   messageJson,
 } from "@word-rally/core/protocol";
 import type { GrantData } from "@word-rally/core/protocol";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import {
-  ConfigProvider,
   Predicate,
   DateTime,
   Deferred,
   Fiber,
   Effect,
   Exit,
-  Option,
   Schema,
 } from "effect";
 import { Digest } from "effect/crypto";
@@ -81,10 +71,7 @@ import type * as Actor from "../src/rooms/actor.ts";
 import type { RoomStorage } from "../src/rooms/play.ts";
 import type { RoomData } from "../src/rooms/seats.ts";
 import { loadModule } from "./support/load-module.ts";
-import { upgradeFixture } from "./support/upgrade.ts";
 
-// Loading the room codec is part of restoring a seat. A broken initializer
-// belongs in the failed-operation trace, before the first storage call.
 const loadSeats = await loadModule(import("../src/rooms/seats.ts"));
 const loadPlay = await loadModule(import("../src/rooms/play.ts"));
 const loadActor = await loadModule(import("../src/rooms/actor.ts"));
@@ -95,10 +82,10 @@ type Observe = (checkpoint: string, value: Observation["value"]) => void;
 // first missing operation, even when a corrupted row prevents the next call.
 const runObserved = async <E>(
   observe: Observe,
-  task: Effect.Effect<void, E>
+  task: Effect.Effect<void, E, RuntimeContext>
 ) => {
   try {
-    await Effect.runPromise(task);
+    await Effect.runPromise(task.pipe(Effect.provide(RuntimeContext.phantom)));
   } catch (error) {
     observe("failed operation", String(error));
   }
@@ -126,556 +113,11 @@ const compare = (
 };
 
 const idleMs = 1_800_000;
-
-const names = [
-  "Ada",
-  "ADA",
-  "Maß",
-  "Mass",
-  "A",
-  "B",
-  "C",
-  "D",
-  "E",
-  "F",
-  "G",
-  "H",
-];
-
-const action = fc.record({
-  kind: fc.constantFrom(
-    "create",
-    "join",
-    "resume",
-    "attach",
-    "wake",
-    "disconnect",
-    "depart",
-    "reset"
-  ),
-  ref: fc.integer({ min: 0, max: 42 }),
-  delay: fc.constantFrom(
-    0,
-    1,
-    9999,
-    10_000,
-    59_999,
-    60_000,
-    idleMs - 1,
-    idleMs
-  ),
-});
-
-type Action = typeof action extends fc.Arbitrary<infer H> ? H : never;
-
-const event = (kind: Action["kind"], ref = 0, delay = 0): Action => ({
-  kind,
-  ref,
-  delay,
-});
-
-const playerName = (ref: number) => names[ref] ?? `P${ref}`;
-const seatsLaw = "one current ticket per seat";
-
-// A credential's issue number stays fixed across resume. The ticket's issue
-// number changes even if its expiry does not. Zero denotes the host credential.
-const Reservation = Schema.Struct({
-  owner: Schema.Int,
-  claimed: Schema.Boolean,
-  name: Schema.NullOr(Schema.String),
-  socket: Schema.NullOr(Schema.Int),
-  ticket: Schema.NullOr(Schema.Int),
-  until: Schema.Int,
-});
-
-const LobbySchema = Schema.Struct({
-  now: Schema.Int,
-  expires: Schema.Int,
-  window: Schema.Int,
-  attempts: Schema.Int,
-  held: Schema.Array(Reservation),
-});
-
-type Lobby = typeof LobbySchema.Type;
-
-const initial: Lobby = {
-  now: 0,
-  window: 0,
-  attempts: 1,
-  expires: idleMs,
-  held: [
-    {
-      owner: 0,
-      claimed: false,
-      name: null,
-      ticket: 0,
-      until: 60_000,
-      socket: null,
-    },
-  ],
-};
-
-const seatStep = (prev: Lobby, op: Action, index: number) => {
-  const now = prev.now + op.delay;
-
-  const held = prev.held.flatMap((seat) => {
-    if (seat.until > now) {
-      return [seat];
-    }
-
-    return seat.claimed ? [{ ...seat, ticket: null }] : [];
-  });
-
-  const current = { ...prev, now, held };
-
-  if (now >= prev.expires || !held.some((s) => s.owner === 0)) {
-    return { state: { ...current, held: [] }, reply: "Expired" };
-  }
-
-  if (op.kind === "disconnect") {
-    const remaining = held.map((s) =>
-      s.socket === op.ref ? { ...s, socket: null } : s
-    );
-
-    return { state: { ...current, held: remaining }, reply: "disconnect" };
-  }
-
-  if (op.kind === "depart") {
-    const remaining = held.filter(
-      (s) => s.owner !== op.ref || s.name === null || !s.claimed
-    );
-
-    return { state: { ...current, held: remaining }, reply: "depart" };
-  }
-
-  if (op.kind === "reset") {
-    const remaining = held.some((s) => s.owner === 0 && s.claimed)
-      ? held.filter((s) => s.claimed)
-      : held;
-
-    return { state: { ...current, held: remaining }, reply: "reset" };
-  }
-
-  if (op.kind === "wake") {
-    return { state: current, reply: "wake" };
-  }
-
-  if (op.kind === "attach") {
-    const match = held.find((s) => s.ticket === op.ref);
-
-    if (!match) {
-      return { state: current, reply: "denied" };
-    }
-
-    const next = held.map((s) =>
-      s === match ? { ...s, claimed: true, ticket: null, socket: index } : s
-    );
-
-    return {
-      state: {
-        ...current,
-        held: next,
-        expires: match.claimed ? prev.expires : now + idleMs,
-      },
-      reply: "attached",
-    };
-  }
-
-  const window = now - prev.window >= 10_000 ? now : prev.window;
-  const attempts = window === prev.window ? prev.attempts + 1 : 1;
-  const charged = { ...current, window, attempts };
-
-  if (attempts > 40) {
-    return { state: charged, reply: "Too many attempts" };
-  }
-
-  if (op.kind === "create") {
-    return { state: charged, reply: "Room exists" };
-  }
-
-  const fresh = { ticket: index, until: now + 60_000 };
-
-  if (op.kind === "resume") {
-    const seat = held.find((s) => s.owner === op.ref);
-
-    if (!seat) {
-      return { state: charged, reply: "Expired" };
-    }
-
-    return {
-      state: {
-        ...charged,
-        held: held.map((s) => (s === seat ? { ...s, ...fresh } : s)),
-      },
-      reply: { player: seat.name },
-    };
-  }
-
-  const name = playerName(op.ref);
-
-  if (held.some((s) => s.name?.toLowerCase() === name.toLowerCase())) {
-    return { state: charged, reply: "Name taken" };
-  }
-
-  if (held.length === 9) {
-    return { state: charged, reply: "Room full" };
-  }
-
-  const added = { name, claimed: false, owner: index, socket: null, ...fresh };
-
-  return {
-    state: { ...charged, held: [...held, added] },
-    reply: { player: name },
-  };
-};
-
-const lobbyModel = (ops: Action[]) => {
-  let state = initial;
-  const trace: unknown[] = [];
-
-  for (const [i, op] of ops.entries()) {
-    const next = seatStep(state, op, i + 1);
-    ({ state } = next);
-
-    if (!state.held.length) {
-      trace.push({ phase: "Expired", seats: 0 });
-      break;
-    }
-
-    const { held, expires, attempts, window } = state;
-    const deadlines = held.filter((s) => s.ticket !== null).map((s) => s.until);
-    trace.push({
-      reply: next.reply,
-      expires,
-      attempts,
-      window,
-      phase: "Lobby",
-      valid: true,
-      alarm: Math.min(expires, ...deadlines),
-      seats: held.map((s) => [
-        String(s.owner),
-        s.name,
-        s.socket,
-        s.ticket,
-        s.ticket === null ? null : s.until,
-        s.claimed,
-      ]),
-      players: held
-        .filter((s) => s.claimed && s.name !== null)
-        .map((s) => [s.name, s.socket !== null])
-        .toSorted(),
-    });
-  }
-
-  return trace;
-};
-
 const start = DateTime.makeUnsafe(0);
 const create = Admission.cases.Create.make({});
 
 const pending = ({ reserve, empty }: Effect.Success<typeof loadSeats>) =>
   reserve(empty("campaign", start), create, "0", "0", start).room;
-
-const requestFor = (op: Action) => {
-  switch (op.kind) {
-    case "create": {
-      return create;
-    }
-
-    case "resume": {
-      return Admission.cases.Resume.make({ credential: String(op.ref) });
-    }
-
-    default: {
-      return Admission.cases.Join.make({ name: playerName(op.ref) });
-    }
-  }
-};
-
-const numberOrNull = (s: string | null) => (s === null ? null : Number(s));
-
-const driveSeats = Effect.fnUntraced(function* driveSeats(
-  ops: Action[],
-  observe: Observe
-) {
-  const api = yield* loadSeats;
-  const { Room, alarmFor, attach, reconcile, reserve } = api;
-  let room = pending(api);
-  let time = 0;
-  const live = new Set<string>();
-
-  for (const [i, op] of ops.entries()) {
-    const key = String(i + 1);
-    time += op.delay;
-    const now = DateTime.makeUnsafe(time);
-
-    if (op.kind === "disconnect") {
-      live.delete(String(op.ref));
-    }
-
-    room = yield* reconcile(room, now, [...live]);
-
-    if (room.game.phase === "Expired") {
-      observe(key, { phase: room.game.phase, seats: room.seats.length });
-      break;
-    }
-
-    let reply: string | { player: string | null } = "wake";
-
-    if (op.kind === "attach") {
-      const attached = attach(room, String(op.ref), key, now);
-
-      if (attached) {
-        live.add(key);
-        room = attached;
-      }
-
-      reply = attached ? "attached" : "denied";
-    } else if (op.kind === "disconnect") {
-      reply = op.kind;
-    } else if (op.kind === "depart") {
-      const leaving = room.seats.find(
-        (s) => s.credential === String(op.ref) && s.claimed && s.player !== null
-      );
-
-      if (leaving) {
-        room = api.depart(room, leaving);
-      }
-
-      reply = op.kind;
-    } else if (op.kind === "reset") {
-      if (room.seats.some((s) => s.player === null && s.claimed)) {
-        room = api.resetRoster(room);
-      }
-
-      reply = op.kind;
-    } else if (op.kind !== "wake") {
-      const credential = op.kind === "resume" ? String(op.ref) : key;
-      ({ room, reply } = reserve(room, requestFor(op), credential, key, now));
-    }
-
-    const seats = room.seats.toSorted(
-      (a, b) => Number(a.credential) - Number(b.credential)
-    );
-
-    observe(key, {
-      reply,
-      expires: DateTime.toEpochMillis(room.expires),
-      attempts: room.attempts,
-      window: DateTime.toEpochMillis(room.window),
-      phase: room.game.phase,
-      valid: Schema.is(Room)(room),
-      alarm: alarmFor(room),
-      seats: seats.map((s) => [
-        s.credential,
-        s.player,
-        numberOrNull(s.socket),
-        numberOrNull(s.ticket?.digest ?? null),
-        s.ticket ? DateTime.toEpochMillis(s.ticket.until) : null,
-        s.claimed,
-      ]),
-      players: room.game.players.map((p) => [p.name, p.online]).toSorted(),
-    });
-  }
-});
-
-const inLobby = Schema.is(
-  Schema.Struct({
-    phase: Schema.Literal("Lobby"),
-    reply: Schema.Unknown,
-    players: Schema.Array(Schema.Tuple([Schema.String, Schema.Boolean])),
-  })
-);
-
-const seatEdges = [
-  {
-    name: "offline roster",
-    ops: [
-      event("attach"),
-      event("join"),
-      event("attach", 2),
-      event("disconnect", 3),
-      event("resume", 2, 60_000),
-      event("attach", 5),
-      event("join", 2),
-      event("reset"),
-      event("depart", 2),
-      event("join"),
-    ],
-  },
-  {
-    name: "forty-first",
-    ops: [
-      ...Array.from({ length: 40 }, () => event("create")),
-      event("join", 0, 9999),
-      event("join", 0, 1),
-    ],
-  },
-  {
-    name: "ninth player",
-    ops: [
-      ...Array.from({ length: 9 }, (_, i) => event("join", i + 2)),
-      event("join", 2),
-      event("attach"),
-      event("join", 3, 60_000),
-    ],
-  },
-  {
-    name: "folded names",
-    ops: [event("join"), event("join", 1), event("join", 2), event("join", 3)],
-  },
-  {
-    name: "ticket replacement",
-    ops: [
-      event("attach"),
-      event("join"),
-      event("resume", 2),
-      event("attach", 2),
-      event("attach", 3),
-      event("attach", 3),
-    ],
-  },
-  {
-    name: "host deadline",
-    ops: [
-      event("join"),
-      event("attach", 1),
-      event("wake", 0, 59_999),
-      event("wake", 0, 1),
-    ],
-  },
-  {
-    name: "idle deadline",
-    ops: [event("attach"), event("wake", 0, idleMs - 1), event("wake", 0, 1)],
-  },
-  {
-    name: "last millisecond",
-    ops: [
-      event("attach", 0, 59_999),
-      event("join"),
-      event("attach", 2, 60_000),
-    ],
-  },
-];
-
-oracleProperty({
-  id: "room-seats",
-  work: { ratio: 1 },
-  owns: ["src/rooms/seats.ts"],
-  law: {
-    statement:
-      "For every lobby operation the unexpired host, seat owners, ticket rights, admission budget and earliest wake agree with the ledger.",
-    authority:
-      "README.md GameRoom; test/rooms.test.ts pending host, admission window, Unicode names and reservations; test/actor.test.ts ticket replacement.",
-    limits:
-      "Sequential live lobby, valid nickname samples, unique secrets. Only storage-eligible rooms must encode. Whether empty and expired RoomData should have a separate transient type is unspecified.",
-  },
-  histories: {
-    arbitrary: fc.array(action, { maxLength: 50 }),
-    fixedSeeds: [42],
-    runs: 100,
-    states: seatEdges.map((e) => e.name),
-    measured: ["resume"],
-    constructed: seatEdges.map(({ name, ops }) => ({
-      name,
-      enters: [name],
-      build: (base: Action[]) => [...ops, ...base].slice(0, 50),
-    })),
-  },
-  reached: (ops, trace) => {
-    const states = new Set<string>();
-    let now = 0;
-    let attached = false;
-    let replaced = false;
-
-    for (const [i, { value }] of trace.entries()) {
-      const op = ops[i];
-
-      if (!op) {
-        continue;
-      }
-
-      now += op.delay;
-
-      if (!inLobby(value)) {
-        if (now === 60_000) {
-          states.add("host deadline");
-        }
-
-        if (now === idleMs) {
-          states.add("idle deadline");
-        }
-
-        continue;
-      }
-
-      const { reply } = value;
-
-      if (op.kind === "resume") {
-        states.add("resume");
-        replaced = Schema.is(
-          Schema.Struct({ player: Schema.NullOr(Schema.String) })
-        )(reply);
-      }
-
-      if (reply === "Too many attempts") {
-        states.add("forty-first");
-      }
-
-      if (reply === "Room full") {
-        states.add("ninth player");
-      }
-
-      if (
-        reply === "Name taken" &&
-        ops
-          .slice(0, i)
-          .some(
-            (previous) =>
-              previous.kind === "join" &&
-              playerName(previous.ref) !== playerName(op.ref) &&
-              playerName(previous.ref).toLowerCase() ===
-                playerName(op.ref).toLowerCase()
-          )
-      ) {
-        states.add("folded names");
-      }
-
-      if (reply === "attached") {
-        attached = true;
-
-        if (now === 59_999) {
-          states.add("last millisecond");
-        }
-      }
-
-      if (reply === "denied" && replaced && attached) {
-        states.add("ticket replacement");
-      }
-
-      if (value.players.some(([, online]) => !online)) {
-        states.add("offline roster");
-      }
-    }
-
-    return [...states];
-  },
-  model: lobbyModel,
-  driver: (ops, observe) => runObserved(observe, driveSeats(ops, observe)),
-  check: (_, trace, expected) => compare(seatsLaw, trace, expected),
-  calibrations: [
-    {
-      name: "reuse the consumed ticket",
-      law: seatsLaw,
-      history: { constructed: "ticket replacement" },
-      corrupt: (trace) =>
-        trace.with(
-          5,
-          trace.at(4) ?? { checkpoint: "attach", value: "attached" }
-        ),
-    },
-  ],
-});
 
 // The model keeps original payloads rather than reproducing the hash. Two
 // credentials may use the same id independently. A denial is a receipt too.
@@ -809,6 +251,7 @@ const database = ({ Room }: Effect.Success<typeof loadSeats>) => {
   let wake: number | null = null;
   let abort = false;
   const writes = { put: 0, deleteAll: 0, setAlarm: 0, deleteAlarm: 0 };
+  const cleanup: string[] = [];
   let writing = false;
   let barrier = Effect.void;
 
@@ -819,8 +262,33 @@ const database = ({ Room }: Effect.Success<typeof loadSeats>) => {
         writes.put += 1;
         rows.set(key, value);
       }),
+    list: (options) =>
+      Effect.sync(() => {
+        if (cleanup.length > 16) {
+          throw new Error("Receipt cleanup made no progress");
+        }
+
+        const entries = [...rows]
+          .filter(([key]) => key.startsWith(options?.prefix ?? ""))
+          .slice(0, options?.limit);
+
+        cleanup.push(
+          `${writing ? "transaction" : "outside"}:list:${options?.prefix}:${entries.length}`
+        );
+
+        return new Map(entries);
+      }),
+    delete: (keys) =>
+      Effect.sync(() => {
+        cleanup.push(
+          `${writing ? "transaction" : "outside"}:delete:${keys.includes("room") ? "room" : keys.length}`
+        );
+
+        return keys.filter((key) => rows.delete(key)).length;
+      }),
     deleteAll: () =>
       Effect.sync(() => {
+        cleanup.push(`${writing ? "transaction" : "outside"}:deleteAll`);
         writes.deleteAll += 1;
         rows.clear();
       }),
@@ -832,6 +300,7 @@ const database = ({ Room }: Effect.Success<typeof loadSeats>) => {
     getAlarm: () => Effect.sync(() => wake),
     deleteAlarm: () =>
       Effect.sync(() => {
+        cleanup.push(`${writing ? "transaction" : "outside"}:deleteAlarm`);
         writes.deleteAlarm += 1;
         wake = null;
       }),
@@ -875,6 +344,12 @@ const database = ({ Room }: Effect.Success<typeof loadSeats>) => {
     },
     writes: () => ({ ...writes }),
     writing: () => writing,
+    cleanup,
+    seedReceipts: (count: number) => {
+      for (let index = 0; index < count; index += 1) {
+        rows.set(`receipt/archived/${index}`, "old");
+      }
+    },
     size: () => rows.size,
     wake: () => wake,
     room: () => Schema.decodeUnknownSync(Room)(rows.get("room")),
@@ -1015,11 +490,12 @@ oracleProperty({
     return [...states];
   },
   model: turnModel,
-  driver: (ops, observe) =>
-    runObserved(
+  driver: async (ops, observe) => {
+    await runObserved(
       observe,
       driveTurns(ops, observe).pipe(Effect.provide(Digest.layerWebCrypto))
-    ),
+    );
+  },
   check: (_, trace, expected) => compare(turnLaw, trace, expected),
   calibrations: [
     {
@@ -1042,7 +518,7 @@ oracleProperty({
   ],
 });
 
-// Capture *attempts* at the peer boundary, including calls Rivet would drop
+// Capture *attempts* at the peer boundary, including calls workerd would drop
 // after a close. Never use the public registry to filter our own observations.
 type Handlers = Effect.Success<ReturnType<typeof Actor.makeActor>>;
 
@@ -1055,23 +531,13 @@ const uncreated = Effect.gen(function* uncreated() {
   const live = new Set<Peer>();
   const calls: string[] = [];
 
-  // Independent wire proof: a broker and actor using the same wrong prefix
-  // must not authenticate one another.
-  const secret = createHash("sha256")
-    .update("word-rally/admission/v1/fixture")
-    .digest("hex");
+  const code = "ABCD";
 
-  const boot = (code = "ABCD") =>
+  // Hibernation and callbacks create new wrappers around the same native socket.
+  const boot = () =>
     makeActor(
-      code,
       db.storage,
-      Effect.sync(() => [...live])
-    ).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ RIVET_TOKEN: "fixture" })
-        )
-      )
+      Effect.sync(() => [...live].map((peer) => ({ ...peer })))
     );
 
   let handlers = yield* boot();
@@ -1082,7 +548,10 @@ const uncreated = Effect.gen(function* uncreated() {
     const record = (value: string) =>
       calls.push(`${label}:${db.writing() ? "uncommitted:" : ""}${value}`);
 
+    const ws = { readyState: 1 };
+
     const socket: Peer = {
+      ws,
       deserializeAttachment: () => id,
       serializeAttachment: (value) => {
         id = Schema.decodeUnknownSync(Schema.String)(value);
@@ -1101,16 +570,22 @@ const uncreated = Effect.gen(function* uncreated() {
             );
           }
         }),
-      close: (code) =>
+      close: (status, reason) =>
         Effect.sync(() => {
-          record(`close:${code}`);
+          record(`close:${status}:${reason}`);
           live.delete(socket);
         }),
     };
 
     live.add(socket);
 
-    return socket;
+    return {
+      ...socket,
+      setReadyState: (state: number) => {
+        ws.readyState = state;
+      },
+      original: socket,
+    };
   };
 
   const connect = Effect.fnUntraced(function* connect(
@@ -1131,7 +606,7 @@ const uncreated = Effect.gen(function* uncreated() {
   const admit = Effect.fnUntraced(function* admit(
     request: Parameters<Handlers["admit"]>[1]
   ) {
-    const reply = yield* handlers.admit(secret, request);
+    const reply = yield* handlers.admit(code, request);
 
     return yield* Schema.decodeUnknownEffect(Grant)(reply);
   });
@@ -1160,7 +635,7 @@ const uncreated = Effect.gen(function* uncreated() {
 
   return {
     db,
-    secret,
+    code,
     waiting,
     boot,
     connect,
@@ -1168,7 +643,10 @@ const uncreated = Effect.gen(function* uncreated() {
     admit,
     send,
     restart,
-    remove: (peer: Peer) => live.delete(peer),
+    wake: Effect.gen(function* rehydrate() {
+      handlers = yield* boot();
+    }),
+    remove: (peer: ReturnType<typeof waiting>) => live.delete(peer.original),
     drain: () => calls.splice(0),
     actor: () => handlers,
   };
@@ -1220,14 +698,14 @@ oracleProperty({
         return ["join"];
       }
 
-      if (first === "peer:close:4003") {
+      if (first === "peer:close:4003:Admission denied") {
         return ["ticket"];
       }
 
       return first === undefined ? ["alarm"] : [];
     }
 
-    return value.attached && first?.startsWith("host:queued:")
+    return value.attached && first?.startsWith("host:queued:") === true
       ? ["queued host"]
       : [];
   },
@@ -1236,7 +714,7 @@ oracleProperty({
 
     if (operation === "queued host") {
       return {
-        writes: { ...writes, put: 5, setAlarm: 2 },
+        writes: { ...writes, put: 6, setAlarm: 2 },
         calls: ["host:queued:OK:2"],
         attached: true,
         rows: 2,
@@ -1247,7 +725,7 @@ oracleProperty({
     const calls = {
       join: ["Unknown room"],
       alarm: [],
-      ticket: ["peer:close:4003"],
+      ticket: ["peer:close:4003:Admission denied"],
     };
 
     return {
@@ -1258,33 +736,27 @@ oracleProperty({
       alarm: null,
     };
   },
-  driver: (operation, observe) =>
-    runObserved(
+  driver: async (operation, observe) => {
+    await runObserved(
       observe,
       Effect.gen(function* firstCallback() {
-        const { actor, db, secret, open, waiting, remove, drain, send } =
+        const { actor, db, code, open, waiting, remove, drain, send, wake } =
           yield* uncreated;
 
-        const replies = [];
+        const replies: (GrantData | string)[] = [];
         let attached = false;
 
-        switch (operation) {
-          case "join": {
+        const actions = {
+          join: Effect.gen(function* joinUncreated() {
             replies.push(
               yield* actor().admit(
-                secret,
+                code,
                 Admission.cases.Join.make({ name: "Ada" })
               )
             );
-            break;
-          }
-
-          case "alarm": {
-            yield* actor().alarm();
-            break;
-          }
-
-          case "ticket": {
+          }),
+          alarm: actor().alarm(),
+          ticket: Effect.gen(function* ticketUncreated() {
             const peer = waiting("peer");
             yield* actor().webSocketMessage(
               peer,
@@ -1293,13 +765,13 @@ oracleProperty({
               )
             );
             attached = peer.deserializeAttachment() !== null;
-            break;
-          }
-
-          default: {
+          }),
+          "queued host": Effect.gen(function* queuedHost() {
             const { peer } = yield* open("host", create);
             drain();
+            yield* wake;
             remove(peer);
+            yield* actor().alarm();
             yield* actor().alarm();
             const room = db.room();
             attached =
@@ -1313,9 +785,10 @@ oracleProperty({
                 theme: "01",
               })
             );
-            break;
-          }
-        }
+          }),
+        };
+
+        yield* actions[operation];
 
         observe("writes", {
           writes: db.writes(),
@@ -1325,7 +798,8 @@ oracleProperty({
           alarm: db.wake(),
         });
       }).pipe(Effect.provide(TestClock.layer()))
-    ),
+    );
+  },
   check: (_, trace, expected) =>
     differs("writes", storageLaw, trace[0]?.value, expected) ?? pass,
   calibrations: [
@@ -1392,7 +866,7 @@ const activationModel = (plan: Schedule) => {
   revision += 1;
   trace.push(
     checkpoint(board("host"), board("phone")),
-    checkpoint("reuse:close:4003", "reuse:detached")
+    checkpoint("reuse:close:4003:Admission denied", "reuse:detached")
   );
 
   if (plan.rollback) {
@@ -1406,7 +880,7 @@ const activationModel = (plan: Schedule) => {
   trace.push(checkpoint(original, board("host"), board("phone")), checkpoint());
 
   if (plan.handoff === "replace") {
-    const closed = plan.queued ? [] : ["phone:close:4001"];
+    const closed = plan.queued ? [] : ["phone:close:4001:Replaced"];
     trace.push(checkpoint(...closed, board("next")));
   } else {
     online = "off";
@@ -1462,7 +936,7 @@ const activationModel = (plan: Schedule) => {
     trace.push(
       checkpoint(
         `next:leave:Left:${revision}`,
-        "next:close:4001",
+        "next:close:4001:Replaced",
         board("host")
       )
     );
@@ -1550,8 +1024,8 @@ const driveActivation = Effect.fnUntraced(function* driveActivation(
     table.remove(phone.peer);
   }
 
-  yield* actor().webSocketError();
-  check("error before ordered close");
+  yield* actor().alarm();
+  check("refresh before ordered close");
 
   if (plan.handoff === "close") {
     table.remove(phone.peer);
@@ -1614,8 +1088,22 @@ const driveActivation = Effect.fnUntraced(function* driveActivation(
 oracleProperty({
   id: "room-activation",
   owns: [
-    "src/rooms/actor.ts",
-    "src/rooms/seats.ts",
+    "src/rooms/actor.ts#makeActor",
+    "src/rooms/actor.ts#initialize",
+    "src/rooms/actor.ts#apply",
+    "src/rooms/actor.ts#push",
+    "src/rooms/actor.ts#socketId",
+    "src/rooms/actor.ts#isOpen",
+    "src/rooms/actor.ts#rejected",
+    "src/rooms/actor.ts#admission",
+    "src/rooms/actor.ts#first",
+    "src/rooms/actor.ts#input",
+    "src/rooms/actor.ts#answered",
+    "src/rooms/actor.ts#encode",
+    "src/rooms/actor.ts#cryptoLayer",
+    "src/rooms/actor.ts#refresh",
+    "src/rooms/actor.ts#webSocketClose",
+    // IngressFull's base initializer is a module-level mutation site.
     "src/rooms/play.ts",
     "src/rooms/broker.ts",
   ],
@@ -1625,7 +1113,7 @@ oracleProperty({
     authority:
       "README.md GameRoom; test/actor.test.ts: failed commit, queued frames, theme, restart and replay roster; core level 1 rules.",
     limits:
-      "Two peers plus replacements, no scoring, through the first campaign reset. Error alone is not terminal in Rivet; a missing subsequent close callback is outside the ordered-close protocol. No live upgrade.",
+      "Two peers plus replacements, no scoring, through the first campaign reset. No live upgrade.",
   },
   histories: {
     arbitrary: schedule,
@@ -1718,18 +1206,19 @@ oracleProperty({
       states.push("command at end");
     }
 
-    if (p.queued && steps.has("error before ordered close")) {
+    if (p.queued && steps.has("refresh before ordered close")) {
       states.push("queued");
     }
 
     return states;
   },
   model: activationModel,
-  driver: (plan, observe) =>
-    runObserved(
+  driver: async (plan, observe) => {
+    await runObserved(
       observe,
       driveActivation(plan, observe).pipe(Effect.provide(TestClock.layer()))
-    ),
+    );
+  },
   check: (_, trace, expected) => compare(actorLaw, trace, expected),
   calibrations: [
     {
@@ -1762,7 +1251,7 @@ oracleProperty({
     authority:
       "README.md GameRoom ordered socket lifetime; RFC 6455 §5.5.1 (no data frames after Close), applied at the makeActor peer boundary.",
     limits:
-      "Counts calls on the actor's peer, not raw wire frames. Rivet currently filters redundant calls on closed raw sockets. No promise about which terminal code a late sender sees.",
+      "Counts calls on the actor's peer, not raw wire frames. No promise about which terminal code a late sender sees.",
   },
   histories: {
     arbitrary: expiry,
@@ -1860,9 +1349,9 @@ oracleProperty({
 
     const states = [];
 
-    if (value.replies?.includes("grant")) {
+    if (value.replies?.includes("grant") === true) {
       states.push("reclaim");
-    } else if (value.replies?.includes("Unknown room")) {
+    } else if (value.replies?.includes("Unknown room") === true) {
       states.push("expired admission");
     } else if (value.rows === 0) {
       states.push(command ? "late input" : "expiry alarm");
@@ -1886,7 +1375,7 @@ oracleProperty({
 
       const expired = (label: string) => [
         `${label}:Expired:${revision}:-:`,
-        `${label}:close:1000`,
+        `${label}:close:1000:Expired`,
       ];
 
       const others = admission === "join" ? expired("phone") : [];
@@ -1902,7 +1391,7 @@ oracleProperty({
           {
             rows: 1,
             alarm: idleMs + delta + 60_000,
-            calls: ["host:close:4001"],
+            calls: ["host:close:4001:Replaced"],
             replies: ["grant"],
           },
         ];
@@ -1915,7 +1404,11 @@ oracleProperty({
       return command
         ? [
             normal,
-            { rows: 0, alarm: null, calls: ["host:close:4003", ...others] },
+            {
+              rows: 0,
+              alarm: null,
+              calls: ["host:close:4003:Admission denied", ...others],
+            },
           ]
         : [normal];
     }
@@ -1930,11 +1423,11 @@ oracleProperty({
         ]
       : [{ rows: 1, alarm: idleMs, calls: [] }];
   },
-  driver: ({ delta, command, admission, theme }, observe) =>
-    runObserved(
+  driver: async ({ delta, command, admission, theme }, observe) => {
+    await runObserved(
       observe,
       Effect.gen(function* expire() {
-        const { host, campaign, send, db, drain, actor, secret, admit, open } =
+        const { host, campaign, send, db, drain, actor, code, admit, open } =
           yield* fixture;
 
         if (admission === "join" && delta >= 0) {
@@ -1952,7 +1445,7 @@ oracleProperty({
         drain();
         yield* TestClock.setTime(idleMs + delta);
 
-        const replies = [];
+        const replies: (GrantData | string)[] = [];
 
         if (delta >= 0 && admission === "create") {
           yield* admit(create);
@@ -1960,8 +1453,8 @@ oracleProperty({
         } else if (delta >= 0 && admission === "resume") {
           // First request reconciles expiry. The retry sees no durable row.
           replies.push(
-            yield* actor().admit(secret, host.resume),
-            yield* actor().admit(secret, host.resume)
+            yield* actor().admit(code, host.resume),
+            yield* actor().admit(code, host.resume)
           );
         } else if (command) {
           yield* send(
@@ -1987,7 +1480,8 @@ oracleProperty({
           replies.length ? { ...terminal, replies } : terminal
         );
       }).pipe(Effect.provide(TestClock.layer()))
-    ),
+    );
+  },
   check: (_, trace, allowed) => {
     const count = differs("terminal", terminalLaw, trace.length, 1);
 
@@ -2018,7 +1512,11 @@ oracleProperty({
           value: {
             rows: 0,
             alarm: null,
-            calls: ["host:Expired:2:-:", "host:close:1000", "host:close:1000"],
+            calls: [
+              "host:Expired:2:-:",
+              "host:close:1000:Expired",
+              "host:close:1000:Expired",
+            ],
           },
         },
       ],
@@ -2026,219 +1524,162 @@ oracleProperty({
   ],
 });
 
-// Construct a durable v1 archive independently of reserve. A pending seat can
-// have a ticket, a claimed seat a socket, and a revoked seat neither. Vary the
-// two endpoints of each identity relation separately from roster membership.
-const archive = fc.record({
-  mismatched: fc.boolean(),
-  host: fc.boolean(),
-  claimed: fc.boolean(),
-  listed: fc.boolean(),
-  count: fc.integer({ min: 0, max: 9 }),
-  secret: fc.constantFrom("", "host", "phone"),
-  socket: fc.constantFrom(null, "host", "phone"),
-  ticket: fc.constantFrom(null, "host", "phone"),
-  name: fc.constantFrom("Ada", "Mass", "Maß", "ADA"),
-  other: fc.constantFrom("ada", "Bo", "Mass", "Maß"),
-  now: fc.nat(),
+// Reclaim must roll back with the new host. Expiry instead clears the room
+// and alarm atomically before workerd allows a whole-store delete.
+const cleanupLaw = "atomic room retirement";
+
+const retirements = fc.record({
+  receipts: fc.integer({ min: 0, max: 300 }),
+  reclaim: fc.boolean(),
+  rollback: fc.boolean(),
+  code: fc.constantFrom("ABCD", "ZYXW"),
 });
 
-type Archive = typeof archive extends fc.Arbitrary<infer H> ? H : never;
+type Retirement = typeof retirements extends fc.Arbitrary<infer H> ? H : never;
 
-const validArchive = {
-  mismatched: false,
-  host: true,
-  claimed: true,
-  listed: true,
-  count: 1,
-  secret: "phone",
-  socket: "phone",
-  ticket: "phone",
-  name: "Ada",
-  other: "Bo",
-} as const;
-
-const variants = {
-  restored: {},
-  hostless: { host: false },
-  ambiguous: { other: "ada" },
-  collision: { name: "Maß", other: "Mass" },
-  stolen: { secret: "host" },
-  sharedSocket: { socket: "host" },
-  sharedTicket: { ticket: "host" },
-  revoked: { secret: "", socket: null, ticket: null },
-  revokedSocket: { secret: "", ticket: null },
-  revokedTicket: { secret: "", socket: null },
-  unlisted: { listed: false },
-  wrongPlayer: { mismatched: true },
-  phantom: { claimed: false, socket: null },
-  pending: { claimed: false, listed: false, socket: null },
-  unreserved: { claimed: false, listed: false, socket: null, ticket: null },
-  premature: { claimed: false, listed: false },
-  capacity: { count: 7 },
-  overflow: { count: 8 },
-} satisfies Record<string, Partial<Archive>>;
-
-const archiveLaw = "unambiguous durable roster";
+const retirementEdges = {
+  expiry: { reclaim: false, rollback: false, receipts: 1 },
+  empty: { reclaim: true, rollback: false, receipts: 0 },
+  full: { reclaim: true, rollback: false, receipts: 128 },
+  remainder: { reclaim: true, rollback: false, receipts: 257 },
+  rollback: { reclaim: true, rollback: true, receipts: 129 },
+  interrupted: { reclaim: false, rollback: true, receipts: 2 },
+};
 
 oracleProperty({
-  id: "room-archive",
-  owns: ["src/rooms/seats.ts"],
+  id: "room-retirement",
+  owns: ["src/rooms/actor.ts#makeActor", "src/rooms/actor.ts#clearReceipts"],
   law: {
     statement:
-      "For every v1 archive only unique, consistent seat rights with a host and the exact claimed roster are restorable.",
+      "Only a live room can upgrade. On expiry remove the room and alarm atomically before deleting all storage. Reclaim instead clears receipt pages with the new host, so a rollback preserves every old row.",
     authority:
-      "test/actor.test.ts: frozen v1 host, inconsistent seats, ambiguous rooms; test/rooms.test.ts: Unicode case folding and saved reservations.",
+      "README.md GameRoom; test/actor.test.ts rollback and expiry; Cloudflare Durable Object storage transaction API.",
     limits:
-      "Valid scalar fields and a lobby archive. Transient hostless states are never restoration candidates.",
+      "One claimed host, up to 300 prior receipts. Storage operations at the DO boundary, not SQLite itself.",
   },
   histories: {
-    arbitrary: archive,
+    arbitrary: retirements,
+    runs: 25,
     fixedSeeds: [42],
-    runs: 100,
-    states: Object.keys(variants),
-    measured: ["two rights"],
-    constructed: Object.entries(variants).map(([name, patch]) => ({
+    states: Object.keys(retirementEdges),
+    constructed: Object.entries(retirementEdges).map(([name, patch]) => ({
       name,
       enters: [name],
-      build: (p: Archive): Archive => ({ ...p, ...validArchive, ...patch }),
+      build: (base: Retirement) => ({ ...base, ...patch }),
     })),
   },
   reached: (p, trace) => {
-    if (trace[0]?.checkpoint !== "restore") {
+    const value = trace[0]?.value;
+
+    if (
+      !Schema.is(
+        Schema.Struct({
+          cleanup: Schema.Array(Schema.String),
+          failed: Schema.Boolean,
+        })
+      )(value)
+    ) {
       return [];
     }
 
-    const restored = trace[0].value !== null;
-    const revoked = p.secret === "";
+    const listed = value.cleanup.some((entry) => entry.includes(":list:"));
 
-    const conditions = {
-      restored,
-      hostless: !p.host,
-      ambiguous: p.count > 0 && p.name.toLowerCase() === p.other.toLowerCase(),
-      collision:
-        restored &&
-        p.count > 0 &&
-        p.name.toUpperCase() === p.other.toUpperCase(),
-      stolen: p.host && p.secret === "host",
-      sharedSocket: p.host && p.socket === "host",
-      sharedTicket: p.host && p.ticket === "host",
-      revoked: restored && revoked,
-      revokedSocket: revoked && p.socket !== null,
-      revokedTicket: revoked && p.ticket !== null,
-      unlisted: p.claimed && !p.listed,
-      wrongPlayer: p.listed && p.mismatched,
-      phantom: !p.claimed && p.listed,
-      pending: restored && !p.claimed,
-      unreserved: !p.claimed && !p.ticket,
-      premature: !p.claimed && p.socket !== null,
-      capacity: restored && p.count === 7,
-      overflow: p.host && p.count > 7,
-      "two rights": [p.socket, p.ticket].every(Boolean),
+    if (value.failed) {
+      return [listed ? "rollback" : "interrupted"];
+    }
+
+    if (!listed) {
+      return value.cleanup.includes("outside:deleteAll") ? ["expiry"] : [];
+    }
+
+    if (p.receipts === 0) {
+      return ["empty"];
+    }
+
+    return p.receipts % 128 === 0 ? ["full"] : ["remainder"];
+  },
+  model: ({ code, reclaim, rollback, receipts }) => {
+    const cleanup: string[] = [];
+
+    if (reclaim) {
+      // Exactly full pages need a final read to establish exhaustion.
+      const pages = Math.floor(receipts / 128) + 1;
+
+      for (let page = 0; page < pages; page += 1) {
+        const count = page === pages - 1 ? receipts % 128 : 128;
+        cleanup.push(`transaction:list:receipt/:${count}`);
+
+        if (count > 0) {
+          cleanup.push(`transaction:delete:${count}`);
+        }
+      }
+    } else {
+      cleanup.push("transaction:deleteAlarm", "transaction:delete:room");
+
+      if (!rollback) {
+        cleanup.push("outside:deleteAll");
+      }
+    }
+
+    const replaced = reclaim && !rollback;
+    const alarm = replaced ? idleMs + 60_000 : null;
+
+    return {
+      cleanup,
+      failed: rollback,
+      rows: rollback ? receipts + 1 : Number(reclaim),
+      eligible: [false, true, false, replaced],
+      grant: replaced ? code : null,
+      alarm: rollback ? idleMs : alarm,
     };
+  },
+  driver: async ({ code, reclaim, rollback, receipts }, observe) => {
+    await runObserved(
+      observe,
+      Effect.gen(function* retirement() {
+        const { db, actor, open } = yield* uncreated;
+        const eligible = [yield* actor().canUpgrade];
+        yield* open("host", create);
+        eligible.push(yield* actor().canUpgrade);
+        db.seedReceipts(receipts);
+        yield* TestClock.setTime(idleMs);
+        eligible.push(yield* actor().canUpgrade);
 
-    return Object.entries(conditions).flatMap(([name, entered]) =>
-      entered ? [name] : []
+        if (rollback) {
+          db.fail();
+        }
+
+        const exit = yield* Effect.exit(
+          reclaim ? actor().admit(code, create) : actor().alarm()
+        );
+
+        eligible.push(yield* actor().canUpgrade);
+        observe("retired", {
+          cleanup: db.cleanup,
+          failed: Exit.isFailure(exit),
+          rows: db.size(),
+          eligible,
+          grant:
+            Exit.isSuccess(exit) && Schema.is(Grant)(exit.value)
+              ? exit.value.code
+              : null,
+          alarm: db.wake(),
+        });
+      }).pipe(Effect.provide(TestClock.layer()))
     );
   },
-  model: (p) => {
-    const unique =
-      p.count === 0 || p.name.toLowerCase() !== p.other.toLowerCase();
-
-    const host =
-      p.host &&
-      p.secret !== "host" &&
-      p.ticket !== "host" &&
-      p.socket !== "host";
-
-    const eligible = p.secret !== "" || (!p.ticket && !p.socket);
-    const reserved = p.claimed || Boolean(p.ticket && !p.socket);
-
-    const restorable =
-      host &&
-      unique &&
-      p.count <= 7 &&
-      p.listed === p.claimed &&
-      !(p.listed && p.mismatched) &&
-      eligible &&
-      reserved;
-
-    return restorable ? { version: 1, attempts: 1 } : null;
-  },
-  driver: async (p, observe) => {
-    const base = { claimed: true, window: p.now, count: 0 };
-    const ticket = (digest: string) => ({ digest, until: p.now + 60_000 });
-
-    const host = {
-      ...base,
-      player: null,
-      credential: "host",
-      socket: "host",
-      ticket: ticket("host"),
-    };
-
-    const phone = {
-      ...base,
-      player: p.name,
-      credential: p.secret,
-      socket: p.socket,
-      ticket: p.ticket ? ticket(p.ticket) : null,
-      claimed: p.claimed,
-    };
-
-    const others = Array.from({ length: p.count }, (_, i) => ({
-      ...base,
-      claimed: false,
-      player: i === 0 ? p.other : `P${i}`,
-      credential: `key${i}`,
-      ticket: ticket(`t${i}`),
-      socket: null,
-    }));
-
-    const players = p.listed
-      ? [
-          {
-            name: p.mismatched ? "Zoe" : p.name,
-            online: Boolean(p.socket),
-            points: 0,
-            finds: 0,
-          },
-        ]
-      : [];
-
-    const snapshot = {
-      version: 1,
-      game: { phase: "Lobby", campaign: "saved", players, total: 0 },
-      revision: 1,
-      seats: p.host ? [host, phone, ...others] : [phone, ...others],
-      expires: p.now + idleMs,
-      window: p.now,
-      attempts: 1,
-    };
-
-    try {
-      const { Room } = await Effect.runPromise(loadSeats);
-      observe(
-        "restore",
-        Schema.decodeUnknownOption(Room)(snapshot).pipe(
-          Option.map(({ version, attempts }) => ({ version, attempts })),
-          Option.getOrNull
-        )
-      );
-    } catch (error) {
-      observe("failed operation", String(error));
-    }
-  },
   check: (_, trace, expected) =>
-    differs("restore", archiveLaw, trace[0]?.value, expected) ?? pass,
+    differs("retired", cleanupLaw, trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
-      name: "accept a shared key",
-      law: archiveLaw,
-      history: { constructed: "stolen" },
-      corrupt: () => [
-        { checkpoint: "restore", value: { version: 1, attempts: 1 } },
-      ],
+      name: "delete receipts before rollback",
+      law: cleanupLaw,
+      history: { constructed: "rollback" },
+      corrupt: (trace) =>
+        trace.map(({ checkpoint, value }) => ({
+          checkpoint,
+          value: Predicate.isObject(value) ? { ...value, rows: 1 } : value,
+        })),
     },
   ],
 });
@@ -2251,10 +1692,12 @@ const faults = [
   "malformed admission",
   "stale command",
   "playing",
-  "secret",
+  "invalid code",
   "unknown",
   "version",
   "binary",
+  "array buffer",
+  "closing sender",
   "oversize",
   "exact size",
   "malformed",
@@ -2262,6 +1705,7 @@ const faults = [
   "leave",
   "queued leave",
   "registry leave",
+  "stale leave",
 ] as const;
 
 const ingressLaw = "isolated refusal";
@@ -2276,16 +1720,12 @@ type Frame = typeof ingress extends fc.Arbitrary<infer H> ? H : never;
 
 oracleProperty({
   id: "room-ingress",
-  owns: [
-    "src/rooms/actor.ts#makeActor",
-    "src/rooms/play.ts#play",
-    "src/rooms/seats.ts",
-  ],
+  owns: ["src/rooms/actor.ts#makeActor", "src/rooms/play.ts#play"],
   law: {
     statement:
       "For every refused admission or malformed frame only the requester is denied. Excess new commands close with 1013, and lobby Leave releases the name.",
     authority:
-      "test/actor.test.ts malformed command frames, lobby Leave and throttle; README.md GameRoom admission proof.",
+      "test/actor.test.ts malformed command frames, lobby Leave and throttle; README.md GameRoom admission.",
     limits:
       "One phone and one host. Invalid envelopes, stale credentials and quota at a single clock instant; no network upgrade or byte fragmentation.",
   },
@@ -2316,20 +1756,23 @@ oracleProperty({
     const outcomes = {
       "empty credential": "Invalid input",
       "reserved code": "Invalid input",
-      "malformed admission": "waiting:close:4003",
-      "stale command": "phone:close:4003",
-      playing: "pending:close:4003",
-      secret: "Unauthorized",
+      "malformed admission": "waiting:close:4003:Invalid ticket",
+      "stale command": "phone:close:4003:Admission denied",
+      playing: "pending:close:4003:Admission denied",
+      "invalid code": "Invalid input",
       unknown: "Expired",
-      version: "phone:close:1008",
-      binary: "phone:close:1009",
-      oversize: "phone:close:1009",
-      "exact size": "phone:close:1008",
-      malformed: "phone:close:1008",
-      burst: "phone:close:1013",
-      leave: "phone:close:4001",
+      version: "phone:close:1008:Invalid command",
+      "closing sender": "host:Lobby:3:-:",
+      "array buffer": "phone:close:1009:Expected a short text frame",
+      binary: "phone:close:1009:Expected a short text frame",
+      oversize: "phone:close:1009:Expected a short text frame",
+      "exact size": "phone:close:1008:Invalid command",
+      malformed: "phone:close:1008:Invalid command",
+      burst: "phone:close:1013:Too many commands",
+      leave: "phone:close:4001:Replaced",
       "queued leave": "phone:left:Left:3",
       "registry leave": "phone:left:Left:3",
+      "stale leave": "phone:left:Round closed:2",
     };
 
     if (!value.calls.includes(outcomes[p.fault])) {
@@ -2349,83 +1792,102 @@ oracleProperty({
       calls: [],
     };
 
-    switch (p.fault) {
-      case "reserved code":
-      case "empty credential": {
-        return { ...baseline, calls: ["Invalid input"] };
-      }
-
-      case "malformed admission": {
-        return { ...baseline, calls: ["waiting:close:4003"] };
-      }
-
-      case "stale command": {
-        return { ...baseline, calls: ["phone:close:4003"] };
-      }
-
-      case "playing": {
-        return {
-          ...baseline,
-          revision: 3,
-          rows: 2,
-          alarm: 3000,
-          calls: [
-            "pending:close:4003",
-            "Already playing",
-            "Already playing",
-            "detached",
-          ],
-        };
-      }
-
-      case "secret": {
-        return { ...baseline, calls: ["Unauthorized"] };
-      }
-
-      case "unknown": {
-        return { ...baseline, calls: ["Expired"] };
-      }
-
-      case "burst": {
-        const calls = Array.from(
-          { length: 12 },
-          (_, i) => `phone:${i}:${i < 10 ? "Wrong role" : "Slow down"}:2`
-        );
-
-        return { ...baseline, rows: 13, calls: [...calls, "phone:close:1013"] };
-      }
-
-      case "registry leave":
-      case "queued leave":
-      case "leave": {
-        const terminal = p.fault === "leave" ? ["phone:close:4001"] : [];
-
-        return {
-          ...baseline,
-          rows: 2,
-          players: [],
-          revision: 3,
-          calls: [
+    const leaveResult = (withClose: boolean) => ({
+      ...baseline,
+      rows: 2,
+      players: [],
+      revision: 3,
+      calls: withClose
+        ? [
             "phone:left:Left:3",
             "host:Lobby:3:-:",
-            ...terminal,
+            "phone:close:4001:Replaced",
             "Expired",
-          ],
-        };
-      }
+          ]
+        : ["phone:left:Left:3", "host:Lobby:3:-:", "Expired"],
+    });
 
-      case "binary":
-      case "oversize": {
-        return { ...baseline, calls: ["phone:close:1009"] };
-      }
+    const expected = {
+      "reserved code": () => ({ ...baseline, calls: ["Invalid input"] }),
+      "empty credential": () => ({ ...baseline, calls: ["Invalid input"] }),
+      "invalid code": () => ({ ...baseline, calls: ["Invalid input"] }),
+      "malformed admission": () => ({
+        ...baseline,
+        calls: ["waiting:close:4003:Invalid ticket"],
+      }),
+      "stale command": () => ({
+        ...baseline,
+        calls: ["phone:close:4003:Admission denied"],
+      }),
+      playing: () => ({
+        ...baseline,
+        revision: 3,
+        rows: 2,
+        alarm: 3000,
+        calls: [
+          "pending:close:4003:Admission denied",
+          "Already playing",
+          "Already playing",
+          "detached",
+        ],
+      }),
+      unknown: () => ({ ...baseline, calls: ["Expired"] }),
+      burst: () => ({
+        ...baseline,
+        rows: 13,
+        calls: [
+          ...Array.from(
+            { length: 12 },
+            (_, i) => `phone:${i}:${i < 10 ? "Wrong role" : "Slow down"}:2`
+          ),
+          "phone:close:1013:Too many commands",
+        ],
+      }),
+      "stale leave": () => ({
+        ...baseline,
+        rows: 2,
+        calls: ["phone:left:Round closed:2"],
+      }),
+      "registry leave": () => leaveResult(false),
+      "queued leave": () => leaveResult(false),
+      leave: () => leaveResult(true),
+      "closing sender": () => ({
+        ...baseline,
+        revision: 3,
+        players: [],
+        rows: 2,
+        calls: ["host:Lobby:3:-:"],
+      }),
+      "array buffer": () => ({
+        ...baseline,
+        calls: ["phone:close:1009:Expected a short text frame"],
+      }),
+      binary: () => ({
+        ...baseline,
+        calls: ["phone:close:1009:Expected a short text frame"],
+      }),
+      oversize: () => ({
+        ...baseline,
+        calls: ["phone:close:1009:Expected a short text frame"],
+      }),
+      "exact size": () => ({
+        ...baseline,
+        calls: ["phone:close:1008:Invalid command"],
+      }),
+      malformed: () => ({
+        ...baseline,
+        calls: ["phone:close:1008:Invalid command"],
+      }),
+      version: () => ({
+        ...baseline,
+        calls: ["phone:close:1008:Invalid command"],
+      }),
+    };
 
-      default: {
-        return { ...baseline, calls: ["phone:close:1008"] };
-      }
-    }
+    return expected[p.fault]();
   },
-  driver: (p, observe) =>
-    runObserved(
+  driver: async (p, observe) => {
+    await runObserved(
       observe,
       Effect.gen(function* handleFrame() {
         const table = yield* fixture;
@@ -2437,13 +1899,16 @@ oracleProperty({
           send,
           drain,
           campaign,
-          secret,
+          code,
           waiting,
           boot,
           host,
           admit,
           connect,
         } = table;
+
+        // An activation can see a different registry at the first callback than at boot.
+        const bound = p.fault === "registry leave" ? yield* boot() : actor();
 
         const phone = yield* open(
           "phone",
@@ -2457,163 +1922,163 @@ oracleProperty({
           replies.push(Schema.is(Schema.String)(value) ? value : "grant");
         };
 
-        switch (p.fault) {
-          case "empty credential": {
-            remember(
-              yield* actor().admit(secret, { ...phone.resume, credential: "" })
-            );
-            break;
-          }
+        const rawFrame = (payload: string | ArrayBuffer | Uint8Array) =>
+          actor().webSocketMessage(phone.peer, payload);
 
-          case "reserved code": {
-            const reserved = yield* boot("PING");
-            remember(yield* reserved.admit(secret, phone.resume));
-            break;
-          }
-
-          case "malformed admission": {
-            const peer = waiting("waiting");
-            yield* actor().webSocketError();
-            yield* actor().webSocketMessage(peer, "{");
-            yield* actor().webSocketClose(peer);
-            break;
-          }
-
-          case "stale command": {
-            yield* open("replacement", phone.resume);
-            drain();
-            yield* send(
-              phone.peer,
-              Command.cases.Leave.make({ campaign, id: "late" })
-            );
-            break;
-          }
-
-          case "playing": {
-            const join = Admission.cases.Join.make({ name: `Guest${p.extra}` });
-            const pendingGrant = yield* admit(join);
-            yield* send(
-              host.peer,
-              Command.cases.StartCampaign.make({ campaign, id: "start" })
-            );
-            drain();
-            remember(yield* actor().admit(secret, join));
-            remember(
-              yield* actor().admit(
-                secret,
-                Admission.cases.Resume.make({
-                  credential: pendingGrant.credential,
-                })
-              )
-            );
-            const rejected = yield* connect("pending", pendingGrant);
-            replies.push(
-              rejected.deserializeAttachment() === null
-                ? "detached"
-                : "attached"
-            );
-            break;
-          }
-
-          case "secret": {
-            remember(yield* actor().admit("foreign", phone.resume));
-            break;
-          }
-
-          case "unknown": {
-            remember(
-              yield* actor().admit(
-                secret,
-                Admission.cases.Resume.make({ credential: `missing${p.extra}` })
-              )
-            );
-            break;
-          }
-
-          case "burst": {
-            for (let i = 0; i < 13; i += 1) {
+        const actions = {
+          "empty credential": () =>
+            actor()
+              .admit(code, { ...phone.resume, credential: "" })
+              .pipe(Effect.map(remember)),
+          "reserved code": () =>
+            actor().admit("PING", phone.resume).pipe(Effect.map(remember)),
+          "malformed admission": () =>
+            Effect.gen(function* malformedAdmission() {
+              const peer = waiting("waiting");
+              yield* actor().webSocketError(peer);
+              yield* actor().webSocketMessage(peer, "{");
+              yield* actor().webSocketClose(peer);
+            }),
+          "stale command": () =>
+            Effect.gen(function* staleCommand() {
+              yield* open("replacement", phone.resume);
+              drain();
               yield* send(
                 phone.peer,
-                Command.cases.SetTheme.make({
-                  campaign,
-                  id: String(i),
-                  theme: "40",
-                })
+                Command.cases.Leave.make({ campaign, id: "late" })
               );
-            }
+            }),
+          playing: () =>
+            Effect.gen(function* playingFault() {
+              const join = Admission.cases.Join.make({
+                name: `Guest${p.extra}`,
+              });
 
-            break;
-          }
-
-          case "registry leave": {
-            // Bind handlers to the existing registry without their local cache.
-            // The host is still listed; the queued sender is no longer listed.
-            const bound = yield* boot();
-            table.remove(phone.peer);
-            const leave = Command.cases.Leave.make({ campaign, id: "left" });
-            yield* bound.webSocketMessage(
-              phone.peer,
-              yield* Schema.encodeEffect(commandJson)(leave)
-            );
-            remember(yield* bound.admit(secret, phone.resume));
-            break;
-          }
-
-          case "queued leave": {
-            // Registry removal precedes queued frames. An intervening refresh
-            // cannot treat the later Close as if it preceded the Leave.
-            table.remove(phone.peer);
-            const entered = yield* Deferred.make<true>();
-            const release = yield* Deferred.make<true>();
-            db.pause(
-              Deferred.succeed(entered, true).pipe(
-                Effect.andThen(Deferred.await(release)),
-                Effect.asVoid
+              const pendingGrant = yield* admit(join);
+              yield* send(
+                host.peer,
+                Command.cases.StartCampaign.make({ campaign, id: "start" })
+              );
+              drain();
+              remember(yield* actor().admit(code, join));
+              remember(
+                yield* actor().admit(
+                  code,
+                  Admission.cases.Resume.make({
+                    credential: pendingGrant.credential,
+                  })
+                )
+              );
+              const rejected = yield* connect("pending", pendingGrant);
+              replies.push(
+                rejected.deserializeAttachment() === null
+                  ? "detached"
+                  : "attached"
+              );
+            }),
+          "invalid code": () =>
+            actor().admit("foreign", phone.resume).pipe(Effect.map(remember)),
+          unknown: () =>
+            actor()
+              .admit(
+                code,
+                Admission.cases.Resume.make({ credential: `missing${p.extra}` })
               )
-            );
-            const enqueue = Effect.forkChild({ startImmediately: true });
-            const alarm = yield* enqueue(actor().alarm());
-            yield* Effect.raceFirst(Deferred.await(entered), Fiber.join(alarm));
-            const refresh = yield* enqueue(actor().webSocketError());
+              .pipe(Effect.map(remember)),
+          burst: () =>
+            Effect.gen(function* burstFault() {
+              for (let i = 0; i < 13; i += 1) {
+                yield* send(
+                  phone.peer,
+                  Command.cases.SetTheme.make({
+                    campaign,
+                    id: String(i),
+                    theme: "40",
+                  })
+                );
+              }
+            }),
+          "stale leave": () =>
+            send(
+              phone.peer,
+              Command.cases.Leave.make({ campaign: "old", id: "left" })
+            ),
+          "registry leave": () =>
+            Effect.gen(function* registryLeave() {
+              // The phone appeared after boot and drops out before its queued Leave.
+              yield* bound.alarm();
+              table.remove(phone.peer);
+              const leave = Command.cases.Leave.make({ campaign, id: "left" });
+              yield* bound.webSocketMessage(
+                phone.peer,
+                yield* Schema.encodeEffect(commandJson)(leave)
+              );
+              remember(yield* bound.admit(code, phone.resume));
+            }),
+          "queued leave": () =>
+            Effect.gen(function* queuedLeave() {
+              // Registry removal precedes queued frames. An intervening refresh
+              // cannot treat the later Close as if it preceded the Leave.
+              table.remove(phone.peer);
+              const entered = yield* Deferred.make<true>();
+              const release = yield* Deferred.make<true>();
+              db.pause(
+                Deferred.succeed(entered, true).pipe(
+                  Effect.andThen(Deferred.await(release)),
+                  Effect.asVoid
+                )
+              );
+              const enqueue = Effect.forkChild({ startImmediately: true });
+              const alarm = yield* enqueue(actor().alarm());
+              yield* Effect.raceFirst(
+                Deferred.await(entered),
+                Fiber.join(alarm)
+              );
+              const refresh = yield* enqueue(actor().alarm());
 
-            const leave = yield* enqueue(
-              send(
+              const leave = yield* enqueue(
+                send(
+                  phone.peer,
+                  Command.cases.Leave.make({ campaign, id: "left" })
+                )
+              );
+
+              const close = yield* enqueue(actor().webSocketClose(phone.peer));
+              yield* Deferred.succeed(release, true);
+              yield* Fiber.joinAll([alarm, refresh, leave, close]);
+              remember(yield* actor().admit(code, phone.resume));
+            }),
+          "closing sender": () =>
+            Effect.gen(function* closingSender() {
+              phone.peer.setReadyState(2);
+              yield* send(
                 phone.peer,
                 Command.cases.Leave.make({ campaign, id: "left" })
-              )
-            );
-
-            const close = yield* enqueue(actor().webSocketClose(phone.peer));
-            yield* Deferred.succeed(release, true);
-            yield* Fiber.joinAll([alarm, refresh, leave, close]);
-            remember(yield* actor().admit(secret, phone.resume));
-            break;
-          }
-
-          case "leave": {
-            yield* send(
-              phone.peer,
-              Command.cases.Leave.make({ campaign, id: "left" })
-            );
-            remember(yield* actor().admit(secret, phone.resume));
-            break;
-          }
-
-          default: {
-            const frames = {
-              version: JSON.stringify({
+              );
+            }),
+          leave: () =>
+            Effect.gen(function* leaveFault() {
+              yield* send(
+                phone.peer,
+                Command.cases.Leave.make({ campaign, id: "left" })
+              );
+              remember(yield* actor().admit(code, phone.resume));
+            }),
+          version: () =>
+            rawFrame(
+              JSON.stringify({
                 ...Command.cases.Leave.make({ campaign, id: "wrong" }),
                 version: 2 + p.extra,
-              }),
-              "exact size": "{".padEnd(1024),
-              malformed: "{",
-              binary: new Uint8Array([p.extra]),
-              oversize: " ".repeat(1025 + p.extra),
-            };
+              })
+            ),
+          "exact size": () => rawFrame("{".padEnd(1024)),
+          malformed: () => rawFrame("{"),
+          binary: () => rawFrame(new Uint8Array([p.extra])),
+          "array buffer": () => rawFrame(new Uint8Array([p.extra]).buffer),
+          oversize: () => rawFrame(" ".repeat(1025 + p.extra)),
+        };
 
-            yield* actor().webSocketMessage(phone.peer, frames[p.fault]);
-          }
-        }
+        yield* actions[p.fault]();
 
         const { revision, game } = db.room();
         observe("ingress", {
@@ -2624,14 +2089,15 @@ oracleProperty({
           calls: [...drain(), ...replies],
         });
       }).pipe(Effect.provide(TestClock.layer()))
-    ),
+    );
+  },
   check: (_, trace, expected) =>
     differs("ingress", ingressLaw, trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
-      name: "allow a foreign broker",
+      name: "accept a malformed room code",
       law: ingressLaw,
-      history: { constructed: "secret" },
+      history: { constructed: "invalid code" },
       corrupt: (_, p) => [
         {
           checkpoint: "ingress",
@@ -2644,325 +2110,6 @@ oracleProperty({
           },
         },
       ],
-    },
-  ],
-});
-
-// The handshake has one terminal decision. A ticket sent after timeout is
-// still valid for a different socket, but cannot resurrect the closed one.
-const handshakes = [
-  "idle",
-  "late",
-  "admit",
-  "malformed",
-  "disconnect",
-  "command",
-  "overlap",
-  "rejected ticket",
-  "pipeline",
-  "queued malformed",
-  "queued after rejection",
-  "interrupted delivery",
-  "interrupted transaction",
-] as const;
-
-const handshakeLaw = "one admission deadline";
-
-const isDeadline = Schema.is(
-  Schema.Struct({
-    done: Schema.Literal(true),
-    blocked: Schema.Boolean,
-    attached: Schema.Boolean,
-    cancelled: Schema.Boolean,
-    frames: Schema.Int,
-    receipts: Schema.Array(Schema.Unknown),
-    closes: Schema.Array(Schema.Array(Schema.Unknown)),
-  })
-);
-
-oracleProperty({
-  id: "room-upgrade",
-  owns: ["src/rooms/actor.ts#actor"],
-  law: {
-    statement:
-      "For every upgraded socket, committed admission retires the five-second deadline even on interruption and preserves queued frames; close also retires it; an idle socket closes once with 4003 and cannot claim a ticket later.",
-    authority:
-      "test/actor.upgrade.test.ts: five-second deadline, cancellation and no attachment on a closed socket.",
-    limits:
-      "One actor, one upgrade; ordered callbacks at 4999 and 5000 ms. No transport stack, frame fragmentation or choice of winner for simultaneous completion.",
-  },
-  histories: { enumerated: handshakes, states: handshakes },
-  reached: (handshake, trace) => {
-    const value = trace[0]?.value;
-
-    if (!isDeadline(value)) {
-      return [];
-    }
-
-    const [code, reason] = value.closes[0] ?? [];
-    const timedOut = reason === "Admission timeout";
-    const denied = reason === "Admission denied";
-    const accepted = value.attached && value.cancelled;
-    const receipt = accepted && value.receipts.length > 0;
-
-    const reached = {
-      idle: timedOut,
-      late: timedOut && !value.attached,
-      admit: accepted && value.frames > 0,
-      malformed: code === 4003 && reason === undefined,
-      disconnect: value.cancelled && !value.attached && !code,
-      command: receipt,
-      overlap: value.blocked && (value.attached || timedOut),
-      "rejected ticket": denied,
-      pipeline: value.blocked && receipt,
-      "queued malformed": value.blocked && code === 1008,
-      "queued after rejection": value.blocked && denied,
-      "interrupted delivery": value.blocked && accepted && value.frames === 0,
-      "interrupted transaction": value.blocked && timedOut,
-    };
-
-    return reached[handshake] ? [handshake] : [];
-  },
-  model: (handshake) => {
-    const attached = [
-      "admit",
-      "command",
-      "overlap",
-      "pipeline",
-      "queued malformed",
-      "interrupted delivery",
-    ].includes(handshake);
-
-    const waiting = ["idle", "late", "interrupted transaction"].includes(
-      handshake
-    );
-
-    const denied = {
-      malformed: [[4003, undefined]],
-      "rejected ticket": [[4003, "Admission denied"]],
-      "queued after rejection": [[4003, "Admission denied"]],
-      "queued malformed": [[1008, undefined]],
-    };
-
-    const rejected =
-      handshake === "malformed" ||
-      handshake === "rejected ticket" ||
-      handshake === "queued after rejection" ||
-      handshake === "queued malformed"
-        ? denied[handshake]
-        : [];
-
-    const result = {
-      statuses: [404, 404, 404, 101],
-      blocked: [
-        "overlap",
-        "pipeline",
-        "queued malformed",
-        "queued after rejection",
-        "interrupted delivery",
-        "interrupted transaction",
-      ].includes(handshake),
-      early: rejected,
-      cancelled: !waiting && handshake !== "overlap",
-      closes: waiting ? [[4003, "Admission timeout"]] : rejected,
-      done: true,
-      attached,
-      claimed: attached,
-      receipts:
-        handshake === "command" || handshake === "pipeline"
-          ? [["after-admit", "OK", 2]]
-          : [],
-      // A host theme change sends both its private receipt and the updated board.
-      frames:
-        Number(attached && handshake !== "interrupted delivery") +
-        2 * Number(handshake === "command" || handshake === "pipeline"),
-    };
-
-    // A transaction straddling 5s may commit or lose to timeout, never both.
-    return handshake === "overlap"
-      ? [
-          result,
-          {
-            ...result,
-            closes: [[4003, "Admission timeout"]],
-            attached: false,
-            claimed: false,
-            frames: 0,
-          },
-        ]
-      : [result];
-  },
-  driver: (handshake, observe) =>
-    runObserved(
-      observe,
-      Effect.gen(function* upgrade() {
-        const { actor } = yield* loadActor;
-        const room = yield* upgradeFixture(actor);
-
-        const statuses = [
-          (yield* room.fetch("/other")).status,
-          (yield* room.fetch("/socket", "")).status,
-          (yield* room.fetch("/socket", "h2c")).status,
-          (yield* room.fetch()).status,
-        ];
-
-        yield* TestClock.adjust(4999);
-
-        if (handshake === "admit" || handshake === "command") {
-          yield* room.send();
-        }
-
-        const themeFrame = Effect.gen(function* themeFrame() {
-          const { campaign } = room.room().game;
-
-          const command = Command.cases.SetTheme.make({
-            campaign,
-            id: "after-admit",
-            theme: "01",
-          });
-
-          return yield* Schema.encodeEffect(commandJson)(command);
-        });
-
-        if (handshake === "command") {
-          yield* room.send(yield* themeFrame);
-          yield* room.close();
-        }
-
-        const badTicket = yield* Schema.encodeEffect(admitJson)(
-          Admit.make({ ticket: "missing" })
-        );
-
-        const entered = yield* Deferred.make<true>();
-        const release = yield* Deferred.make<true>();
-        let first;
-
-        if (
-          [
-            "overlap",
-            "pipeline",
-            "queued malformed",
-            "queued after rejection",
-            "interrupted delivery",
-            "interrupted transaction",
-          ].includes(handshake)
-        ) {
-          const pause =
-            handshake === "interrupted delivery"
-              ? room.pauseDelivery
-              : room.pause;
-
-          pause(
-            Deferred.succeed(entered, true).pipe(
-              Effect.andThen(Deferred.await(release)),
-              Effect.asVoid
-            )
-          );
-          const refused = handshake === "queued after rejection";
-
-          const admission = yield* Effect.forkChild(
-            room.send(refused ? badTicket : undefined)
-          );
-
-          yield* Effect.raceFirst(
-            Deferred.await(entered),
-            Fiber.join(admission)
-          );
-
-          if (handshake === "overlap") {
-            first = admission;
-          } else if (
-            refused ||
-            handshake === "pipeline" ||
-            handshake === "queued malformed"
-          ) {
-            const frame = handshake === "pipeline" ? yield* themeFrame : "{";
-
-            const queued = yield* Effect.forkChild(
-              room.send(refused ? undefined : frame),
-              {
-                startImmediately: true,
-              }
-            );
-
-            yield* Deferred.succeed(release, true);
-            yield* Fiber.joinAll([admission, queued]);
-          } else {
-            yield* Fiber.interrupt(admission);
-          }
-        }
-
-        if (handshake === "rejected ticket") {
-          yield* room.send(badTicket);
-          yield* room.send();
-        }
-
-        if (handshake === "malformed") {
-          yield* room.send("{");
-        }
-
-        if (handshake === "disconnect") {
-          yield* room.close();
-        }
-
-        yield* TestClock.adjust(0);
-        const early = [...room.closes];
-        const cancelled = yield* Deferred.isDone(room.finished);
-        yield* TestClock.adjust(1);
-
-        if (first) {
-          yield* Deferred.succeed(release, true);
-          yield* Fiber.join(first);
-          yield* TestClock.adjust(0);
-        }
-
-        if (handshake === "late") {
-          yield* room.send();
-        }
-
-        observe("deadline", {
-          statuses,
-          blocked: yield* Deferred.isDone(entered),
-          early,
-          cancelled,
-          closes: room.closes,
-          done: yield* Deferred.isDone(room.finished),
-          attached: room.attached(),
-          claimed: room.room().seats[0]?.claimed,
-          frames: room.frames.length,
-          receipts: room.frames.flatMap((raw) => {
-            const message = Schema.decodeUnknownSync(messageJson)(raw);
-
-            return Message.guards.CommandResult(message)
-              ? [[message.id, message.outcome, message.revision]]
-              : [];
-          }),
-        });
-      }).pipe(Effect.provide(TestClock.layer()))
-    ),
-  check: (_, trace, allowed) => {
-    const observed = trace[0]?.value;
-
-    if (
-      allowed.some(
-        (value) => !differs("deadline", handshakeLaw, observed, value)
-      )
-    ) {
-      return pass;
-    }
-
-    return differs("deadline", handshakeLaw, observed, allowed[0]) ?? pass;
-  },
-  calibrations: [
-    {
-      name: "ignore a missed deadline",
-      history: { enumerated: 0 },
-      law: handshakeLaw,
-      corrupt: (trace) =>
-        trace.map(({ checkpoint, value }) => ({
-          checkpoint,
-          value: Predicate.isObject(value) ? { ...value, closes: [] } : value,
-        })),
     },
   ],
 });

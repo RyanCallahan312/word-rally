@@ -27,7 +27,8 @@ const Seat = Schema.Struct({
 
 export type Member = typeof Seat.Type;
 
-const unique = <A>(ids: readonly A[]) => Arr.dedupe(ids).length === ids.length;
+const unique = (ids: readonly unknown[]) =>
+  Arr.dedupe(ids).length === ids.length;
 
 // Invariant: A departed player keeps their standing but no longer has admission rights.
 const Seats = Schema.Array(Seat).check(
@@ -104,9 +105,14 @@ export const reconcile: (
           seat.ticket && DateTime.isGreaterThanOrEqualTo(now, seat.ticket.until)
             ? null
             : seat.ticket,
-        socket: seat.socket && live.includes(seat.socket) ? seat.socket : null,
+        socket:
+          seat.socket !== null &&
+          seat.socket !== "" &&
+          live.includes(seat.socket)
+            ? seat.socket
+            : null,
       }))
-      .filter((seat) => seat.claimed || seat.ticket);
+      .filter((seat) => seat.claimed || seat.ticket !== null);
 
     if (
       DateTime.isGreaterThanOrEqualTo(now, room.expires) ||
@@ -151,6 +157,8 @@ const canJoin = (room: RoomData, name: string): FailureData | undefined => {
   if (room.seats.length >= 9) {
     return "Room full";
   }
+
+  return undefined;
 };
 
 const canAttach = (room: RoomData, seat: Member) =>
@@ -237,11 +245,11 @@ export const attach = (
   digest: string,
   socket: string,
   now: DateTime.Utc
-) => {
+): RoomData | undefined => {
   const seat = room.seats.find((s) => s.ticket?.digest === digest);
 
   if (!seat || !canAttach(room, seat)) {
-    return;
+    return undefined;
   }
 
   const seats = room.seats.map((s) =>
@@ -301,7 +309,9 @@ export const depart = (room: RoomData, seat: Member): RoomData => {
 };
 
 export const resetRoster = (room: RoomData): RoomData => {
-  const seats = room.seats.filter((seat) => seat.claimed && seat.credential);
+  const seats = room.seats.filter(
+    (seat) => seat.claimed && seat.credential !== ""
+  );
 
   const players = room.game.players.filter((player) =>
     seats.some((seat) => seat.player === player.name)

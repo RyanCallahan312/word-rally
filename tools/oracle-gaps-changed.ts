@@ -2,74 +2,87 @@ import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-// Match oracle-gaps without executing test modules or treating assertions as declarations.
-const fromOracle = createRequire(
-  createRequire(import.meta.url).resolve("@tanstack/oracles/package.json")
-);
-
 interface CompilerOptions {
   readonly noEmit?: boolean;
 }
 
-const {
-  cliTypeScript,
-}: {
-  cliTypeScript: () => {
-    sys: object;
-    getParsedCommandLineOfConfigFile: (
-      file: string,
-      options: CompilerOptions,
-      host: {
-        onUnRecoverableConfigFileDiagnostic: (error: {
-          messageText: unknown;
-        }) => void;
+interface OracleCompiler {
+  readonly sys: object;
+  readonly getParsedCommandLineOfConfigFile: (
+    file: string,
+    options: CompilerOptions,
+    host: {
+      onUnRecoverableConfigFileDiagnostic: (error: {
+        messageText: unknown;
+      }) => void;
+    }
+  ) =>
+    | {
+        fileNames: string[];
+        options: CompilerOptions;
+        errors: { messageText: unknown }[];
       }
-    ) =>
-      | {
-          fileNames: string[];
-          options: CompilerOptions;
-          errors: { messageText: unknown }[];
-        }
-      | undefined;
-    createProgram: (
-      files: string[],
-      options: CompilerOptions
+    | undefined;
+  readonly createProgram: (
+    files: string[],
+    options: CompilerOptions
+  ) => {
+    getSourceFiles: () => { fileName: string; isDeclarationFile: boolean }[];
+  };
+}
+
+interface OracleModules {
+  readonly "./oracle-gaps/analysis.mjs": {
+    readonly cliTypeScript: () => OracleCompiler;
+  };
+  readonly "./oracle-gaps/owners.mjs": {
+    readonly ownership: (
+      ts: OracleCompiler,
+      program: ReturnType<OracleCompiler["createProgram"]>,
+      pkg: string,
+      entries: Map<string, string[]>
+    ) => { ownsAny: (source: string) => boolean };
+  };
+  readonly "./oracle-gaps/declarations.mjs": {
+    readonly declarationsOf: (
+      path: string,
+      text: string,
+      ts: OracleCompiler
     ) => {
-      getSourceFiles: () => { fileName: string; isDeclarationFile: boolean }[];
+      entries: string[];
+      problem?: string;
     };
   };
-} = fromOracle("./oracle-gaps/analysis.mjs");
+}
+
+// Match oracle-gaps without executing test modules or treating assertions as declarations.
+const fromOracle: <Specifier extends keyof OracleModules>(
+  specifier: Specifier
+) => OracleModules[Specifier] = createRequire(
+  createRequire(import.meta.url).resolve("@tanstack/oracles/package.json")
+);
+
+const { cliTypeScript } = fromOracle("./oracle-gaps/analysis.mjs");
 
 const compiler = cliTypeScript();
 
-const {
-  ownership,
-  readOwns,
-}: {
-  ownership: (
-    ts: typeof compiler,
-    program: ReturnType<typeof compiler.createProgram>,
-    pkg: string,
-    entries: Map<string, string[]>
-  ) => { ownsAny: (source: string) => boolean };
-  readOwns: (
-    ts: typeof compiler,
-    path: string,
-    text: string
-  ) => {
-    entries: string[];
-    problem?: string;
-  };
-} = fromOracle("./oracle-gaps/owners.mjs");
+const { ownership } = fromOracle("./oracle-gaps/owners.mjs");
+
+const { declarationsOf } = fromOracle("./oracle-gaps/declarations.mjs");
 
 export const diffArgs = (args: readonly string[]) => {
-  const [flag, ref] = args;
+  const options = args.filter((arg) => arg !== "--no-daemon");
+  const [flag, ref] = options;
 
   if (
-    args.length !== 0 &&
-    (args.length !== 2 || flag !== "--base" || !ref || ref.startsWith("-"))
+    options.length !== 0 &&
+    (options.length !== 2 ||
+      flag !== "--base" ||
+      ref === undefined ||
+      ref === "" ||
+      ref.startsWith("-"))
   ) {
-    throw new Error("Usage: oracle:gaps:changed [--base <ref>]");
+    throw new Error("Usage: oracle:gaps:changed [--base <ref>] [--no-daemon]");
   }
 
   return [
@@ -142,10 +155,10 @@ const packageSources = (
 
     if (
       changed.has(name)
-        ? owners?.ownsAny(source)
-        : updatedOwners?.ownsAny(source)
+        ? owners?.ownsAny(source) === true
+        : updatedOwners?.ownsAny(source) === true
     ) {
-      sources.push(name);
+      sources.push(source);
     }
   }
 
@@ -154,7 +167,8 @@ const packageSources = (
 
 export const gapCommands = (
   files: readonly string[],
-  oracles: Iterable<readonly [string, string]> = declarations()
+  oracles: Iterable<readonly [string, string]> = declarations(),
+  daemon = true
 ) => {
   const changed = new Set(files.map(slash));
   const packages = new Map<string, Map<string, string[]>>();
@@ -163,13 +177,17 @@ export const gapCommands = (
     const file = slash(name);
     const [pkg] = file.split("/test/");
 
-    if (!pkg || ![...changed].some((item) => item.startsWith(`${pkg}/`))) {
+    if (
+      pkg === undefined ||
+      pkg === "" ||
+      ![...changed].some((item) => item.startsWith(`${pkg}/`))
+    ) {
       continue;
     }
 
-    const result = readOwns(compiler, file, text);
+    const result = declarationsOf(file, text, compiler);
 
-    if (result.problem) {
+    if (result.problem !== undefined && result.problem !== "") {
       throw new Error(`${file}: ${result.problem}`);
     }
 
@@ -179,12 +197,15 @@ export const gapCommands = (
   }
 
   return [...packages]
-    .flatMap(([pkg, entries]) => packageSources(pkg, entries, changed))
-    .toSorted()
-    .map((file) => {
-      const pkg = file.slice(0, file.indexOf("/src/"));
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .flatMap(([pkg, entries]) => {
+      const sources = packageSources(pkg, entries, changed).toSorted();
 
-      return [
+      if (sources.length === 0) {
+        return [];
+      }
+
+      const command = [
         "run",
         "oracle:gaps",
         "--package",
@@ -192,10 +213,16 @@ export const gapCommands = (
         "--config",
         "vitest.oracle.config.ts",
         "--source",
-        file.slice(pkg.length + 1),
+        sources.join(","),
         "--seed",
         "42",
       ];
+
+      if (daemon) {
+        command.push("--daemon");
+      }
+
+      return [command];
     });
 };
 
@@ -216,7 +243,9 @@ const declarations = function* declarations() {
 };
 
 if (import.meta.main) {
-  const diff = Bun.spawnSync(diffArgs(Bun.argv.slice(2)), {
+  const flags = Bun.argv.slice(2);
+
+  const diff = Bun.spawnSync(diffArgs(flags), {
     cwd: repoRoot,
     stderr: "inherit",
   });
@@ -225,21 +254,32 @@ if (import.meta.main) {
     throw new Error("Failed to determine changed sources");
   }
 
-  const commands = gapCommands(diff.stdout.toString().split("\0"));
-
-  process.stdout.write(
-    `oracle:gaps:changed: ${commands.length} owned sources\n`
+  const commands = gapCommands(
+    diff.stdout.toString().split("\0"),
+    undefined,
+    !flags.includes("--no-daemon")
   );
 
-  for (const args of commands) {
-    const result = Bun.spawnSync([process.execPath, ...args], {
-      cwd: repoRoot,
-      stdout: "inherit",
-      stderr: "inherit",
-    });
+  process.stdout.write(
+    `oracle:gaps:changed: ${commands.length} affected packages\n`
+  );
 
-    if (!result.success) {
-      throw new Error(`Failed: bun ${args.join(" ")}`);
-    }
+  const codes = await Promise.all(
+    commands.map(
+      async (args) =>
+        await Bun.spawn([process.execPath, ...args], {
+          cwd: repoRoot,
+          stdout: "inherit",
+          stderr: "inherit",
+        }).exited
+    )
+  );
+
+  const failed = commands.filter((_, index) => codes[index] !== 0);
+
+  if (failed.length > 0) {
+    throw new Error(
+      failed.map((args) => `Failed: bun ${args.join(" ")}`).join("\n")
+    );
   }
 }

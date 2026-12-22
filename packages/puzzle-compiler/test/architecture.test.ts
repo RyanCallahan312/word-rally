@@ -3,15 +3,15 @@ import path from "node:path";
 
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { SyntaxKind } from "typescript/unstable/ast";
-import type { Statement } from "typescript/unstable/ast";
+import { SyntaxKind } from "tsrs/ast";
+import type { Statement } from "tsrs/ast";
 import {
   isExportDeclaration,
   isImportDeclaration,
   isStringLiteralLikeNode,
-} from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/async";
-import type { Project } from "typescript/unstable/async";
+} from "tsrs/ast/is";
+import { API } from "tsrs/async";
+import type { Project } from "tsrs/async";
 
 const root = path.resolve(import.meta.dirname, "..");
 const src = path.join(root, "src");
@@ -37,6 +37,8 @@ const runtimeImport = (statement: Statement) => {
       return specifier.text;
     }
   }
+
+  return null;
 };
 
 const resolveLocal = (from: string, specifier: string) => {
@@ -49,12 +51,14 @@ const resolveLocal = (from: string, specifier: string) => {
   if (specifier.startsWith(".")) {
     return path.posix.join(path.posix.dirname(from), specifier);
   }
+
+  return null;
 };
 
-const checkBoundary = (from: string, specifier: string, to?: string) => {
+const checkBoundary = (from: string, specifier: string, to: string | null) => {
   if (from === "schema.ts") {
     assert.ok(
-      to === undefined,
+      to === null,
       `schema.ts must not import local runtime module ${to ?? ""}`
     );
   }
@@ -65,7 +69,7 @@ const checkBoundary = (from: string, specifier: string, to?: string) => {
       `Pure module ${from} must not import ${specifier}`
     );
 
-    if (to !== undefined) {
+    if (to !== null) {
       assert.ok(
         pureModules.has(to),
         `Pure module ${from} must not depend on boundary module ${to}`
@@ -92,7 +96,7 @@ const checkGraph = async ({ program }: Project) => {
   );
 
   const sources = await Promise.all(
-    files.map((file) => program.getSourceFile(file))
+    files.map(async (file) => await program.getSourceFile(file))
   );
 
   for (const source of sources) {
@@ -103,14 +107,14 @@ const checkGraph = async ({ program }: Project) => {
     for (const statement of source.statements) {
       const specifier = runtimeImport(statement);
 
-      if (!specifier) {
+      if (specifier === null || specifier === "") {
         continue;
       }
 
       const to = resolveLocal(from, specifier);
       checkBoundary(from, specifier, to);
 
-      if (to !== undefined) {
+      if (to !== null) {
         dependencies.push(to);
       }
     }
@@ -160,16 +164,24 @@ it.effect("keeps runtime imports acyclic and inside pure/boundary layers", () =>
   Effect.gen(function* checkImports() {
     const api = yield* Effect.acquireRelease(
       Effect.sync(() => new API({ cwd: root })),
-      (instance) => fromApi(() => instance.close()).pipe(Effect.orDie)
+      (instance) =>
+        fromApi(async () => {
+          await instance.close();
+        }).pipe(Effect.orDie)
     );
 
     const snapshot = yield* Effect.acquireRelease(
-      fromApi(() => api.updateSnapshot({ openProjects: [config] })),
-      (current) => fromApi(() => current.dispose()).pipe(Effect.orDie)
+      fromApi(async () => await api.createSnapshot({ openProjects: [config] })),
+      (current) =>
+        fromApi(async () => {
+          await current.dispose();
+        }).pipe(Effect.orDie)
     );
 
-    const project = snapshot.getProject(config);
+    const project = snapshot.getConfiguredProject(config);
     assert.ok(project);
-    yield* fromApi(() => checkGraph(project));
+    yield* fromApi(async () => {
+      await checkGraph(project);
+    });
   })
 );

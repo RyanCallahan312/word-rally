@@ -112,24 +112,30 @@ if (process.platform === "win32") {
 
   fs.symlink = (target, linkPath, typeOrDone, maybeDone) => {
     if (Predicate.isFunction(typeOrDone)) {
-      return retryWithJunction(originalSymlink, target, linkPath, typeOrDone);
+      retryWithJunction(originalSymlink, target, linkPath, typeOrDone);
+
+      return;
     }
 
     if (typeOrDone === undefined) {
-      return retryWithJunction(originalSymlink, target, linkPath, maybeDone);
+      retryWithJunction(originalSymlink, target, linkPath, maybeDone);
+
+      return;
     }
 
-    return originalSymlink(target, linkPath, typeOrDone, maybeDone);
+    originalSymlink(target, linkPath, typeOrDone, maybeDone);
   };
 
   const originalPromisesSymlink = fs.promises.symlink.bind(fs.promises);
 
   fs.promises.symlink = async (target, linkPath, type) => {
     try {
-      return await originalPromisesSymlink(target, linkPath, type);
+      await originalPromisesSymlink(target, linkPath, type);
     } catch (error) {
       if (type === undefined && isEperm(error)) {
-        return originalPromisesSymlink(target, linkPath, "junction");
+        await originalPromisesSymlink(target, linkPath, "junction");
+
+        return;
       }
 
       throw error;

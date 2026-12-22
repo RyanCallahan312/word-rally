@@ -3,28 +3,15 @@ import { fromApiToken } from "@distilled.cloud/cloudflare/Credentials";
 import { it, layer } from "@effect/vitest";
 import { Admission } from "@word-rally/core/protocol";
 import { sleepWitness } from "@word-rally/test-support/sync";
-import { Stack } from "alchemy";
-import * as Alchemist from "alchemy/Alchemist";
-import { Stage } from "alchemy/Stage";
-import { localState } from "alchemy/State";
-import {
-  Config,
-  ConfigProvider,
-  Deferred,
-  Exit,
-  Effect,
-  Fiber,
-  Redacted,
-  Struct,
-} from "effect";
+import { RpcCallError } from "alchemy/Rpc";
+import { Deferred, Exit, Effect, Fiber, Redacted, Struct } from "effect";
 import type { Schema } from "effect";
 import { Digest } from "effect/crypto";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { expect } from "vitest";
 
-import { gatewayDomain, isAccessLogin } from "../src/cloudflare/access.ts";
-import { cloudflare } from "../src/cloudflare/cloudflare.ts";
-import { makeGateway, serve } from "../src/cloudflare/gateway.ts";
+import { handle, makeGateway } from "../src/cloudflare/gateway.ts";
 import {
   checkHostname,
   guardHostname,
@@ -62,8 +49,8 @@ const owned = {
   cert_id: "d".repeat(32),
   environment: "production",
   enabled: true,
-  hostname: "staging-wordrally.devryan.io",
-  service: "wordrally-staging",
+  hostname: "wordrally.devryan.io",
+  service: "wordrally-production",
   zone_id: zone.id,
   zone_name: zone.name,
 };
@@ -78,7 +65,7 @@ const preflight = (
   byHostname: readonly Schema.Json[] = [owned],
   hostnameInfo?: { total_count: number; total_pages: number }
 ) =>
-  targetFor("staging").pipe(
+  targetFor("production").pipe(
     Effect.flatMap(checkHostname),
     Effect.provideService(
       CloudflareEnvironment,
@@ -139,8 +126,8 @@ layer(Digest.layerWebCrypto)((test) => {
         const bindings = `${base}/accounts/${accountId}/workers/domains`;
         expect(requests).toEqual([
           `${base}/zones?name=devryan.io&status=active`,
-          `${bindings}?hostname=staging-wordrally.devryan.io`,
-          `${bindings}?service=wordrally-staging`,
+          `${bindings}?hostname=wordrally.devryan.io`,
+          `${bindings}?service=wordrally-production`,
         ]);
 
         for (const mismatch of [
@@ -244,8 +231,8 @@ layer(Digest.layerWebCrypto)((test) => {
       Effect.gen(function* rejectedLookup() {
         const messages = [
           "Could not list Cloudflare zones for devryan.io.",
-          "Could not list Worker bindings for staging-wordrally.devryan.io.",
-          "Could not list domains for wordrally-staging.",
+          "Could not list Worker bindings for wordrally.devryan.io.",
+          "Could not list domains for wordrally-production.",
         ];
 
         for (const [index, message] of messages.entries()) {
@@ -271,7 +258,7 @@ layer(Digest.layerWebCrypto)((test) => {
       const requests: string[] = [];
 
       return Effect.gen(function* collisions() {
-        const target = yield* targetFor("staging");
+        const target = yield* targetFor("production");
         const binding = { hostname: target.hostname, service: target.worker };
         yield* guardHostname(target, [binding]);
 
@@ -309,7 +296,7 @@ layer(Digest.layerWebCrypto)((test) => {
     "requires an unambiguous NXDOMAIN before attaching a new domain",
     () =>
       Effect.gen(function* checkDns() {
-        const target = yield* targetFor("staging");
+        const target = yield* targetFor("production");
 
         const check = (response: Response) =>
           guardHostname(target, []).pipe(
@@ -320,7 +307,7 @@ layer(Digest.layerWebCrypto)((test) => {
                   "application/dns-json"
                 );
                 expect(request.url).toBe(
-                  "https://cloudflare-dns.com/dns-query?name=staging-wordrally.devryan.io&type=A"
+                  "https://cloudflare-dns.com/dns-query?name=wordrally.devryan.io&type=A"
                 );
 
                 return response;
@@ -348,81 +335,92 @@ layer(Digest.layerWebCrypto)((test) => {
         }
       })
   );
-
-  test("only accepts Access redirects for the intended hostname", () => {
-    const hostname = "staging-wordrally.devryan.io";
-    const login = `https://team.cloudflareaccess.com/cdn-cgi/access/login/${hostname}`;
-
-    expect(isAccessLogin(hostname, 302, login)).toBe(true);
-    expect(isAccessLogin(hostname, 200, login)).toBe(false);
-    expect(isAccessLogin(hostname, 302, undefined)).toBe(false);
-
-    for (const other of [
-      login.replace("https:", "http:"),
-      login.replace("team.", "user@team."),
-      login.replace(".com/", ".com:8443/"),
-      login.replace("team.", "wrong.example:pin@team."),
-      login.replace("team.", ""),
-    ]) {
-      expect(isAccessLogin(hostname, 302, other)).toBe(false);
-    }
-
-    expect(
-      isAccessLogin(
-        hostname,
-        302,
-        login.replace(
-          "cloudflareaccess.com",
-          "cloudflareaccess.com.example.com"
-        )
-      )
-    ).toBe(false);
-    expect(isAccessLogin("wordrally.devryan.io", 302, login)).toBe(false);
-  });
 });
 
 it.effect(
   "exposes only the fixed health probe and hides backend failures",
   () =>
-    Effect.gen(function* gateway() {
-      const url = "https://staging-wordrally.devryan.io";
-      const health = new Request(`${url}/health`);
-      const ping = Effect.succeed({ roomCode: "PING" });
-      let probed = false;
+    Effect.gen(function* healthProbe() {
+      const url = "https://wordrally.devryan.io";
+      const infoCodes: string[] = [];
 
-      const root = yield* serve(
-        new Request(url),
-        Effect.suspend(() => {
-          probed = true;
-
-          return Effect.fail("unexpected RPC");
+      let answer: Effect.Effect<unknown, RpcCallError> = Effect.fail(
+        new RpcCallError({
+          method: "info",
+          status: 500,
+          cause: "Unexpected health call",
         })
       );
 
-      expect(probed).toBe(false);
-      const missing = yield* serve(new Request(`${url}/admin`), ping);
-      const post = yield* serve(new Request(health, { method: "POST" }), ping);
-      const ready = yield* serve(health, ping);
-      const wrong = yield* serve(health, Effect.succeed({ roomCode: "TEST" }));
-      const failed = yield* serve(health, Effect.fail("private"));
+      const runtime = workerRuntime({
+        info: (code) => {
+          infoCodes.push(code);
 
+          return answer;
+        },
+      });
+
+      const gateway = makeGateway(runtime.rooms, runtime.random);
+
+      const send = (request: Request) =>
+        gateway.fetch.pipe(
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            HttpServerRequest.fromWeb(request)
+          ),
+          Effect.map(HttpServerResponse.toWeb)
+        );
+
+      const root = yield* send(new Request(url));
+      const missing = yield* send(new Request(`${url}/admin`));
+
+      const post = yield* send(
+        new Request(`${url}/health`, { method: "POST" })
+      );
+
+      expect(infoCodes).toEqual([]);
       expect(root.status).toBe(200);
-      expect(yield* Effect.tryPromise(() => root.json())).toEqual({
+      expect(root.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await root.json())).toEqual({
         service: "word-rally",
         health: "/health",
       });
       expect(missing.status).toBe(404);
       expect(post.status).toBe(405);
+      expect(post.headers.get("allow")).toBe("GET");
+
+      answer = Effect.succeed({ roomCode: "PING" });
+      const ready = yield* send(new Request(`${url}/health`));
       expect(ready.status).toBe(200);
+      expect(ready.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await ready.json())).toEqual({
+        ok: true,
+      });
+
+      answer = Effect.succeed({ roomCode: "TEST" });
+      const wrong = yield* send(new Request(`${url}/health`));
       expect(wrong.status).toBe(503);
+      expect(wrong.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await wrong.json())).toEqual({
+        ok: false,
+      });
+
+      answer = Effect.fail(
+        new RpcCallError({ method: "info", status: 503, cause: "private" })
+      );
+      const failed = yield* send(new Request(`${url}/health`));
       expect(failed.status).toBe(503);
-      expect(yield* Effect.tryPromise(() => failed.text())).toBe(
+      expect(failed.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await failed.text())).toBe(
         '{"ok":false}'
       );
 
-      const witness = yield* sleepWitness();
+      expect(infoCodes).toEqual(["PING", "PING", "PING"]);
 
-      const stalled = yield* serve(health, Effect.never).pipe(
+      const witness = yield* sleepWitness();
+      answer = Effect.never;
+
+      const stalled = yield* send(new Request(`${url}/health`)).pipe(
         witness.provide,
         Effect.forkChild
       );
@@ -431,20 +429,175 @@ it.effect(
       yield* TestClock.adjust(14_999);
       expect(stalled.pollUnsafe()).toBeUndefined();
       yield* TestClock.adjust(1);
-      expect((yield* Fiber.join(stalled)).status).toBe(503);
+
+      const timedOut = yield* Fiber.join(stalled);
+      expect(timedOut.status).toBe(503);
+      expect(timedOut.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await timedOut.text())).toBe(
+        '{"ok":false}'
+      );
+      expect(infoCodes).toEqual(["PING", "PING", "PING", "PING"]);
     })
 );
 
-const environment = {
-  RIVET_ENDPOINT: "https://rivet.test",
-  RIVET_NAMESPACE: "stage",
-  RIVET_ACTOR: "game",
-  RIVET_POOL: "east",
-  RIVET_TOKEN: "private",
-  TRANSPORT: "relay",
-} as const;
+it.effect(
+  "forwards only the same-origin WebSocket upgrade to the room socket",
+  () =>
+    Effect.gen(function* socketProxy() {
+      const origin = "https://wordrally.devryan.io";
 
-const createRoom = (signal: AbortSignal) =>
+      const calls: {
+        readonly code: string;
+        readonly request: HttpServerRequest.HttpServerRequest;
+      }[] = [];
+
+      const runtime = workerRuntime({
+        fetch: (code, request) =>
+          Effect.sync(() => {
+            calls.push({ code, request });
+
+            return HttpServerResponse.empty({ status: 101 });
+          }),
+      });
+
+      const request = (
+        path: string,
+        {
+          method = "GET",
+          headers = {},
+        }: {
+          readonly method?: string;
+          readonly headers?: Record<string, string>;
+        } = {}
+      ) =>
+        HttpServerRequest.fromWeb(
+          new Request(`${origin}${path}`, { method, headers })
+        );
+
+      const dispatch = (incoming: HttpServerRequest.HttpServerRequest) =>
+        handle(incoming, runtime.rooms, origin).pipe(
+          Effect.provide(runtime.random)
+        );
+
+      const accepted = yield* dispatch(
+        request("/api/rooms/ABCD/socket", {
+          headers: {
+            origin,
+            upgrade: "WebSocket",
+            cookie: "private",
+            authorization: "Bearer private",
+            "cf-access-jwt-assertion": "access-secret",
+          },
+        })
+      );
+
+      expect(accepted.status).toBe(101);
+      expect(calls.map(({ code }) => code)).toEqual(["ABCD"]);
+
+      const forwarded = calls[0]?.request;
+
+      expect(forwarded?.url).toBe("/socket");
+      expect(forwarded?.originalUrl).toBe(`${origin}/socket`);
+      expect(forwarded?.method).toBe("GET");
+      expect(Object.entries(forwarded?.headers ?? {})).toEqual([
+        ["upgrade", "websocket"],
+      ]);
+
+      const rejected = [
+        [
+          "foreign origin",
+          request("/api/rooms/ABCD/socket", {
+            headers: {
+              origin: "https://elsewhere.test",
+              upgrade: "websocket",
+            },
+          }),
+          403,
+        ],
+        [
+          "missing origin",
+          request("/api/rooms/ABCD/socket", {
+            headers: { upgrade: "websocket" },
+          }),
+          403,
+        ],
+        [
+          "missing upgrade",
+          request("/api/rooms/ABCD/socket", { headers: { origin } }),
+          403,
+        ],
+        [
+          "wrong upgrade",
+          request("/api/rooms/ABCD/socket", {
+            headers: { origin, upgrade: "h2c" },
+          }),
+          403,
+        ],
+        [
+          "post",
+          request("/api/rooms/ABCD/socket", {
+            method: "POST",
+            headers: { origin, upgrade: "websocket" },
+          }),
+          403,
+        ],
+        [
+          "reserved code",
+          request("/api/rooms/PING/socket", {
+            headers: { origin, upgrade: "websocket" },
+          }),
+          403,
+        ],
+        [
+          "room route nested under another API prefix",
+          request("/api/prefix/api/rooms/ABCD/socket", {
+            headers: { origin, upgrade: "websocket" },
+          }),
+          404,
+        ],
+        [
+          "lowercase code",
+          request("/api/rooms/abcd/socket", {
+            headers: { origin, upgrade: "websocket" },
+          }),
+          404,
+        ],
+      ] as const;
+
+      for (const [label, incoming, status] of rejected) {
+        const response = yield* dispatch(incoming);
+
+        expect(response.status, label).toBe(status);
+      }
+
+      expect(calls).toHaveLength(1);
+
+      const gateway = makeGateway(runtime.rooms, runtime.random);
+
+      const foreign = HttpServerResponse.toWeb(
+        yield* gateway.fetch.pipe(
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            request("/api/rooms/ABCD/socket", {
+              headers: {
+                origin: "https://elsewhere.test",
+                upgrade: "websocket",
+              },
+            })
+          )
+        )
+      );
+
+      expect(foreign.status).toBe(403);
+      expect(foreign.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await foreign.json())).toBe(
+        "Unauthorized"
+      );
+      expect(calls).toHaveLength(1);
+    })
+);
+
+const createRoom = (signal: AbortSignal = new AbortController().signal) =>
   new Request("https://game.test/api/rooms", {
     method: "POST",
     headers: {
@@ -455,234 +608,148 @@ const createRoom = (signal: AbortSignal) =>
     signal,
   });
 
-const admit = (code: string) => ({
-  method: "POST",
-  url: `https://rivet.test/gateway/game/request/__rpc__/admit?rvt-key=${code}&rvt-namespace=stage&rvt-runner=east&rvt-method=getOrCreate&rvt-crash-policy=sleep`,
-  body: [
-    "9506e8af541e949b5c17ea4dbb5ea71ebf0292886a072cb02b44c6a8db740e1f",
-    Admission.cases.Create.make({}),
-  ],
-});
-
-const lookup = (code: string) => ({
-  method: "GET",
-  url: `https://rivet.test/actors?namespace=stage&name=game&key=${code}`,
-  body: null,
-});
-
 it.effect(
   "concurrent Create requests keep the winning grant separate from a collision retry",
   () =>
     Effect.gen(function* concurrentCreates() {
       const entered = yield* Deferred.make<undefined>();
       const release = yield* Deferred.make<undefined>();
-      const calls: unknown[] = [];
+      const calls: string[] = [];
       const draws = [0, 0, 1];
 
-      const gateway = makeGateway(
-        workerRuntime(
-          (request) =>
-            Effect.gen(function* send() {
-              const url = new URL(request.url);
+      const runtime = workerRuntime(
+        {
+          admit: (code) => {
+            calls.push(`admit ${code}`);
+            const attempt = calls.length;
 
-              const body = request.body
-                ? yield* Effect.tryPromise(() => request.json()).pipe(
-                    Effect.orElseSucceed(() => "invalid RPC body")
-                  )
-                : null;
-
-              calls.push({ method: request.method, url: request.url, body });
-
-              if (url.pathname === "/actors") {
-                const key = url.searchParams.get("key");
-
-                return Response.json({
-                  actors: [
-                    {
-                      actor_id: `room-${key}`,
-                      key,
-                      name: "game",
-                      namespace: "stage",
-                      pool: "east",
-                      destroy_ts: null,
-                    },
-                  ],
-                });
-              }
-
-              if (calls.length === 1) {
+            return Effect.gen(function* send() {
+              if (attempt === 1) {
                 yield* Deferred.succeed(entered, undefined);
                 yield* Deferred.await(release);
 
-                return Response.json({
+                return {
                   code: "AAAA",
                   credential: "winner",
                   ticket: "first",
                   player: null,
-                });
+                };
               }
 
-              if (calls.length === 2) {
-                return Response.json("Room exists");
+              if (attempt === 2) {
+                return "Room exists";
               }
 
-              return Response.json({
+              return {
                 code: "BBBB",
                 credential: "retry",
                 ticket: "second",
                 player: null,
-              });
-            }),
-          (size) => new Uint8Array(size).fill(draws.shift() ?? 25)
-        )
+              };
+            });
+          },
+        },
+        (size) => new Uint8Array(size).fill(draws.shift() ?? 25)
       );
 
-      const create = Effect.tryPromise((signal) =>
-        gateway.fetch(createRoom(signal), environment)
-      );
+      const gateway = makeGateway(runtime.rooms, runtime.random);
 
-      const first = yield* Effect.forkChild(create);
+      const send = (request: Request) =>
+        gateway.fetch.pipe(
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            HttpServerRequest.fromWeb(request)
+          ),
+          Effect.map(HttpServerResponse.toWeb)
+        );
+
+      const first = yield* Effect.forkChild(send(createRoom()));
       yield* Deferred.await(entered);
-      const second = yield* create;
+
+      const second = yield* send(createRoom());
       expect(second.status).toBe(200);
-      expect(yield* Effect.tryPromise(() => second.json())).toEqual({
-        code: "BBBB",
-        credential: "retry",
-        ticket: "second",
-        player: null,
-        url: "/api/rooms/BBBB/socket",
-        protocols: [],
-      });
-      expect(calls).toEqual([
-        admit("AAAA"),
-        admit("AAAA"),
-        admit("BBBB"),
-        lookup("BBBB"),
-      ]);
+      expect(second.headers.get("cache-control")).toBe("no-store");
+      expect(yield* Effect.tryPromise(async () => await second.json())).toEqual(
+        {
+          code: "BBBB",
+          credential: "retry",
+          ticket: "second",
+          player: null,
+          url: "/api/rooms/BBBB/socket",
+          protocols: [],
+        }
+      );
+      expect(calls).toEqual(["admit AAAA", "admit AAAA", "admit BBBB"]);
 
       yield* Deferred.succeed(release, undefined);
+
       const winner = yield* Fiber.join(first);
       expect(winner.status).toBe(200);
-      expect(yield* Effect.tryPromise(() => winner.json())).toEqual({
-        code: "AAAA",
-        credential: "winner",
-        ticket: "first",
-        player: null,
-        url: "/api/rooms/AAAA/socket",
-        protocols: [],
-      });
-      expect(calls).toEqual([
-        admit("AAAA"),
-        admit("AAAA"),
-        admit("BBBB"),
-        lookup("BBBB"),
-        lookup("AAAA"),
-      ]);
+      expect(yield* Effect.tryPromise(async () => await winner.json())).toEqual(
+        {
+          code: "AAAA",
+          credential: "winner",
+          ticket: "first",
+          player: null,
+          url: "/api/rooms/AAAA/socket",
+          protocols: [],
+        }
+      );
+      expect(calls).toEqual(["admit AAAA", "admit AAAA", "admit BBBB"]);
     })
 );
 
-// The browser owns cancellation independently of the test fiber's lifetime.
-const browserRequest = (requestFor: (signal: AbortSignal) => Request) => {
-  const controller = new AbortController();
-
-  return {
-    request: requestFor(controller.signal),
-    abort: () => controller.abort(),
-  };
-};
-
-for (const { route, requestFor, rpc } of [
-  { route: "Create", requestFor: createRoom, rpc: admit("AAAA").url },
+// The Worker adapter interrupts the request fiber when the client disconnects.
+for (const { route, requestFor, call } of [
+  { route: "Create", requestFor: createRoom, call: "admit AAAA" },
   {
     route: "health",
-    requestFor: (signal: AbortSignal) =>
-      new Request("https://game.test/health", { signal }),
-    rpc: "https://rivet.test/gateway/game/request/__rpc__/info?rvt-key=PING&rvt-namespace=stage&rvt-runner=east&rvt-method=getOrCreate&rvt-crash-policy=sleep",
+    requestFor: () => new Request("https://game.test/health"),
+    call: "info PING",
   },
-]) {
+] as const) {
   it.effect(
-    `aborting ${route} interrupts the pending RPC without another call`,
+    `interrupting ${route} interrupts the pending room call without another call`,
     () =>
-      Effect.gen(function* abortRequest() {
+      Effect.gen(function* interruptRequest() {
         const entered = yield* Deferred.make<undefined>();
         const finalized = yield* Deferred.make<boolean>();
         const calls: string[] = [];
 
-        const gateway = makeGateway(
-          workerRuntime(
-            (request) =>
-              Effect.gen(function* send() {
-                calls.push(request.url);
-                yield* Deferred.succeed(entered, undefined);
+        const hang = (label: string) =>
+          Effect.gen(function* pending() {
+            calls.push(label);
+            yield* Deferred.succeed(entered, undefined);
 
-                return yield* Effect.never;
-              }).pipe(
-                Effect.onExit((exit) =>
-                  Deferred.succeed(finalized, Exit.hasInterrupts(exit))
-                )
-              ),
-            (size) => new Uint8Array(size)
-          )
+            return yield* Effect.never;
+          }).pipe(
+            Effect.onExit((exit) =>
+              Deferred.succeed(finalized, Exit.hasInterrupts(exit))
+            )
+          );
+
+        const runtime = workerRuntime(
+          {
+            admit: (code) => hang(`admit ${code}`),
+            info: (code) => hang(`info ${code}`),
+          },
+          (size) => new Uint8Array(size)
         );
 
-        const browser = browserRequest(requestFor);
+        const gateway = makeGateway(runtime.rooms, runtime.random);
 
-        const pending = yield* Effect.tryPromise(() =>
-          gateway.fetch(browser.request, environment)
-        ).pipe(Effect.forkChild);
+        const pending = yield* gateway.fetch.pipe(
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            HttpServerRequest.fromWeb(requestFor())
+          ),
+          Effect.forkChild
+        );
 
         yield* Deferred.await(entered);
-        browser.abort();
-        expect(Exit.isFailure(yield* Fiber.await(pending))).toBe(true);
+        yield* Fiber.interrupt(pending);
         expect(yield* Deferred.await(finalized)).toBe(true);
-        expect(calls).toEqual([rpc]);
+        expect(calls).toEqual([call]);
       })
   );
 }
-
-it.effect(
-  "gatewayDomain publishes production without Access and rejects invalid staging configuration",
-  () =>
-    Effect.gen(function* accessDomain() {
-      const domain = Effect.fnUntraced(function* compile(
-        stage: string,
-        config: Record<string, string>
-      ) {
-        const target = yield* targetFor(stage);
-
-        return yield* Stack(
-          "GatewayDomain",
-          { providers: cloudflare, state: localState() },
-          gatewayDomain(target).pipe(
-            Effect.provideService(
-              ConfigProvider.ConfigProvider,
-              ConfigProvider.fromUnknown(config)
-            )
-          )
-        ).pipe(Effect.provideService(Stage, stage));
-      });
-
-      const production = yield* domain("production", {});
-      expect(production.output).toBe("wordrally.devryan.io");
-      expect(production.resources).toEqual({});
-
-      for (const [field, config] of [
-        ["WORD_RALLY_ACCESS_EMAIL", {}],
-        [
-          "WORD_RALLY_ACCESS_EMAIL",
-          { WORD_RALLY_ACCESS_EMAIL: "*@example.com" },
-        ],
-        [
-          "WORD_RALLY_ACCESS_IDP_ID",
-          {
-            WORD_RALLY_ACCESS_EMAIL: "owner@example.com",
-            WORD_RALLY_ACCESS_IDP_ID: "invalid",
-          },
-        ],
-      ] as const) {
-        const failure = yield* Effect.flip(domain("staging", config));
-        expect(failure).toBeInstanceOf(Config.ConfigError);
-        expect(failure.message).toContain(field);
-      }
-    }).pipe(Effect.provide([Alchemist.layer(), Digest.layerWebCrypto]))
-);

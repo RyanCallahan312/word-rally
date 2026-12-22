@@ -35,6 +35,7 @@ import * as fc from "fast-check";
 import { wordValue } from "./support/letter-values.ts";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const letters = alphabet.split("");
 const budget = { fixedSeeds: [42], runs: 100 };
 const mark = (entered: boolean, name: string) => (entered ? [name] : []);
 
@@ -52,12 +53,12 @@ oracleProperty({
   histories: {
     ...budget,
     arbitrary: fc.string({
-      unit: fc.constantFrom(...alphabet, "?", "@", "["),
+      unit: fc.constantFrom(...letters, "?", "@", "["),
       maxLength: 9,
     }),
     states: ["letter", "masked", "repeated", "mixed", "empty"],
     constructed: [
-      ...[...alphabet].map((face) => ({
+      ...letters.map((face) => ({
         name: `face ${face}`,
         enters: ["letter"],
         build: () => face,
@@ -107,7 +108,7 @@ oracleProperty({
 const board = fc.record({
   answers: fc.array(
     fc.string({
-      unit: fc.constantFrom(...alphabet),
+      unit: fc.constantFrom(...letters),
       minLength: 1,
       maxLength: 9,
     }),

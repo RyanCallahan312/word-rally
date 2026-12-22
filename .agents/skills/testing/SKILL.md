@@ -1,6 +1,6 @@
 ---
 name: testing
-description: Word Rally testing, mutation, oracle, browser E2E, and visual theme QA methodology. Use whenever designing, writing, debugging, or reviewing tests, reproducing bugs, triaging oracle gaps or Stryker/mutant-cafe survivors, running browser/visual theme QA, or choosing verification gates before handoff or deploy. Skip for copy-only edits, pure Effect refactors with no test changes (use effect-ts), or unrelated infra provisioning.
+description: Word Rally testing, mutation, oracle, browser E2E, and visual theme QA methodology. Use whenever designing, writing, debugging, or reviewing tests, reproducing bugs, triaging oracle gaps or Stryker/mutant-cafe survivors, running browser/visual theme QA, or choosing verification gates before handoff or deploy. Do not use for copy-only edits, pure Effect refactors with no test changes (use effect-ts), or unrelated infra provisioning.
 ---
 
 # Word Rally Testing Methodology
@@ -37,9 +37,13 @@ Choose the narrowest gate that proves the change; keep Turbo's cache warm betwee
 | Standard pre-handoff | `bun run check`, `ORACLE_SEED=42 bun run test:oracles`, and `bun run oracle:gaps:changed` (or explicit `--source` for uncommitted oracle-owned edits) |
 | Diff mutation hardening | `bun run mutate:local` (Stryker + MCP loop) → `bun run mutate:contracts` (`mutant-cafe`) |
 | UI, themes, or transport | `bun run build` first, then `bun run qa:themes --themes <ids\|changed\|all> --strict`, `bun run test:ui:bombadil`, `bun run --cwd packages/infra dev --e2e`, `bun run test:matrix`, `bun run test:integration`; add `bun run record:themes --themes <ids\|changed\|all> --out <dir>` for visual review |
-| Explicit full release | `bun run verify` (forced build, `check`, `test:oracles`, Podman integration, `test:e2e`, `test:browser`, `test:matrix`, full per-scope Stryker) |
+| Release verification | `bun run verify` (forced build, `check`, `test:oracles`, local workerd integration, `test:e2e`, `test:browser`, `test:matrix`, Stryker for diff-affected scopes). Use `bun run verify --all` for all Stryker scopes. |
+
+`@tanstack/oracles` (`bun run oracle:gaps --daemon`) exclusively mutation-tests oracle-owned `src/` files. Stryker (`bun run test:mutation` / `bun run verify`) targets only non-oracle sources in `stryker.config.ts` and runs `*.test.ts` suites. Remove a target from Stryker when an oracle takes ownership.
+
+`bun run test:mutation` parallelizes scopes and `bun run test:oracles` parallelizes packages. Run heavy commands one at a time. Fix failing oracle baselines before `oracle:gaps`; batch each package with `--source src/a.ts,src/b.ts`. `oracle:gaps:changed` uses `--daemon` by default (`--no-daemon` opts out). Use `--daemon` and `--gaps-of <prev-dir>` for retries. Never overlap non-daemon runs on the same store.
 
 **Two operational boundaries:**
 
 1. **Build before browser/visual harnesses:** `qa:themes`, `record:themes`, `test:e2e`, `test:browser`, and `test:matrix` load built `apps/web/dist/` and `packages/core/dist/` artifacts. Run `bun run build` after `src/` edits so those harnesses do not silently test stale bundles.
-2. **Deploys stay decoupled from `verify`:** `bun run deploy:staging` and `bun run deploy:production` run build, artifact fingerprinting, and Alchemy (via Varlock) without running the test suite. When asked for a "quick deploy," deploy directly rather than re-running `verify`.
+2. **Deploys stay decoupled from `verify`:** `bun run deploy:production` runs build, artifact fingerprinting, and Alchemy (via Varlock) without running the test suite. When asked for a "quick deploy," deploy directly rather than re-running `verify`.

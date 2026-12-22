@@ -42,7 +42,7 @@
  * No lexicon quality or CLI file handling is judged.
  */
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import type { GeneratedHistories, Observation } from "@tanstack/oracles";
+import type { GeneratedHistories } from "@tanstack/oracles";
 import { Result, Schema } from "effect";
 import * as fc from "fast-check";
 
@@ -79,11 +79,6 @@ const record = <T>(
 
   observe("return", result);
 };
-
-const exact =
-  (law: string) =>
-  <P, E>(_plan: P, trace: readonly Observation[], expected: E) =>
-    differs("return", law, trace[0]?.value, expected) ?? pass;
 
 // Columns are solver buckets. Budgets are fixtures, not a second rounding algorithm.
 const buckets = [
@@ -147,7 +142,7 @@ const candidate = (
   const [level, length] = buckets[r.bucket] ?? buckets[0];
   const start = rotation + (shared ? 0 : 5 * level) + r.shift;
   const letters = alphabet.slice(start, start + length);
-  const root = r.reverse ? [...letters].toReversed().join("") : letters;
+  const root = r.reverse ? letters.split("").toReversed().join("") : letters;
 
   const decoys = alphabet.slice(
     start + length,
@@ -155,7 +150,7 @@ const candidate = (
   );
 
   const answers = Array.from({ length: r.count - 1 }, (_, n) => {
-    const available = [...root].slice(0, 4);
+    const available = root.split("").slice(0, 4);
 
     return [6, 2, 1, 1]
       .map((divisor) =>
@@ -229,12 +224,12 @@ const resolve = (p: Pool) => {
 
 type Plan = ReturnType<typeof resolve>;
 
-const bag = (c: CandidateSpecData) => [...c.root].toSorted().join("");
+const bag = (c: CandidateSpecData) => c.root.split("").toSorted().join("");
 
 // Equal length vectors can still cost different points. Calculate the
 // percentage target from the public tile values before comparing overlap.
 const goal = (c: CandidateSpecData) => {
-  const points = [..."AEILNORSTUDGBCMPFHVWYKJXQZ"];
+  const points = "AEILNORSTUDGBCMPFHVWYKJXQZ".split("");
 
   const scores = [
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 8, 8, 10,
@@ -242,19 +237,19 @@ const goal = (c: CandidateSpecData) => {
   ];
 
   return Math.ceil(
-    ([...c.answers.join("")].reduce(
-      (sum, ch) => sum + (scores[points.indexOf(ch)] ?? 0),
-      0
-    ) *
+    (c.answers
+      .join("")
+      .split("")
+      .reduce((sum, ch) => sum + (scores[points.indexOf(ch)] ?? 0), 0) *
       (30 + 5 * c.level)) /
       100
   );
 };
 
 const conflicts = (a: CandidateSpecData, b: CandidateSpecData) => {
-  const overlap = [...a.root].filter((letter) =>
-    b.root.includes(letter)
-  ).length;
+  const overlap = a.root
+    .split("")
+    .filter((letter) => b.root.includes(letter)).length;
 
   return (
     bag(a) === bag(b) ||
@@ -268,7 +263,7 @@ const conflicts = (a: CandidateSpecData, b: CandidateSpecData) => {
   );
 };
 
-const byId = (a: CandidateSpecData, b: CandidateSpecData) =>
+const byId = (a: { readonly id: string }, b: { readonly id: string }) =>
   a.id.localeCompare(b.id);
 
 const deficits = (remaining: number[], budgetRow: number[]) => {
@@ -317,7 +312,7 @@ const allocation = ({ candidates, review, options }: Plan, reverse = false) => {
       continue;
     }
 
-    if (!verdict && options.strictReview) {
+    if (!verdict && options.strictReview === true) {
       continue;
     }
 
@@ -418,7 +413,7 @@ const reached = (p: Plan) => {
   const cs = p.candidates;
   const actions = cs.map((c) => p.review.verdicts[c.id]?.status);
 
-  if (p.shared && !p.options.strictReview) {
+  if (p.shared && p.options.strictReview !== true) {
     states.push("shared");
   }
 
@@ -426,7 +421,7 @@ const reached = (p: Plan) => {
     states.push("empty");
   }
 
-  if (p.options.strictReview && actions.includes(undefined)) {
+  if (p.options.strictReview === true && actions.includes(undefined)) {
     states.push("strict");
   }
 
@@ -447,7 +442,7 @@ const reached = (p: Plan) => {
   }
 
   if (
-    !p.options.strictReview &&
+    p.options.strictReview !== true &&
     cs.some(
       (a, i) =>
         !actions[i] &&
@@ -488,7 +483,7 @@ const reached = (p: Plan) => {
 };
 
 const alternatives = (p: Plan) =>
-  p.shared && !p.options.strictReview
+  p.shared && p.options.strictReview !== true
     ? [allocation(p), allocation(p, true)]
     : [allocation(p)];
 
@@ -506,12 +501,13 @@ oracleProperty({
   resolve,
   reached,
   model: alternatives,
-  driver: (p, observe) =>
+  driver: (p, observe) => {
     record(observe, () => {
       const result = applyReview(p.candidates, p.review, p.options);
 
       return { ...result, selected: result.selected.toSorted(byId) };
-    }),
+    });
+  },
   check: (_, trace, allowed) =>
     allowed.every((value) =>
       differs("return", "allocation", trace[0]?.value, value)
@@ -523,14 +519,23 @@ oracleProperty({
       name: "discard approvals",
       law: "allocation",
       history: { constructed: "priority" },
-      driver: (p, observe) =>
+      driver: (p, observe) => {
         observe(
           "return",
           applyReview(p.candidates, { version: 1, verdicts: {} }, p.options)
-        ),
+        );
+      },
     },
   ],
 });
+
+const DeckEntry = Schema.Struct({
+  id: Schema.String,
+  level: Schema.Finite,
+  rack: Schema.String,
+});
+
+const isDeck = Schema.is(Schema.Array(DeckEntry));
 
 // Check the prefix separately from the allocation's order-free comparison.
 oracleProperty({
@@ -546,20 +551,23 @@ oracleProperty({
   resolve,
   reached,
   model: alternatives,
-  driver: (p, observe) =>
+  driver: (p, observe) => {
     record(
       observe,
       () => applyReview(p.candidates, p.review, p.options).selected
-    ),
+    );
+  },
   check: (_, trace, allowed) => {
     const actual = trace[0]?.value;
 
-    if (!Array.isArray(actual)) {
+    if (!isDeck(actual)) {
       return differs("return", "deck", actual, allowed) ?? pass;
     }
 
     for (const { selected } of allowed) {
-      const levels = [...new Set(selected.map((c) => c.level))].toSorted();
+      const levels = [...new Set(selected.map((c) => c.level))].toSorted(
+        (a, b) => a - b
+      );
 
       if (
         !differs(
@@ -590,11 +598,12 @@ oracleProperty({
       name: "reverse deck",
       law: "deck",
       history: { constructed: "deck" },
-      driver: (p, observe) =>
+      driver: (p, observe) => {
         observe(
           "return",
           applyReview(p.candidates, p.review, p.options).selected.toReversed()
-        ),
+        );
+      },
     },
   ],
 });
@@ -687,7 +696,7 @@ oracleProperty({
 
     return n >= Math.max(8, minimum) ? [n] : [];
   },
-  driver: ({ action, count, minimum, rotation }, observe) =>
+  driver: ({ action, count, minimum, rotation }, observe) => {
     record(observe, () => {
       const p = resolve({
         rows: [item(1, action, 0, count)],
@@ -700,8 +709,10 @@ oracleProperty({
       return applyReview(p.candidates, p.review, {
         minAnswers: minimum,
       }).selected.map((c) => c.answers.length);
-    }),
-  check: exact("minimum"),
+    });
+  },
+  check: (_, trace, expected) =>
+    differs("return", "minimum", trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
       name: "exclude exact minimum",
@@ -793,7 +804,7 @@ oracleProperty({
       ),
     };
   },
-  driver: (p, observe) =>
+  driver: (p, observe) => {
     record(observe, () => {
       const result = chunkCandidates(manifest(p), p.size);
 
@@ -801,8 +812,10 @@ oracleProperty({
         flat: result.flat(),
         sizes: result.map((group) => group.length),
       };
-    }),
-  check: exact("batches"),
+    });
+  },
+  check: (_, trace, expected) =>
+    differs("return", "batches", trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
       name: "omit tail",
@@ -911,11 +924,13 @@ oracleProperty({
     return states;
   },
   model: markdown,
-  driver: (p, observe) =>
+  driver: (p, observe) => {
     record(observe, () =>
       formatReviewPrompt(manifest(p), p.batch, p.batch + p.extra)
-    ),
-  check: exact("prompt"),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "prompt", trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
       name: "erase decoys",
@@ -1011,7 +1026,7 @@ oracleProperty({
     ...valid.map(() => true),
     ...invalid.map(() => false),
   ],
-  driver: ({ valid, invalid }, observe) =>
+  driver: ({ valid, invalid }, observe) => {
     observe(
       "return",
       [...valid, ...invalid].map((input) =>
@@ -1019,8 +1034,10 @@ oracleProperty({
           decodeApplyReviewOptions(input, { onExcessProperty: "error" })
         )
       )
-    ),
-  check: exact("review options"),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "review options", trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
       name: "accept malformed review options",

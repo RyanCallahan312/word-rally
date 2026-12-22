@@ -123,7 +123,9 @@ it.effect("a late renderer cannot take over a newer theme", () =>
     const attach = (name: string) => {
       trace.record(name);
 
-      return () => trace.record(`end ${name}`);
+      return () => {
+        trace.record(`end ${name}`);
+      };
     };
 
     const surface = {
@@ -134,7 +136,9 @@ it.effect("a late renderer cannot take over a newer theme", () =>
       animate: () => {
         active.reachUnsafe(true);
 
-        return () => trace.record("end motion");
+        return () => {
+          trace.record("end motion");
+        };
       },
     };
 
@@ -242,7 +246,7 @@ it("each generated theme has its own lifecycle key and classic needs no resource
   const keys = new Set(
     themes.map((id) => {
       const subscription = themeSubscription(id);
-      assert.ok(subscription);
+      assert.ok(subscription !== false);
 
       return subscription.key;
     })

@@ -4,14 +4,14 @@ import path from "node:path";
 
 const modules = "node_modules";
 
-const isDirectory = (directory: string) =>
-  statSync(directory, { throwIfNoEntry: false })?.isDirectory();
+const isDirectory = (directory: string): boolean =>
+  statSync(directory, { throwIfNoEntry: false })?.isDirectory() === true;
 
-const sharedRoot = () => {
+const sharedRoot = (): string | undefined => {
   const git = Bun.spawnSync(["git", "rev-parse", "--git-common-dir"]);
 
   if (!git.success) {
-    return;
+    return undefined;
   }
 
   const main = path.dirname(path.resolve(git.stdout.toString().trimEnd()));
@@ -20,12 +20,14 @@ const sharedRoot = () => {
   if (
     main !== process.cwd() &&
     isDirectory(path.join(main, modules)) &&
-    statSync("bun.lock", { throwIfNoEntry: false })?.isFile() &&
-    statSync(lock, { throwIfNoEntry: false })?.isFile() &&
+    statSync("bun.lock", { throwIfNoEntry: false })?.isFile() === true &&
+    statSync(lock, { throwIfNoEntry: false })?.isFile() === true &&
     readFileSync("bun.lock").equals(readFileSync(lock))
   ) {
     return main;
   }
+
+  return undefined;
 };
 
 const warm = () => {
@@ -37,7 +39,7 @@ const warm = () => {
 
   const main = sharedRoot();
 
-  if (!main) {
+  if (main === undefined) {
     const install = Bun.spawnSync(
       [process.execPath, "install", "--frozen-lockfile"],
       { stdio: ["inherit", "inherit", "inherit"] }

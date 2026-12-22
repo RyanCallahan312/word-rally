@@ -100,8 +100,11 @@ const comparison = <W>(
   name: string,
   wrong: W
 ) => ({
-  check: <P, E>(_plan: P, trace: readonly Observation[], expected: E) =>
-    differs(law, law, trace[0]?.value, expected) ?? pass,
+  check: (
+    _plan: Observation["value"],
+    trace: readonly Observation[],
+    expected: Observation["value"]
+  ) => differs(law, law, trace[0]?.value, expected) ?? pass,
   calibrations: [
     {
       law,
@@ -159,8 +162,24 @@ const histories = <A extends object>(
   })),
 });
 
+const parseStyle = (raw: string | undefined) => {
+  const result = new Map<string, string>();
+
+  for (const declaration of (raw ?? "").split(";")) {
+    const [name, value] = declaration.split(":");
+
+    if (name !== undefined && value !== undefined) {
+      result.set(name.trim(), value.trim());
+    }
+  }
+
+  return result;
+};
+
 const reach = (conditions: Record<string, boolean>) => {
-  const hits = Object.keys(conditions).filter((key) => conditions[key]);
+  const hits = Object.keys(conditions).filter(
+    (key) => conditions[key] === true
+  );
 
   return hits.length ? hits : ["mixed"];
 };
@@ -357,12 +376,13 @@ oracleProperty({
     });
   },
   model: head,
-  driver: (p, observe) =>
-    capture(observe, "head", preload, ({ preloadHead }) =>
+  driver: async (p, observe) => {
+    await capture(observe, "head", preload, ({ preloadHead }) =>
       preloadHead(state(p))
         .map(({ attributes: a }) => `${a.rel} ${a.as} ${a.href}`)
         .toSorted()
-    ),
+    );
+  },
   ...comparison(
     "head",
     "six",
@@ -475,8 +495,8 @@ oracleProperty({
       previews: p.connected && !p.guest && p.settings ? ["/themes.webp"] : [],
     };
   },
-  driver: (p, observe) =>
-    capture(
+  driver: async (p, observe) => {
+    await capture(
       observe,
       "warm",
       preload,
@@ -487,7 +507,7 @@ oracleProperty({
 
         await Promise.all(
           warmSubscriptions(state(p)).map(async (sub) => {
-            if (!sub) {
+            if (sub === false) {
               return;
             }
 
@@ -514,11 +534,11 @@ oracleProperty({
                   }).pipe(Effect.provide(TestImages.layer))
                 : Stream.runDrain(sub.stream).pipe(
                     Effect.updateService(Preloads, (loaders) => {
-                      const track = (name: keyof typeof loaders) => () => {
-                        loads.push(`${sub.key}:${name}`);
-
-                        return loaders[name]();
-                      };
+                      const track =
+                        (name: keyof typeof loaders) => async () => {
+                          loads.push(`${sub.key}:${name}`);
+                          await loaders[name]();
+                        };
 
                       return {
                         "warm-link": track("warm-link"),
@@ -536,7 +556,8 @@ oracleProperty({
 
         return { keys: keys.toSorted(), loads: loads.toSorted(), previews };
       }
-    ),
+    );
+  },
   ...comparison("warm", "direct", "missing direct invitation", {
     keys: [],
     loads: [],
@@ -572,8 +593,8 @@ oracleProperty({
     absent: false,
     subscribed: p.theme !== "classic",
   }),
-  driver: (p, observe) =>
-    capture(
+  driver: async (p, observe) => {
+    await capture(
       observe,
       "inventory",
       inventory,
@@ -596,14 +617,15 @@ oracleProperty({
           Theme.literals.flatMap((t) => {
             const s = themeSubscription(t);
 
-            return s ? [s.key] : [];
+            return s === false ? [] : [s.key];
           })
         ).size,
         classic: Boolean(themeSubscription("classic")),
         absent: Boolean(themeSubscription(undefined)),
         subscribed: Boolean(themeSubscription(p.theme)),
       })
-    ),
+    );
+  },
   ...comparison("inventory", { enumerated: "61" }, "missing Anime row", {
     numbered,
     depth,
@@ -679,8 +701,8 @@ oracleProperty({
           }
         : { beat: 0, charge: 0, story: 0 }
     ),
-  driver: (p, observe) =>
-    capture(observe, "milestones", milestones, ({ scene, Scene }) =>
+  driver: async (p, observe) => {
+    await capture(observe, "milestones", milestones, ({ scene, Scene }) =>
       scores(p).map((score) => {
         const f = Schema.decodeSync(Scene, {
           onExcessProperty: "error",
@@ -692,7 +714,8 @@ oracleProperty({
           story: precision(f.story),
         };
       })
-    ),
+    );
+  },
   ...comparison("milestones", "exact", "bonus never advances", [
     { beat: 3, charge: 1, story: 1 },
   ]),
@@ -826,43 +849,48 @@ oracleProperty({
     });
   },
   model: toggle,
-  driver: (p, observe) =>
-    capture(observe, "toggle", app, ({ Game }) =>
-      Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* press() {
-            const host = yield* open(p, Game);
-            const labels = Locator.className("swatch").all(host.root);
-            const label = pickLabel(p.click, labels);
+  driver: async (p, observe) => {
+    await capture(
+      observe,
+      "toggle",
+      app,
+      async ({ Game }) =>
+        await Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* press() {
+              const host = yield* open(p, Game);
+              const labels = Locator.className("swatch").all(host.root);
+              const label = pickLabel(p.click, labels);
 
-            if (!label) {
-              return "missing label";
-            }
+              if (label === undefined || label === "") {
+                return "missing label";
+              }
 
-            const target = button(label);
+              const target = button(label);
 
-            if (!target.all(host.root).length) {
-              return p.click === "all" || p.click === "clear"
-                ? []
-                : "missing swatch";
-            }
+              if (!target.all(host.root).length) {
+                return p.click === "all" || p.click === "clear"
+                  ? []
+                  : "missing swatch";
+              }
 
-            host.click(target);
+              host.click(target);
 
-            const actions = host.pending.map(
-              ({ command }) =>
-                Schema.decodeUnknownSync(SentTheme)(command.args).action
-            );
+              const actions = host.pending.map(
+                ({ command }) =>
+                  Schema.decodeUnknownSync(SentTheme)(command.args).action
+              );
 
-            for (const action of actions) {
-              host.resolve(Send, Sent.Sent({ id: action.id, ok: true }));
-            }
+              for (const action of actions) {
+                host.resolve(Send, Sent.Sent({ id: action.id, ok: true }));
+              }
 
-            return actions.map(({ theme, themes }) => ({ theme, themes }));
-          })
+              return actions.map(({ theme, themes }) => ({ theme, themes }));
+            })
+          )
         )
-      )
-    ),
+    );
+  },
   ...comparison("toggle", "fallback", "omitted fallback command", []),
 });
 
@@ -951,66 +979,67 @@ oracleProperty({
       full: members(p).size === catalog.length,
     }),
   model: layout,
-  driver: (p, observe) =>
-    capture(observe, "grid", app, ({ Game }) =>
-      Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* inspect() {
-            const host = yield* open(p, Game);
+  driver: async (p, observe) => {
+    await capture(
+      observe,
+      "grid",
+      app,
+      async ({ Game }) =>
+        await Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* inspect() {
+              const host = yield* open(p, Game);
 
-            return {
-              heading: Locator.textOf(
-                host.get(Locator.attr("id", "settings-title"))
-              ),
-              labelled:
-                host.get(Locator.tag("dialog")).attrs?.["aria-labelledby"] ===
-                "settings-title",
-              summary: Locator.textOf(
-                Locator.query(
-                  host.get(Locator.tag("dialog")),
-                  Locator.attr("aria-live", "polite")
-                ) ?? {}
-              ),
-              selectAll: Boolean(button("Select all").all(host.root).length),
-              clear: Boolean(button("Clear").all(host.root).length),
-              swatches: Locator.className("swatch")
-                .all(host.root)
-                .map((node) => {
-                  const sample = Locator.query(
-                    node,
-                    Locator.className("sample")
-                  );
+              return {
+                heading: Locator.textOf(
+                  host.get(Locator.attr("id", "settings-title"))
+                ),
+                labelled:
+                  host.get(Locator.tag("dialog")).attrs?.["aria-labelledby"] ===
+                  "settings-title",
+                summary: Locator.textOf(
+                  Locator.query(
+                    host.get(Locator.tag("dialog")),
+                    Locator.attr("aria-live", "polite")
+                  ) ?? {}
+                ),
+                selectAll: Boolean(button("Select all").all(host.root).length),
+                clear: Boolean(button("Clear").all(host.root).length),
+                swatches: Locator.className("swatch")
+                  .all(host.root)
+                  .map((node) => {
+                    const sample = Locator.query(
+                      node,
+                      Locator.className("sample")
+                    );
 
-                  const css = Object.fromEntries(
-                    (sample?.attrs?.["style"] ?? "")
-                      .split(";")
-                      .map((declaration) =>
-                        declaration.split(":").map((s) => s.trim())
-                      )
-                  );
+                    const css = parseStyle(sample?.attrs?.["style"]);
 
-                  return {
-                    name: Locator.textOf(
-                      Locator.query(node, Locator.className("theme-name")) ?? {}
-                    ),
-                    label: node.attrs?.["aria-label"],
-                    now: Locator.textOf(
-                      Locator.query(node, Locator.className("now-badge")) ?? {}
-                    ),
-                    position: css["background-position"],
-                    size: css["background-size"],
-                    pressed: node.attrs?.["aria-pressed"],
-                    active: node.attrs?.["data-active"],
-                    depth: Boolean(
-                      Locator.query(node, Locator.className("depth-badge"))
-                    ),
-                  };
-                }),
-            };
-          })
+                    return {
+                      name: Locator.textOf(
+                        Locator.query(node, Locator.className("theme-name")) ??
+                          {}
+                      ),
+                      label: node.attrs?.["aria-label"],
+                      now: Locator.textOf(
+                        Locator.query(node, Locator.className("now-badge")) ??
+                          {}
+                      ),
+                      position: css.get("background-position"),
+                      size: css.get("background-size"),
+                      pressed: node.attrs?.["aria-pressed"],
+                      active: node.attrs?.["data-active"],
+                      depth: Boolean(
+                        Locator.query(node, Locator.className("depth-badge"))
+                      ),
+                    };
+                  }),
+              };
+            })
+          )
         )
-      )
-    ),
+    );
+  },
   ...comparison("grid", "solo", "empty preview sheet", {
     selectAll: true,
     clear: false,
@@ -1093,7 +1122,7 @@ const screenRun = Effect.fnUntraced(function* mount(
 
   const subscription = themeSubscription(p.theme);
 
-  if (!subscription) {
+  if (subscription === false) {
     return { missing: p.theme };
   }
 
@@ -1139,10 +1168,14 @@ oracleProperty({
   label: screenLabel,
   reached: (p) => [screenLabel(p)],
   model: lifecycle,
-  driver: (p, observe) =>
-    capture(observe, "screen", surface, (api) =>
-      Effect.runPromise(screenRun(p, api))
-    ),
+  driver: async (p, observe) => {
+    await capture(
+      observe,
+      "screen",
+      surface,
+      async (api) => await Effect.runPromise(screenRun(p, api))
+    );
+  },
   ...comparison(
     "screen",
     { enumerated: "canvas 37" },
@@ -1248,43 +1281,48 @@ oracleProperty({
       everything: members(p).size === catalog.length,
     }),
   model: interactionModel,
-  driver: (p, observe) =>
-    capture(observe, "controls", app, ({ Game }) =>
-      Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* interact() {
-            const host = yield* open(p, Game);
-            const before = host.subscriptions.includes("warm-shader49");
-            host.fire(button("Vertigo"), p.event);
-            const after = host.subscriptions.includes("warm-shader49");
-            const ready = buttons(host.root);
-            // A different ID always changes the pool, even with every theme selected.
-            host.click(
-              button(p.active === "classic" ? "Grand Prix" : "Classic")
-            );
-            const pending = buttons(host.root);
-
-            if (p.cancel) {
-              host.fire(Locator.tag("dialog"), "cancel");
-            } else {
-              host.click(button("Done"));
-            }
-
-            const closed = !host.query(Locator.tag("dialog"));
-
-            for (const { command } of host.pending) {
-              const { action } = yield* Schema.decodeUnknownEffect(SentTheme)(
-                command.args
+  driver: async (p, observe) => {
+    await capture(
+      observe,
+      "controls",
+      app,
+      async ({ Game }) =>
+        await Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* interact() {
+              const host = yield* open(p, Game);
+              const before = host.subscriptions.includes("warm-shader49");
+              host.fire(button("Vertigo"), p.event);
+              const after = host.subscriptions.includes("warm-shader49");
+              const ready = buttons(host.root);
+              // A different ID always changes the pool, even with every theme selected.
+              host.click(
+                button(p.active === "classic" ? "Grand Prix" : "Classic")
               );
+              const pending = buttons(host.root);
 
-              host.resolve(Send, Sent.Sent({ id: action.id, ok: true }));
-            }
+              if (p.cancel) {
+                host.fire(Locator.tag("dialog"), "cancel");
+              } else {
+                host.click(button("Done"));
+              }
 
-            return { before, after, ready, pending, closed };
-          })
+              const closed = !host.query(Locator.tag("dialog"));
+
+              for (const { command } of host.pending) {
+                const { action } = yield* Schema.decodeUnknownEffect(SentTheme)(
+                  command.args
+                );
+
+                host.resolve(Send, Sent.Sent({ id: action.id, ok: true }));
+              }
+
+              return { before, after, ready, pending, closed };
+            })
+          )
         )
-      )
-    ),
+    );
+  },
   ...comparison("controls", "keyboard", "cancel leaves picker open", {
     ...interactionModel({
       active: "37",
@@ -1376,7 +1414,7 @@ const render = Effect.fnUntraced(function* paint(
         score,
         target: 12,
         end: 90_000,
-        tiles: [..."TEA"].map((face, index) => ({
+        tiles: Array.from("TEA", (face, index) => ({
           id: index,
           face,
           value: 1,
@@ -1394,12 +1432,7 @@ const render = Effect.fnUntraced(function* paint(
   );
 
   const root = host.get(Locator.className("room"));
-
-  const style = Object.fromEntries(
-    (root.attrs?.["style"] ?? "")
-      .split(";")
-      .map((declaration) => declaration.split(":").map((s) => s.trim()))
-  );
+  const style = parseStyle(root.attrs?.["style"]);
 
   return {
     theme: root.attrs?.["data-theme"],
@@ -1408,9 +1441,9 @@ const render = Effect.fnUntraced(function* paint(
     scene: root.attrs?.["data-scene"],
     total: root.attrs?.["data-total"],
     found: root.attrs?.["data-found"],
-    charge: Number(style["--charge"]),
-    story: precision(Number(style["--story"])),
-    score: Number(style["--score"]),
+    charge: Number(style.get("--charge")),
+    story: precision(Number(style.get("--story"))),
+    score: Number(style.get("--score")),
     tiles: Locator.className("tile")
       .all(root)
       .map((tile) =>
@@ -1444,10 +1477,15 @@ oracleProperty({
       bonus: p.milestone === 4,
     }),
   model: drawing,
-  driver: (p, observe) =>
-    capture(observe, "render", app, ({ Game }) =>
-      Effect.runPromise(Effect.scoped(render(p, Game)))
-    ),
+  driver: async (p, observe) => {
+    await capture(
+      observe,
+      "render",
+      app,
+      async ({ Game }) =>
+        await Effect.runPromise(Effect.scoped(render(p, Game)))
+    );
+  },
   ...comparison("render", "bonus", "restored scene stuck at opening", {
     ...drawing({ ...paintings.bonus, phone: false }),
     scene: "0",

@@ -64,16 +64,13 @@ import {
 } from "../src/solver.ts";
 
 const states = (flags: Record<string, boolean>) =>
-  Object.keys(flags).filter((name) => flags[name]);
+  Object.keys(flags).filter((name) => flags[name] === true);
 
 const campaign = { fixedSeeds: [42], runs: 100 };
-const bag = (text: string) => [...text].toSorted().join("");
+const bag = (text: string) => text.split("").toSorted().join("");
 
 const ranked = (words: readonly string[]) =>
   words.map((word, rank) => ({ word, rank }));
-
-const compare = <A>(law: string, trace: readonly Observation[], expected: A) =>
-  differs("return", law, trace[0]?.value, expected) ?? pass;
 
 const calibration = <A>(
   law: string,
@@ -128,7 +125,7 @@ oracleProperty({
     }),
   model: (n) =>
     [1, 2, 3, 4, 5].map((level) => ({ level, valid: true, places: n })),
-  driver: (n, observe) =>
+  driver: (n, observe) => {
     observe(
       "return",
       capture(() =>
@@ -142,8 +139,10 @@ oracleProperty({
           places: plan.quotas.reduce((sum, q) => sum + q.count, 0),
         }))
       )
-    ),
-  check: (_, trace, expected) => compare("places", trace, expected),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "places", trace[0]?.value, expected) ?? pass,
   calibrations: [calibration("places", "one", "omit a level", [])],
 });
 
@@ -250,7 +249,8 @@ oracleProperty({
       }))
     );
   },
-  check: (_, trace, expected) => compare("settings", trace, expected),
+  check: (_, trace, expected) =>
+    differs("return", "settings", trace[0]?.value, expected) ?? pass,
   calibrations: [
     calibration("settings", "maximum", "accept a reversed interval", {
       plans: true,
@@ -306,7 +306,7 @@ const board = (
 };
 
 const tail = fc.string({
-  unit: fc.constantFrom(..."AEILNRSTUQ"),
+  unit: fc.constantFrom(..."AEILNRSTUQ".split("")),
   minLength: 5,
   maxLength: 5,
 });
@@ -797,10 +797,13 @@ oracleProperty({
     sameLevelOnly: true,
     signature: bag(
       "?".repeat(a.hidden.length) +
-        [...a.rack].filter((_, i) => !a.hidden.includes(i)).join("")
+        a.rack
+          .split("")
+          .filter((_, i) => !a.hidden.includes(i))
+          .join("")
     ),
   }),
-  driver: ({ a, b }, observe) =>
+  driver: ({ a, b }, observe) => {
     observe(
       "return",
       capture(() => ({
@@ -809,8 +812,10 @@ oracleProperty({
         sameLevelOnly: a.level === b.level || !canCollideAtRuntime(a, b),
         signature: visibleSignature(a.rack, a.hidden),
       }))
-    ),
-  check: (_, trace, expected) => compare("relation", trace, expected),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "relation", trace[0]?.value, expected) ?? pass,
   calibrations: [
     calibration("relation", "twins", "drop the masked signature", {
       reflexive: true,
@@ -878,7 +883,8 @@ oracleProperty({
       capture(() => canCollideAtRuntime(a, { ...a, answers }))
     );
   },
-  check: (_, trace, expected) => compare("slot permutation", trace, expected),
+  check: (_, trace, expected) =>
+    differs("return", "slot permutation", trace[0]?.value, expected) ?? pass,
   calibrations: [
     calibration(
       "slot permutation",
@@ -923,7 +929,7 @@ const best = (
   }
 
   if (picks.size < min || !words.includes(required)) {
-    return;
+    return null;
   }
 
   return words
@@ -983,8 +989,8 @@ oracleProperty({
       "late root": pool.indexOf(root) >= max,
       "full capacity": pool.length >= max,
     }),
-  model: ({ pool, min, max }) => best(pool, root, min, max) ?? null,
-  driver: ({ pool, min, max }, observe) =>
+  model: ({ pool, min, max }) => best(pool, root, min, max),
+  driver: ({ pool, min, max }, observe) => {
     observe(
       "return",
       capture(() => {
@@ -997,8 +1003,10 @@ oracleProperty({
             )
           : "missing root";
       })
-    ),
-  check: (_, trace, expected) => compare("best ranks", trace, expected),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "best ranks", trace[0]?.value, expected) ?? pass,
   calibrations: [
     calibration("best ranks", "rare root", "discard the rare root", null),
   ],
@@ -1128,11 +1136,14 @@ oracleProperty({
 
     const picks = best(eligible, root, 8, spec.answers.length);
 
-    const remaining = spec.extras?.filter((word) => !picks?.includes(word));
+    const remaining = spec.extras?.filter(
+      (word) => picks?.includes(word) !== true
+    );
 
     return {
       answers: picks ?? spec.answers,
-      extras: remaining?.length ? remaining : undefined,
+      extras:
+        remaining !== undefined && remaining.length > 0 ? remaining : undefined,
       fallback: picks ? null : spec,
       playable: true,
       stable: true,
@@ -1161,7 +1172,7 @@ oracleProperty({
         !spec.extras &&
         expected.answers.join(" ") !== spec.answers.join(" "),
     }),
-  driver: ({ spec, words, removed }, observe) =>
+  driver: ({ spec, words, removed }, observe) => {
     observe(
       "return",
       capture(() => {
@@ -1180,7 +1191,8 @@ oracleProperty({
             JSON.stringify(popularizeAnswers(next, index, drop)),
         };
       })
-    ),
+    );
+  },
   check: (_, trace, { fallback, ...expected }) => {
     const result = trace[0]?.value;
 
@@ -1286,7 +1298,7 @@ oracleProperty({
       fresh: !hasExtras,
       "three letters": extras.some((w) => w.length === 3),
     }),
-  driver: ({ pool, hasExtras }, observe) =>
+  driver: ({ pool, hasExtras }, observe) => {
     observe(
       "return",
       capture(() => {
@@ -1310,8 +1322,10 @@ oracleProperty({
           stable: JSON.stringify(twice) === JSON.stringify(next),
         };
       })
-    ),
-  check: (_, trace, expected) => compare("bonus replacement", trace, expected),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "bonus replacement", trace[0]?.value, expected) ?? pass,
   calibrations: [
     calibration("bonus replacement", "clear", "retain a stale count", {
       answers: baseAnswers,
@@ -1351,12 +1365,13 @@ const family = (word: string, count: number) => {
 
   return [
     word,
-    ...shortWords
-      .slice(0, count)
-      .map((text) =>
-        [...text].map((face) => word.charAt(key.indexOf(face))).join("")
-      ),
-    [...word].toReversed().join(""),
+    ...shortWords.slice(0, count).map((text) =>
+      text
+        .split("")
+        .map((face) => word.charAt(key.indexOf(face)))
+        .join("")
+    ),
+    word.split("").toReversed().join(""),
   ];
 };
 
@@ -1382,7 +1397,7 @@ oracleProperty({
       seed: fc.string({ minLength: 1, maxLength: 24, unit: "grapheme" }),
       supply: fc.integer({ min: 8, max: 18 }),
       obscure: fc.integer({ min: 5000, max: 9000 }),
-      clear: fc.constantFrom(..."ABCDEFGHIKLYZ"),
+      clear: fc.constantFrom(..."ABCDEFGHIKLYZ".split("")),
     }),
     states: ["ordinary decoy", "rare decoy"],
     constructed: [
@@ -1403,7 +1418,8 @@ oracleProperty({
     const common = family("FGHIJ", supply);
     const long = "MNOPQRST";
 
-    const distractors = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
+    const distractors = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      .split("")
       .filter((letter) => !long.includes(letter) && letter !== clear)
       .flatMap((letter) => family(`MNO${letter}`, 18).slice(1, -1));
 
@@ -1426,7 +1442,7 @@ oracleProperty({
       "rare decoy": "QJXZWV".includes(clear),
     }),
   model: ({ clear }) => ({ preferred: "FGHIJ", decoy: clear }),
-  driver: ({ seed, entries }, observe) =>
+  driver: ({ seed, entries }, observe) => {
     observe(
       "return",
       capture(() => {
@@ -1443,8 +1459,10 @@ oracleProperty({
           decoy: picks.find((spec) => spec.root.length === 8)?.decoys,
         };
       })
-    ),
-  check: (_, trace, expected) => compare("quality", trace, expected),
+    );
+  },
+  check: (_, trace, expected) =>
+    differs("return", "quality", trace[0]?.value, expected) ?? pass,
   calibrations: [
     calibration("quality", "ordinary", "prefer the first root", {
       preferred: "ABCDE",

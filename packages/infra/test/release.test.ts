@@ -31,121 +31,34 @@ import {
 import type { workspace } from "../src/deployment/verification.ts";
 import { siteAssets } from "../src/platform/assets.ts";
 import { CommandError } from "../src/platform/command.ts";
-import { DockerUnavailable } from "../src/platform/docker.ts";
 
 const services = Layer.merge(BunServices.layer, Digest.layerWebCrypto);
 
 const unexpectedVerification = () =>
   Effect.fail(new VerificationError({ message: "Unexpected verification" }));
 
-const unexpectedDocker = () =>
-  Effect.fail(
-    new DockerUnavailable({ cause: Redacted.make("Unexpected docker probe") })
-  );
-
-layer(services)((test) => {
-  test.effect(
-    "rejects invalid release targets before running any command",
-    () =>
-      Effect.gen(function* rejectInvalid() {
-        const commands: string[][] = [];
-
-        for (const args of [
-          ["destroy", "production"],
-          ["destroy", "staging", "main"],
-          ["destroy", "preview"],
-          ["destroy", "preview", ""],
-          ["deploy", "staging", "main"],
-          ["deploy", "preview", "--yes"],
-          ["plan", "preview", "rooms", "extra"],
-          ["smoke", "prod"],
-        ]) {
-          expect(
-            yield* Effect.flip(
-              resolveRelease(args, (command, argv) => {
-                commands.push([command, ...argv]);
-
-                return Effect.fail(
-                  new CommandError({ command, message: "Unexpected command" })
-                );
-              })
-            )
-          ).toBeInstanceOf(ReleaseError);
-        }
-
-        expect(commands).toEqual([]);
-      })
-  );
-
-  test.effect(
-    "rejects detached HEAD and option-like current branches before ref validation",
-    () =>
-      Effect.gen(function* invalidCurrentBranch() {
-        for (const branch of ["", "-bad"]) {
-          const commands: string[][] = [];
-
-          const error = yield* Effect.flip(
-            resolveRelease(["plan", "preview"], (command, argv) => {
-              commands.push([command, ...argv]);
-
-              return Effect.succeed(branch);
-            })
-          );
-
-          expect(error).toBeInstanceOf(ReleaseError);
-          expect(Redacted.isRedacted(error.cause)).toBe(true);
-          expect(commands).toEqual([["git", "branch", "--show-current"]]);
-        }
-      })
-  );
-
-  test.effect("resolves the current branch only for an implicit preview", () =>
-    Effect.gen(function* currentBranch() {
-      const commands: string[][] = [];
-
-      const resolve = (args: readonly string[]) =>
-        resolveRelease(args, (command, argv) => {
-          commands.push([command, ...argv]);
-
-          return Effect.succeed("rooms");
-        });
-
-      const prod = yield* resolve(["plan", "production"]);
-      expect(prod.target.stage).toBe("production");
-      const implicit = yield* resolve(["plan", "preview"]);
-      expect(implicit.target.stage).toBe("preview-rooms");
-      const explicit = yield* resolve(["destroy", "preview", "other"]);
-      expect(explicit.target.stage).toBe("preview-other");
-      expect(commands).toEqual([
-        ["git", "branch", "--show-current"],
-        ["git", "check-ref-format", "--branch", "rooms"],
-        ["git", "check-ref-format", "--branch", "other"],
-      ]);
-    })
-  );
-});
-
-it.live(
-  "uses Git to validate explicit preview branches without changing the checkout",
-  () =>
-    Effect.gen(function* checkBranch() {
-      const release = yield* resolveRelease([
-        "plan",
-        "preview",
-        "feature/room-list",
-      ]);
-
-      expect(release.target.stage).toBe(
-        "preview-feature-room-list--002ba6a90ad9"
+it.effect("rejects invalid release targets and extra arguments", () =>
+  Effect.gen(function* rejectInvalid() {
+    for (const args of [
+      [],
+      ["deploy"],
+      ["deploy", "staging"],
+      ["plan", "preview"],
+      ["plan", "preview-rooms"],
+      ["destroy", "preview", "rooms"],
+      ["deploy", "production", "--no"],
+      ["deploy", "production", "--yes", "--yes"],
+      ["deploy", "staging", "--yes"],
+      ["plan", "production", "--yes"],
+      ["smoke", "production", "--yes"],
+      ["smoke", "prod"],
+      ["smoke", "staging"],
+    ]) {
+      expect(yield* Effect.flip(resolveRelease(args))).toBeInstanceOf(
+        ReleaseError
       );
-
-      const invalid = yield* Effect.flip(
-        resolveRelease(["destroy", "preview", "../main"])
-      );
-
-      expect(invalid).toBeInstanceOf(ReleaseError);
-      expect(Redacted.isRedacted(invalid.cause)).toBe(true);
-    }).pipe(Effect.provide(services))
+    }
+  })
 );
 
 const buildStep = [["--cwd", "../..", "build"]];
@@ -155,7 +68,7 @@ const offline = [
   ["--cwd", "../..", "check"],
   ["--cwd", "../..", "test:oracles"],
   ["local stack"],
-  ["--cwd", "../..", "tools/mutation.ts"],
+  ["--cwd", "../..", "tools/mutation.ts", "--changed"],
 ];
 
 const rehearsal = (
@@ -188,8 +101,6 @@ const rehearsal = (
   return { calls, checks, inputs, environments };
 };
 
-const noDocker = () => Effect.succeed({});
-
 const alchemy = (verb: string, stage: string) => [
   "varlock",
   "run",
@@ -207,24 +118,43 @@ layer(services)((test) => {
     "deploy builds, validates artifacts, plans and deploys without running the full verification suite",
     () =>
       Effect.gen(function* deploy() {
-        for (const args of [
-          ["deploy", "production"],
-          ["deploy", "staging"],
-          ["deploy", "preview", "rooms"],
-        ]) {
-          const release = yield* resolveRelease(args, () =>
-            Effect.succeed("rooms")
-          );
-
-          const { calls, checks } = rehearsal();
-          yield* runRelease(release, checks, noDocker);
-          expect(calls).toEqual([
-            ...buildStep,
-            alchemy("plan", release.target.stage),
-            alchemy("deploy", release.target.stage),
-          ]);
-        }
+        const release = yield* resolveRelease(["deploy", "production"]);
+        expect(release.action).toBe("deploy");
+        expect(release.target.stage).toBe("production");
+        expect(release.target.url).toBe("https://wordrally.devryan.io");
+        const { calls, checks } = rehearsal();
+        yield* runRelease(release, checks, true);
+        expect(calls).toEqual([
+          ...buildStep,
+          alchemy("plan", release.target.stage),
+          alchemy("deploy", release.target.stage),
+        ]);
       })
+  );
+
+  test.effect("only publishing receives unattended or explicit approval", () =>
+    Effect.gen(function* approve() {
+      for (const [interactive, ...flags] of [
+        [false],
+        [true, "--yes"],
+        [true, "--", "--yes"],
+      ] as const) {
+        const { calls, checks } = rehearsal();
+
+        const release = yield* resolveRelease([
+          "deploy",
+          "production",
+          ...flags,
+        ]);
+
+        yield* runRelease(release, checks, interactive);
+        expect(calls).toEqual([
+          ...buildStep,
+          alchemy("plan", "production"),
+          [...alchemy("deploy", "production"), "--yes"],
+        ]);
+      }
+    })
   );
 
   test.effect("changed inputs or a failed step prevent deployment", () =>
@@ -240,9 +170,7 @@ layer(services)((test) => {
           count > index ? Effect.fail(failure) : Effect.void
         );
 
-        const failed = yield* Effect.flip(
-          runRelease(release, checks, noDocker)
-        );
+        const failed = yield* Effect.flip(runRelease(release, checks));
 
         expect(failed).toBe(failure);
         expect(calls).toEqual(beforePublish.slice(0, index + 1));
@@ -257,7 +185,7 @@ layer(services)((test) => {
           })
         );
 
-        const drift = yield* Effect.flip(runRelease(release, checks, noDocker));
+        const drift = yield* Effect.flip(runRelease(release, checks));
 
         expect(drift).toBeInstanceOf(VerificationError);
         expect(calls).toEqual(beforePublish);
@@ -273,12 +201,19 @@ layer(services)((test) => {
         yield* verify(checks);
         expect(environments).toEqual([
           undefined,
-          { TURBO_FORCE: "true" },
+          undefined,
           { ORACLE_SEED: "42" },
           undefined,
           undefined,
         ]);
         expect(calls).toEqual(offline);
+
+        const full = rehearsal();
+        yield* verify(full.checks, true);
+        expect(full.calls).toEqual([
+          ...offline.slice(0, -1),
+          ["--cwd", "../..", "tools/mutation.ts", "--all"],
+        ]);
 
         for (const field of ["source", "build"] as const) {
           for (const after of [2, 3, 4, 5]) {
@@ -292,6 +227,7 @@ layer(services)((test) => {
 
             const drift = yield* Effect.flip(verify(state.checks));
             expect(drift).toBeInstanceOf(VerificationError);
+            expect(drift.message).toContain("Source or build outputs changed");
             expect(state.calls).toEqual(offline.slice(0, after));
           }
         }
@@ -320,34 +256,26 @@ layer(services)((test) => {
       })
   );
 
-  test.effect("smoke, plan and preview removal never start a deployment", () =>
+  test.effect("smoke and plan never start a deployment", () =>
     Effect.gen(function* otherActions() {
       const { calls, checks } = rehearsal();
 
       for (const args of [
         ["plan", "production"],
-        ["smoke", "staging"],
-        ["destroy", "preview", "rooms"],
+        ["smoke", "production"],
       ]) {
-        const release = yield* resolveRelease(args, () =>
-          Effect.succeed("rooms")
-        );
+        const release = yield* resolveRelease(args);
 
-        yield* runRelease(
-          release,
-          {
-            ...checks,
-            source: unexpectedVerification(),
-            build: unexpectedVerification(),
-          },
-          unexpectedDocker
-        );
+        yield* runRelease(release, {
+          ...checks,
+          source: unexpectedVerification(),
+          build: unexpectedVerification(),
+        });
       }
 
       expect(calls).toEqual([
         alchemy("plan", "production"),
-        ["smoke", "staging"],
-        alchemy("destroy", "preview-rooms"),
+        ["smoke", "production"],
       ]);
     })
   );
@@ -438,6 +366,8 @@ it.effect(
       expect(before).toMatch(/^[a-f0-9]{64}$/u);
       expect(yield* revision("def")).not.toBe(before);
       yield* fs.writeFileString("../../ignored.txt", "ignored");
+      yield* fs.writeFileString("../../sample.env", "ignored");
+      yield* fs.writeFileString("../../.environment", "ignored");
       expect(yield* revision("abc")).toBe(before);
 
       for (const file of files) {
@@ -464,13 +394,17 @@ const chunk = "chunk-1234abcd.js";
 const seedBuild = Effect.gen(function* seedBuild() {
   const fs = yield* FileSystem.FileSystem;
 
-  for (const dir of ["../core/src", "../core/dist", "../../apps/web/dist"]) {
+  for (const dir of [
+    "../core/src/protocol",
+    "../core/dist/protocol",
+    "../../apps/web/dist",
+  ]) {
     yield* fs.makeDirectory(dir, { recursive: true });
   }
 
-  yield* fs.writeFileString("../core/src/wire.ts", "export {}");
+  yield* fs.writeFileString("../core/src/protocol/wire.ts", "export {}");
   yield* fs.writeFileString("../core/src/types.d.ts", "export {}");
-  yield* fs.writeFileString("../core/dist/wire.js", "export {}");
+  yield* fs.writeFileString("../core/dist/protocol/wire.js", "export {}");
 
   for (const file of [...siteAssets(Theme).fixed, chunk]) {
     yield* fs.writeFileString(`../../apps/web/dist/${file}`, file);
@@ -488,7 +422,7 @@ it.effect(
       expect(before).toMatch(/^[a-f0-9]{64}$/u);
 
       for (const file of [
-        "../core/dist/wire.js",
+        "../core/dist/protocol/wire.js",
         "../../apps/web/dist/app.js",
         "../../apps/web/dist/sculpture.js",
         `../../apps/web/dist/${chunk}`,
@@ -535,11 +469,28 @@ it.effect(
         yield* fs.writeFileString(`../../apps/web/dist/${file}`, file);
       }
 
-      yield* fs.remove("../core/dist/wire.js");
-      const error = yield* Effect.flip(buildRevision);
-      expect(error).toBeInstanceOf(VerificationError);
-      expect(error.message).toBe(
-        "Incomplete core build in packages/core/dist."
+      // A partial build must fail even when another source has a matching output.
+      yield* fs.writeFileString("../core/src/client.tsx.ts", "export {}");
+      expect((yield* Effect.flip(buildRevision)).message).toContain(
+        "Incomplete core build"
       );
+      yield* fs.writeFileString("../core/dist/client.tsx.js", "export {}");
+      yield* buildRevision;
+      yield* fs.remove("../core/src/client.tsx.ts");
+      yield* fs.remove("../core/dist/client.tsx.js");
+
+      // Both a missing module and a declaration-only source tree are invalid.
+      for (const file of [
+        "../core/dist/protocol/wire.js",
+        "../core/src/protocol/wire.ts",
+      ]) {
+        yield* fs.remove(file);
+        const error = yield* Effect.flip(buildRevision);
+        expect(error).toBeInstanceOf(VerificationError);
+        expect(error.message).toBe(
+          "Incomplete core build in packages/core/dist."
+        );
+        yield* fs.writeFileString(file, "export {}");
+      }
     }).pipe(Effect.provide(revisionServices))
 );

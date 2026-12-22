@@ -8,7 +8,7 @@ type Call = Parameters<NonNullable<Visitor["CallExpression"]>>[0];
 
 type AstNode = Call["parent"];
 
-const keyName = (key: AstNode, computed = false) => {
+const keyName = (key: AstNode, computed = false): string | null | undefined => {
   if (key.type === "Identifier" && !computed) {
     return key.name;
   }
@@ -20,6 +20,8 @@ const keyName = (key: AstNode, computed = false) => {
   if (key.type === "TemplateLiteral" && key.expressions.length === 0) {
     return key.quasis[0]?.value.cooked;
   }
+
+  return undefined;
 };
 
 const forbiddenMembers = (
@@ -31,7 +33,7 @@ const forbiddenMembers = (
     const owners = new Set([owner]);
 
     const report = (node: AstNode, name: string | null | undefined) => {
-      if (name && names.includes(name)) {
+      if (name !== undefined && name !== null && names.includes(name)) {
         context.report({
           node,
           message: `${message} instead of ${owner}.${name} in tests.`,
@@ -102,7 +104,9 @@ const forbiddenMembers = (
   },
 });
 
-const registration = (call: Call) => {
+const registration = (
+  call: Call
+): { readonly property: boolean; readonly scoped: boolean } | undefined => {
   let target = call.callee;
   let property = false;
 
@@ -122,7 +126,7 @@ const registration = (call: Call) => {
         target.object.type !== "Identifier" ||
         !["it", "test"].includes(target.object.name)
       ) {
-        return;
+        return undefined;
       }
 
       return { property, scoped: true };
@@ -130,15 +134,19 @@ const registration = (call: Call) => {
 
     if (name === "prop") {
       property = true;
-    } else if (!name || !["only", "skip", "fails", "each"].includes(name)) {
-      return;
+    } else if (
+      name === undefined ||
+      name === null ||
+      !["only", "skip", "fails", "each"].includes(name)
+    ) {
+      return undefined;
     }
 
     target = target.object;
   }
 
   if (target.type !== "Identifier") {
-    return;
+    return undefined;
   }
 
   if (["effect", "live"].includes(target.name)) {
@@ -151,6 +159,8 @@ const registration = (call: Call) => {
   ) {
     return { property: true, scoped: false };
   }
+
+  return undefined;
 };
 
 const isScope = (node: AstNode) =>
@@ -198,7 +208,7 @@ const noRedundantScope: Rule = {
       CallExpression(node) {
         const test = registration(node);
 
-        if (!test?.scoped) {
+        if (test?.scoped !== true) {
           return;
         }
 
@@ -299,7 +309,7 @@ const requirePropertySeed: Rule = {
         const helper =
           node.callee.type === "Identifier" && helpers.has(node.callee.name);
 
-        if (!helper && !registration(node)?.property) {
+        if (!helper && registration(node)?.property !== true) {
           return;
         }
 

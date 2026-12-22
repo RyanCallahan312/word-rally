@@ -55,7 +55,7 @@ import type { IndexedWord } from "#lexicon";
 import { WordEntry } from "#schema";
 import type { WordEntryData } from "#schema";
 
-const alphabet = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const letters = fc.constantFrom(...alphabet);
 const answer = fc.string({ unit: letters, minLength: 3, maxLength: 9 });
 const budget = { runs: 100, fixedSeeds: [1503] };
@@ -72,9 +72,10 @@ const fields = (lines: readonly string[], pattern: RegExp) =>
     )
   );
 
-const raw = [
-  ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ# \t0123456789-.",
-];
+const raw =
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ# \t0123456789-.".split(
+    ""
+  );
 
 const files = fc.record({
   denied: fc.array(
@@ -354,7 +355,7 @@ const rackReach = ({ root, words }: Rack) => {
     words.some(
       (word) =>
         word.length <= root.length &&
-        [...word].every((tile) => root.includes(tile)) &&
+        word.split("").every((tile) => root.includes(tile)) &&
         !spends(root, word)
     )
   ) {
@@ -373,7 +374,9 @@ const rackReach = ({ root, words }: Rack) => {
     states.push("shared length");
   }
 
-  if (words.some((word) => [...word].some((tile) => !root.includes(tile)))) {
+  if (
+    words.some((word) => word.split("").some((tile) => !root.includes(tile)))
+  ) {
     states.push("missing letter");
   }
 
@@ -396,7 +399,7 @@ const rackReach = ({ root, words }: Rack) => {
 // without relying on a production count buffer.
 const tiles = (word: string) => {
   const columns = alphabet.map((tile) =>
-    [...word].filter((letter) => letter === tile)
+    word.split("").filter((letter) => letter === tile)
   );
 
   return {
@@ -551,7 +554,7 @@ oracleProperty({
         const index = buildIndex(ranked(words));
         observe("search", {
           fits: words.map((word) =>
-            [...word].every((tile) => root.includes(tile))
+            word.split("").every((tile) => root.includes(tile))
           ),
           matches: findSubWords(root, index)
             .map(snapshot)
@@ -630,13 +633,14 @@ oracleProperty({
     ...valid.map(() => true),
     ...invalid.map(() => false),
   ],
-  driver: ({ valid, invalid }, observe) =>
+  driver: ({ valid, invalid }, observe) => {
     observe(
       "return",
       [...valid, ...invalid].map((input) =>
         Result.isSuccess(decodeWordEntry(input, { onExcessProperty: "error" }))
       )
-    ),
+    );
+  },
   check: (_, trace, expected) =>
     differs("return", "ranked answer", trace[0]?.value, expected) ?? pass,
   calibrations: [

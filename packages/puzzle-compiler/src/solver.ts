@@ -20,7 +20,7 @@ import type {
   SolveOptionsData,
 } from "#schema";
 
-const alphabet = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 export const defaultPlan = (perLevel = 50): readonly LevelPlanData[] => {
   const l1Five = Math.max(1, Math.round(perLevel * 0.16));
@@ -83,7 +83,9 @@ export const visibleSignature = (
   rack: string,
   hidden: readonly number[]
 ): string => {
-  const masked = [...rack].map((face, i) => (hidden.includes(i) ? "?" : face));
+  const masked = rack
+    .split("")
+    .map((face, i) => (hidden.includes(i) ? "?" : face));
 
   return pipe(masked, Arr.sortWith(Fn.identity, Order.String), Arr.join(""));
 };
@@ -106,7 +108,7 @@ const surplus = (a: Uint8Array, b: Uint8Array) => {
       const absent = Number(other === 0);
 
       if (difference > 1 + absent) {
-        return;
+        return null;
       }
 
       tiles += difference;
@@ -310,7 +312,7 @@ const pickHidden = Effect.fnUntraced(function* pickHidden(
     readonly score: number;
   }[] = [];
 
-  for (const [index, face] of [...root].entries()) {
+  for (const [index, face] of root.split("").entries()) {
     const occurrences = answers.filter((word) => word.includes(face)).length;
     const jitter = (yield* Random.next) * 3;
 
@@ -446,7 +448,8 @@ export const popularizeAnswers = (
   }
 
   const subWords = findSubWords(spec.root, rootIndex).filter(
-    (entry) => entry.word === spec.root || !removedWords?.has(entry.word)
+    (entry) =>
+      entry.word === spec.root || removedWords?.has(entry.word) !== true
   );
 
   const answers = selectAnswers(rootEntry, subWords, 8, spec.answers.length);

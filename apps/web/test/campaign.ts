@@ -60,13 +60,13 @@ const setup = Effect.gen(function* setup() {
     height: number,
     route = "/"
   ) {
-    const p = yield* playwright(() =>
-      edge.newPage({ viewport: { width, height } })
+    const p = yield* playwright(
+      async () => await edge.newPage({ viewport: { width, height } })
     );
 
     yield* diagnostics(p, issues);
     p.setDefaultTimeout(15_000);
-    yield* playwright(() => p.goto(target.origin + route));
+    yield* playwright(async () => await p.goto(target.origin + route));
 
     return p;
   });
@@ -75,13 +75,21 @@ const setup = Effect.gen(function* setup() {
     p: Page,
     name: string
   ) {
-    yield* playwright(() => p.evaluate(() => document.fonts.ready));
-    yield* playwright(() =>
-      p.screenshot({ path: path.join(".cache", capture, `${name}.png`) })
+    yield* playwright(
+      async () => await p.evaluate(async () => await document.fonts.ready)
+    );
+    yield* playwright(
+      async () =>
+        await p.screenshot({
+          path: path.join(".cache", capture, `${name}.png`),
+        })
     );
     assert.ok(
-      yield* playwright(() =>
-        p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+      yield* playwright(
+        async () =>
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth
+          )
       ),
       name
     );
@@ -94,8 +102,9 @@ const setup = Effect.gen(function* setup() {
   const code = yield* readCode(host);
 
   assert.ok(
-    yield* playwright(() =>
-      host.getByRole("button", { name: "Start game" }).isDisabled()
+    yield* playwright(
+      async () =>
+        await host.getByRole("button", { name: "Start game" }).isDisabled()
     )
   );
 
@@ -104,9 +113,9 @@ const setup = Effect.gen(function* setup() {
   yield* waitFor(first.getByText("You're in, June!"));
 
   const second = yield* page(360, 640);
-  yield* playwright(() =>
-    second.getByLabel("Room code").fill(Str.toLowerCase(code))
-  );
+  yield* playwright(async () => {
+    await second.getByLabel("Room code").fill(Str.toLowerCase(code));
+  });
   yield* click(second, "Join by code");
   yield* join(second, "Jay");
   yield* waitFor(second.getByText("You're in, Jay!"));
@@ -128,22 +137,30 @@ const controls = Effect.fn("Campaign.controls")(function* controls(
   if (level === 1) {
     yield* click(first, "Shuffle");
     const tile = first.locator(".tile").first();
-    yield* playwright(() => tile.click());
-    assert.ok(yield* playwright(() => tile.isDisabled()));
+    yield* playwright(async () => {
+      await tile.click();
+    });
+    assert.ok(yield* playwright(async () => await tile.isDisabled()));
     yield* click(first, "Undo");
-    assert.ok(yield* playwright(() => tile.isEnabled()));
-    yield* playwright(() => first.setViewportSize({ width: 360, height: 328 }));
+    assert.ok(yield* playwright(async () => await tile.isEnabled()));
+    yield* playwright(async () => {
+      await first.setViewportSize({ width: 360, height: 328 });
+    });
     yield* shot(first, "keyboard");
-    yield* playwright(() => first.setViewportSize({ width: 360, height: 640 }));
+    yield* playwright(async () => {
+      await first.setViewportSize({ width: 360, height: 640 });
+    });
   }
 
   if (level === 2) {
     yield* click(first, "Mystery letter");
-    yield* playwright(() =>
-      first.locator(".alphabet").getByText("A", { exact: true }).click()
-    );
+    yield* playwright(async () => {
+      await first.locator(".alphabet").getByText("A", { exact: true }).click();
+    });
     assert.equal(
-      yield* playwright(() => first.getByLabel("Your guess").inputValue()),
+      yield* playwright(
+        async () => await first.getByLabel("Your guess").inputValue()
+      ),
       "A"
     );
     yield* click(first, "Clear");
@@ -154,11 +171,14 @@ const resume = Effect.fn("Campaign.resume")(function* resume({
   host,
   first,
 }: Game) {
-  yield* playwright(() => first.reload());
+  yield* playwright(async () => await first.reload());
   yield* waitFor(first.getByLabel("Your guess"));
-  yield* playwright(() => host.reload());
+  yield* playwright(async () => await host.reload());
   yield* waitFor(host.locator(".found").nth(3));
-  assert.equal(yield* playwright(() => host.locator(".found").count()), 4);
+  assert.equal(
+    yield* playwright(async () => await host.locator(".found").count()),
+    4
+  );
 });
 
 const guess = Effect.fn("Campaign.guess")(function* guess(
@@ -167,10 +187,14 @@ const guess = Effect.fn("Campaign.guess")(function* guess(
   word: string
 ) {
   const field = phone.getByLabel("Your guess");
-  yield* playwright(() => field.fill(word));
-  assert.equal(yield* playwright(() => field.inputValue()), word);
+  yield* playwright(async () => {
+    await field.fill(word);
+  });
+  assert.equal(yield* playwright(async () => await field.inputValue()), word);
 
-  const [elapsed] = yield* playwright(() => field.press("Enter")).pipe(
+  const [elapsed] = yield* playwright(async () => {
+    await field.press("Enter");
+  }).pipe(
     Effect.andThen(
       waitFor(host.locator(".found").getByText(word, { exact: true }))
     ),
@@ -214,10 +238,11 @@ const play = Effect.gen(function* play() {
     yield* waitFor(host.getByText(`${total} total pts`));
     yield* shot(host, `result-${level}`);
     assert.ok(
-      yield* playwright(() =>
-        host.evaluate(
-          () => document.documentElement.scrollHeight <= innerHeight
-        )
+      yield* playwright(
+        async () =>
+          await host.evaluate(
+            () => document.documentElement.scrollHeight <= innerHeight
+          )
       )
     );
     yield* click(host, level === 5 ? "Play again" : "Next level");
@@ -236,7 +261,10 @@ const play = Effect.gen(function* play() {
 
   yield* waitFor(host.locator(".lobby"));
   assert.equal(yield* readCode(host), code);
-  assert.equal(yield* playwright(() => host.locator(".member").count()), 2);
+  assert.equal(
+    yield* playwright(async () => await host.locator(".member").count()),
+    2
+  );
   yield* shot(host, "replay");
   yield* click(host, "Leave");
   yield* waitFor(first.locator(".home"));

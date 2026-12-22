@@ -34,10 +34,18 @@ export const playwright = <A>(run: () => Promise<A>) =>
 
 export const launchBrowser = (ignoreDefaultArgs: string[] = []) =>
   Effect.acquireRelease(
-    playwright(() =>
-      chromium.launch({ channel: "msedge", headless: true, ignoreDefaultArgs })
+    playwright(
+      async () =>
+        await chromium.launch({
+          channel: "msedge",
+          headless: true,
+          ignoreDefaultArgs,
+        })
     ),
-    (edge) => playwright(() => edge.close()).pipe(Effect.orDie)
+    (edge) =>
+      playwright(async () => {
+        await edge.close();
+      }).pipe(Effect.orDie)
   );
 
 export const browser = launchBrowser();
@@ -53,13 +61,17 @@ export const localOrigin = Effect.gen(function* localOrigin() {
 }).pipe(Effect.withSpan("Browser.localOrigin"));
 
 export const click = (page: Page, name: string) =>
-  playwright(() => page.getByRole("button", { name }).click());
+  playwright(async () => {
+    await page.getByRole("button", { name }).click();
+  });
 
 export const waitFor = (locator: Locator) =>
-  playwright(() => locator.waitFor());
+  playwright(async () => {
+    await locator.waitFor();
+  });
 
 export const readCode = (host: Page) =>
-  playwright(() => host.locator(".code").textContent()).pipe(
+  playwright(async () => await host.locator(".code").textContent()).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Code))
   );
 
@@ -67,7 +79,9 @@ export const join = Effect.fn("Browser.join")(function* join(
   page: Page,
   name: string
 ) {
-  yield* playwright(() => page.getByLabel("Nickname").fill(name));
+  yield* playwright(async () => {
+    await page.getByLabel("Nickname").fill(name);
+  });
   yield* click(page, "Join game");
 });
 
@@ -75,7 +89,9 @@ export const diagnostics = (
   page: Page,
   issues: MutableList.MutableList<string>
 ) => {
-  const pageError = (error: Error) => MutableList.append(issues, error.message);
+  const pageError = (error: Error) => {
+    MutableList.append(issues, error.message);
+  };
 
   const log = (event: ConsoleMessage) => {
     if (event.type() === "error" || event.type() === "warning") {
@@ -185,24 +201,26 @@ export const readPuzzle = Effect.fn("Browser.readPuzzle")(function* readPuzzle(
   yield* waitFor(host.locator(".board:not(.done)"));
   yield* waitFor(first.getByLabel("Your guess"));
 
-  const faces = yield* playwright(() =>
-    host
-      .locator(".tile")
-      .evaluateAll((tiles) =>
-        tiles.map((tile) => tile.textContent?.slice(0, 1) ?? "")
-      )
+  const faces = yield* playwright(
+    async () =>
+      await host
+        .locator(".tile")
+        .evaluateAll((tiles) =>
+          tiles.map((tile) => tile.textContent?.slice(0, 1) ?? "")
+        )
   );
 
-  const slotLengths = yield* playwright(() =>
-    host
-      .locator(".slot b")
-      .evaluateAll((slots) =>
-        slots.map((slot) => (slot.textContent ?? "").trim().length)
-      )
+  const slotLengths = yield* playwright(
+    async () =>
+      await host
+        .locator(".slot b")
+        .evaluateAll((slots) =>
+          slots.map((slot) => (slot.textContent ?? "").trim().length)
+        )
   );
 
-  const meterText = yield* playwright(() =>
-    host.locator(".meter b").textContent()
+  const meterText = yield* playwright(
+    async () => await host.locator(".meter b").textContent()
   );
 
   const { goal } = yield* Schema.decodeUnknownEffect(Meter)(

@@ -10,14 +10,11 @@ const core = (file: string) =>
 const suites = {
   core: "packages/core/test/**/*.test.ts",
   web: "apps/web/test/**/*.test.ts",
-  "infra/rooms":
-    "packages/infra/test/{actor,actor.upgrade,rooms,probe,schema}.test.ts",
-  "infra/cloudflare": "packages/infra/test/cloudflare.test.ts",
-  "infra/rivet": "packages/infra/test/rivet.test.ts",
-  "infra/deployment": "packages/infra/test/{deployment,release}.test.ts",
+  "infra/rooms": "packages/infra/test/{actor.upgrade,alchemy}.test.ts",
+  "infra/deployment":
+    "packages/infra/test/{alchemy,deployment,release}.test.ts",
   "infra/local": "packages/infra/test/{changes,local}.test.ts",
-  "infra/platform": "packages/infra/test/platform.test.ts",
-  "infra/architecture": "packages/infra/test/architecture.test.ts",
+  "infra/platform": "packages/infra/test/{local,platform}.test.ts",
   "puzzle-compiler": "packages/puzzle-compiler/test/**/*.test.ts",
 };
 
@@ -41,7 +38,11 @@ export default defineConfig({
     setupFiles: ["packages/test-support/setup.ts"],
     include: Object.entries(suites)
       .filter(
-        ([name]) => !scope || name === scope || name.startsWith(`${scope}/`)
+        ([name]) =>
+          scope === undefined ||
+          scope === "" ||
+          name === scope ||
+          name.startsWith(`${scope}/`)
       )
       .map(([, glob]) => glob),
     testTimeout: 30_000,

@@ -62,7 +62,10 @@ const positive = Schema.decodeSync(
 
 const workers = positive(opts.workers);
 
-assert.ok(opts.out, "--out <dir> is required");
+assert.ok(
+  opts.out !== undefined && opts.out.length > 0,
+  "--out <dir> is required"
+);
 
 const web = path.resolve(import.meta.dirname, "..");
 
@@ -95,9 +98,9 @@ const changed = () => {
   for (const name of files.filter((f) =>
     /^(?:artwork\/experiments|src\/theme)\//u.test(f)
   )) {
-    const match = path
-      .basename(name)
-      .match(/^(?:v|shader|cat|theme-)?\d{2}(?=[.-])/u);
+    const match = /^(?:v|shader|cat|theme-)?\d{2}(?=[.-])/u.exec(
+      path.basename(name)
+    );
 
     if (!match) {
       return numberedThemes;
@@ -118,7 +121,7 @@ const select = (value: string) => {
 };
 
 const selected = select(opts.themes);
-const frames = opts.fast ? 240 : 384;
+const frames = opts.fast === true ? 240 : 384;
 
 // Map every scripted input onto draft time, rather than dropping taps between samples.
 const sample = (i: number) => Math.round(((i - 48) * frames) / 384);
@@ -130,7 +133,7 @@ for (const [when, word] of [
   [282, "STEAM"],
   [341, "STREAM"],
 ] as const) {
-  for (const [k, l] of [...word].entries()) {
+  for (const [k, l] of word.split("").entries()) {
     inputs.set(sample(when + k * 5), l);
   }
 
@@ -226,8 +229,8 @@ em{font-style:normal;font-size:16px;font-weight:900;letter-spacing:.02em;border:
 </header><iframe title="Host" name="host" src="/?host" width="1280" height="720"></iframe></div>
 <iframe title="Player" id="ph" name="phone" src="/?room=ZOOM" width="390" height="844"></iframe></html>`;
 
-const tick = (page: Page, time: number) =>
-  page.evaluate((at) => {
+const tick = async (page: Page, time: number) => {
+  await page.evaluate((at) => {
     for (const f of document.querySelectorAll("iframe")) {
       const doc = f.contentDocument;
 
@@ -259,12 +262,14 @@ const tick = (page: Page, time: number) =>
       }
     }
   }, time);
+};
 
-const wait = (frame: Frame, selector: string) =>
-  frame.locator(selector).first().waitFor({ state: "attached" });
+const wait = async (frame: Frame, selector: string) => {
+  await frame.locator(selector).first().waitFor({ state: "attached" });
+};
 
-const tap = (frame: Frame, selector: string) =>
-  frame
+const tap = async (frame: Frame, selector: string) => {
+  await frame
     .locator(selector)
     .first()
     .evaluate((el) => {
@@ -300,6 +305,7 @@ const tap = (frame: Frame, selector: string) =>
         el.click();
       }
     });
+};
 
 const verifyGL = async (frame: Frame, id: Numbered) => {
   const selector =
@@ -316,7 +322,7 @@ const verifyGL = async (frame: Frame, id: Numbered) => {
         const gl = el.getContext("webgl2");
 
         return (
-          gl &&
+          gl !== null &&
           !gl.isContextLost() &&
           gl.getError() === gl.NO_ERROR &&
           gl.drawingBufferWidth > 0
@@ -348,9 +354,9 @@ const encode = (target: string) =>
       "-threads",
       "4",
       "-preset",
-      opts.fast ? "ultrafast" : "veryfast",
+      opts.fast === true ? "ultrafast" : "veryfast",
       "-crf",
-      opts.fast ? "21" : "17",
+      opts.fast === true ? "21" : "17",
       "-pix_fmt",
       "yuv420p",
       "-movflags",
@@ -360,8 +366,9 @@ const encode = (target: string) =>
     { stdin: "pipe", stderr: "inherit" }
   );
 
-const send = (socket: WebSocketRoute, msg: MessageData) =>
+const send = (socket: WebSocketRoute, msg: MessageData) => {
   socket.send(Schema.encodeSync(messageJson)(msg));
+};
 
 const simulate = async (
   page: Page,
@@ -373,9 +380,27 @@ const simulate = async (
   page.setDefaultTimeout(30_000);
   // Freeze the FLIP synchronously, even if a compositor stalls before the first sample.
   await page.addInitScript(() => {
-    const { animate: original } = Element.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "animate"
+    );
+
+    if (descriptor === undefined) {
+      return;
+    }
+
+    interface SavedAnimate {
+      animate?: typeof Element.prototype.animate;
+    }
+
+    const saved: SavedAnimate = {};
+    Object.defineProperty(saved, "animate", descriptor);
     Element.prototype.animate = function animate(...args) {
-      const animation = original.apply(this, args);
+      if (saved.animate === undefined) {
+        throw new Error("Missing Element.prototype.animate");
+      }
+
+      const animation = saved.animate.apply(this, args);
       const { effect } = animation;
 
       if (
@@ -437,7 +462,10 @@ const simulate = async (
     }
 
     update();
-    assert.equal(plan.outcome, player ? "Scored" : "OK");
+    assert.equal(
+      plan.outcome,
+      player !== null && player.length > 0 ? "Scored" : "OK"
+    );
   };
 
   const pop = async (role: string | null) => {
@@ -449,19 +477,21 @@ const simulate = async (
     await command(role, item.cmd, item.socket);
   };
 
-  await page.route("**/api/**", (route) => {
+  await page.route("**/api/**", async (route) => {
     const player =
       Schema.decodeUnknownSync(
         Schema.Struct({ name: Schema.optional(Schema.String) })
       )(route.request().postDataJSON()).name ?? null;
 
-    return route.fulfill({
+    const ticket = player !== null && player.length > 0 ? player : "host";
+
+    await route.fulfill({
       json: Connection.make({
         code: Code.make("ZOOM"),
         player,
         credential: "rally",
-        ticket: player || "host",
-        url: `/ws/${player || "host"}`,
+        ticket,
+        url: `/ws/${ticket}`,
         protocols: ["game"],
       }),
     });
@@ -494,7 +524,11 @@ const simulate = async (
     phone.locator("#entry").fill("Mia"),
   ]);
   await Promise.all(
-    page.frames().map((f) => f.evaluate(() => document.fonts.ready))
+    page
+      .frames()
+      .map(
+        async (f) => await f.evaluate(async () => await document.fonts.ready)
+      )
   );
   await Promise.all([
     host.locator(".host-action .primary").click(),
@@ -510,19 +544,19 @@ const simulate = async (
     })
   );
 
-  const both = <T>(fn: (frame: Frame) => Promise<T>) =>
-    Promise.all([host, phone].map(fn));
+  const both = async <T>(fn: (frame: Frame) => Promise<T>) =>
+    await Promise.all([host, phone].map(fn));
 
   await both(async (f) => {
     await wait(f, `.room[data-theme="${id}"]`);
     await f.waitForFunction(
       (key) =>
-        [...document.styleSheets].some((s) =>
-          s.href?.endsWith(`/theme-${key}.css`)
+        [...document.styleSheets].some(
+          (s) => s.href?.endsWith(`/theme-${key}.css`) === true
         ),
       id
     );
-    await f.evaluate(() => document.fonts.ready);
+    await f.evaluate(async () => await document.fonts.ready);
   });
   await page.mouse.move(0, 0);
   const cdp = await page.context().newCDPSession(page);
@@ -533,7 +567,9 @@ const simulate = async (
     if (i === sample(84)) {
       await tap(host, ".team .primary");
       await pop(null);
-      await both((f) => wait(f, ".countdown"));
+      await both(async (f) => {
+        await wait(f, ".countdown");
+      });
     }
 
     const timeMs = times.get(i);
@@ -563,7 +599,7 @@ const simulate = async (
           ""
       );
       await pop("Mia");
-    } else if (action) {
+    } else if (action !== undefined && action.length > 0) {
       const tile = `.tile[aria-label^="${action} "]`;
       await tap(phone, tile);
       await wait(phone, `${tile}:disabled`);
@@ -571,7 +607,7 @@ const simulate = async (
 
     const word = bots.get(i);
 
-    if (word) {
+    if (word !== undefined && word.length > 0) {
       seq += 1;
       await command(
         seq % 2 ? "Kai" : "Zoe",
@@ -584,7 +620,7 @@ const simulate = async (
       );
     }
 
-    if (word || action === "send") {
+    if ((word !== undefined && word.length > 0) || action === "send") {
       assert.ok("finds" in game);
       await wait(host, `:nth-match(.found, ${game.finds.length})`);
     }
@@ -603,7 +639,9 @@ const simulate = async (
     }
 
     if (webgl && [sample(144), sample(263), sample(362)].includes(i)) {
-      await both((f) => verifyGL(f, id));
+      await both(async (f) => {
+        await verifyGL(f, id);
+      });
     }
 
     await tick(page, (1000 * (i + 12)) / 24);
@@ -621,11 +659,11 @@ const simulate = async (
 
     const { data } = await cdp.send("Page.captureScreenshot", {
       format: "jpeg",
-      quality: opts.fast ? 85 : 93,
+      quality: opts.fast === true ? 85 : 93,
       optimizeForSpeed: true,
     });
 
-    encoder.stdin.write(Buffer.from(data, "base64"));
+    await encoder.stdin.write(Buffer.from(data, "base64"));
     await encoder.stdin.flush();
   };
 
@@ -633,7 +671,10 @@ const simulate = async (
     await Effect.runPromise(
       Effect.forEach(
         Array.from({ length: frames }, (_, i) => i),
-        (i) => playwright(() => capture(i)),
+        (i) =>
+          playwright(async () => {
+            await capture(i);
+          }),
         { discard: true }
       )
     );
@@ -734,7 +775,11 @@ const render = async (dir: string) => {
 
       if (failures.length) {
         throw new AggregateError(
-          failures.map((r) => r.reason),
+          failures.map((r) => {
+            const reason: unknown = r.reason;
+
+            return reason;
+          }),
           "Recording failed"
         );
       }
@@ -766,7 +811,10 @@ const refresh = (root: string, round: number) => {
   const source = load("catalog.js");
   const marker = "window.reviewCatalog = ";
   const [prefix, json] = source.split(marker);
-  assert.ok(json, "Missing window.reviewCatalog");
+  assert.ok(
+    json !== undefined && json.length > 0,
+    "Missing window.reviewCatalog"
+  );
 
   const entries = Schema.decodeUnknownSync(Schema.Array(entry))(
     JSON.parse(json.trim().replace(/;$/u, ""))
@@ -780,7 +828,7 @@ const refresh = (root: string, round: number) => {
       : new Set(opts.approved ? list(opts.approved) : []);
 
   const notes = Schema.decodeUnknownSync(Schema.Record(Schema.String, note))(
-    opts.notes
+    opts.notes !== undefined && opts.notes.length > 0
       ? JSON.parse(fs.readFileSync(resolveDir(opts.notes), "utf-8"))
       : {},
     { onExcessProperty: "error" }
@@ -844,14 +892,24 @@ const refresh = (root: string, round: number) => {
   };
 };
 
+const hasText = (value: string | undefined): value is string =>
+  value !== undefined && value.length > 0;
+
 const publish = async () => {
-  const root = opts.theater && resolveDir(opts.theater);
+  const root = hasText(opts.theater) ? resolveDir(opts.theater) : undefined;
   assert.ok(
-    root || !(opts.round || opts.approved || opts.notes),
+    root !== undefined ||
+      !(hasText(opts.round) || hasText(opts.approved) || hasText(opts.notes)),
     "Round options require --theater"
   );
-  const update = root ? refresh(root, positive(opts.round ?? "")) : undefined;
-  const retained = opts.retained && resolveDir(opts.retained);
+
+  const update =
+    root === undefined ? undefined : refresh(root, positive(opts.round ?? ""));
+
+  const retained = hasText(opts.retained)
+    ? resolveDir(opts.retained)
+    : undefined;
+
   const files = selected.flatMap((id) => [`${id}.mp4`, `${id}.jpg`]);
 
   const stills = selected.flatMap((id) => [
@@ -859,7 +917,7 @@ const publish = async () => {
     `${id}-phone.png`,
   ]);
 
-  if (retained) {
+  if (retained !== undefined) {
     for (const name of stills) {
       size(path.join(retained, name));
     }
@@ -873,7 +931,7 @@ const publish = async () => {
       await render(dir);
     }
 
-    if (retained) {
+    if (retained !== undefined) {
       for (const name of stills) {
         fs.copyFileSync(path.join(retained, name), path.join(dir, name));
       }
@@ -885,7 +943,7 @@ const publish = async () => {
       fs.renameSync(path.join(dir, name), path.join(out, name));
     }
 
-    if (root) {
+    if (root !== undefined) {
       const media = path.join(root, "media");
       fs.mkdirSync(media, { recursive: true });
 

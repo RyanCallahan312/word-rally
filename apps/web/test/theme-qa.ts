@@ -141,7 +141,9 @@ const serve = () =>
   });
 
 const server = Effect.acquireRelease(Effect.sync(serve), (s) =>
-  playwright(() => s.stop(true)).pipe(Effect.orDie)
+  playwright(async () => {
+    await s.stop(true);
+  }).pipe(Effect.orDie)
 );
 
 const connect = Effect.fn("ThemeQA.connect")(function* connect(
@@ -159,24 +161,33 @@ const connect = Effect.fn("ThemeQA.connect")(function* connect(
   });
 
   const admitted = yield* Deferred.make<WebSocketRoute>();
-  yield* playwright(() =>
-    page.route(
-      phone ? "**/api/rooms/ABCD/admissions" : "**/api/rooms",
-      (route) => route.fulfill({ json: grant })
-    )
+  yield* playwright(
+    async () =>
+      await page.route(
+        phone ? "**/api/rooms/ABCD/admissions" : "**/api/rooms",
+        async (route) => {
+          await route.fulfill({ json: grant });
+        }
+      )
   );
-  yield* playwright(() =>
-    page.routeWebSocket("**/ABCD/socket", (socket) =>
+  yield* playwright(async () => {
+    await page.routeWebSocket("**/ABCD/socket", (socket) => {
       socket.onMessage(() =>
         Deferred.doneUnsafe(admitted, Effect.succeed(socket))
-      )
-    )
+      );
+    });
+  });
+  yield* playwright(async () => {
+    await page.clock.setFixedTime(0);
+  });
+  yield* playwright(
+    async () => await page.goto(phone ? `${origin}/?room=ABCD` : origin)
   );
-  yield* playwright(() => page.clock.setFixedTime(0));
-  yield* playwright(() => page.goto(phone ? `${origin}/?room=ABCD` : origin));
 
   if (phone) {
-    yield* playwright(() => page.getByLabel("Nickname").fill("Ada"));
+    yield* playwright(async () => {
+      await page.getByLabel("Nickname").fill("Ada");
+    });
   }
 
   yield* click(page, phone ? "Join game" : "Host a game");
@@ -245,7 +256,7 @@ const maxBoard = (done: boolean) => {
       player.finds += 1;
     }
 
-    const shown = done || player;
+    const shown = done || player !== undefined;
 
     return {
       word: shown ? word : null,
@@ -738,7 +749,12 @@ const optical = (image: PNG, rect: Rect | Metrics["avatars"][number]) => {
 
   // Vans and racers replace the initial with a centered illustration.
   // Measure the rendered art's light and dark regions instead of transparent ink.
-  if (avatar && rect.illustration && fg[3] === 0) {
+  if (
+    avatar &&
+    rect.illustration !== undefined &&
+    rect.illustration.length > 0 &&
+    fg[3] === 0
+  ) {
     const dark = sorted[Math.floor(sorted.length * 0.05)] ?? 0;
     const light = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
 
@@ -875,11 +891,10 @@ const frameFailures = (input: {
     [[...headers, ...avatars].some((r) => r.contrast < 4.5), "contrast"],
     [badDecoy(input.decoy), "decoy"],
     [
-      Boolean(
-        m.countdown?.stroke &&
+      m.countdown !== null &&
+        m.countdown.stroke > 0 &&
         m.countdown.paintOrder === "normal" &&
-        /^["']?Nunito\b/iu.test(m.countdown.font)
-      ),
+        /^["']?Nunito\b/iu.test(m.countdown.font),
       "stroke",
     ],
     [theme >= "61" && theme <= "65" && m.captions.length > 0, "captions"],
@@ -897,12 +912,12 @@ const sampleScreenshot = (
   m: Metrics,
   screenshot: string | undefined
 ) =>
-  playwright(() => {
-    if (screenshot) {
-      return page.screenshot({ path: screenshot, fullPage: true });
+  playwright(async () => {
+    if (screenshot !== undefined && screenshot.length > 0) {
+      return await page.screenshot({ path: screenshot, fullPage: true });
     }
 
-    return page.screenshot(
+    return await page.screenshot(
       state === "lobby"
         ? { fullPage: true }
         : {
@@ -917,8 +932,8 @@ const sampleScreenshot = (
   });
 
 const settleAnimations = (page: Page, duringHit: boolean) =>
-  playwright(() =>
-    page.evaluate(async (hitActive) => {
+  playwright(async () => {
+    await page.evaluate(async (hitActive) => {
       await document.fonts.ready;
       await document.documentElement.animate([], 1).finished;
 
@@ -930,8 +945,8 @@ const settleAnimations = (page: Page, duringHit: boolean) =>
           anim.finish();
         }
       }
-    }, duringHit)
-  );
+    }, duringHit);
+  });
 
 const pickFirstTile = (
   page: Page,
@@ -942,7 +957,9 @@ const pickFirstTile = (
   state === "hit" && phone && size === 9
     ? waitFor(page.locator(".phone .tile.decoy").first()).pipe(
         Effect.andThen(
-          playwright(() => page.locator(".phone .tile:enabled").first().click())
+          playwright(async () => {
+            await page.locator(".phone .tile:enabled").first().click();
+          })
         )
       )
     : Effect.void;
@@ -995,14 +1012,15 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
   }
 
   if (theme !== "classic") {
-    yield* playwright(() =>
-      page.waitForFunction(
-        (id) =>
-          [...document.styleSheets].some((sheet) =>
-            sheet.href?.endsWith(`/theme-${id}.css`)
-          ),
-        theme
-      )
+    yield* playwright(
+      async () =>
+        await page.waitForFunction(
+          (id) =>
+            [...document.styleSheets].some(
+              (sheet) => sheet.href?.endsWith(`/theme-${id}.css`) === true
+            ),
+          theme
+        )
     );
   }
 
@@ -1040,10 +1058,10 @@ const measure = Effect.fn("ThemeQA.measure")(function* measure(
   yield* pickFirstTile(page, state, phone, size);
 
   yield* settleAnimations(page, state === "hit");
-  const m = yield* playwright(() => page.evaluate(inspect, frame));
+  const m = yield* playwright(async () => await page.evaluate(inspect, frame));
 
   const screenshot =
-    values.screenshots && states.has(state)
+    values.screenshots === true && states.has(state)
       ? `${values.out}/${name}-${state}-${count || size || "room"}.png`
       : undefined;
 
@@ -1097,8 +1115,11 @@ const batch = Effect.fn("ThemeQA.batch")(function* batch(
   const phone = viewport.width <= 480;
 
   const page = yield* Effect.acquireRelease(
-    playwright(() => edge.newPage({ viewport, hasTouch: phone })),
-    (p) => playwright(() => p.close()).pipe(Effect.orDie)
+    playwright(async () => await edge.newPage({ viewport, hasTouch: phone })),
+    (p) =>
+      playwright(async () => {
+        await p.close();
+      }).pipe(Effect.orDie)
   );
 
   page.setDefaultTimeout(5000);
@@ -1201,12 +1222,15 @@ process.stderr.write(
 
 const json = JSON.stringify(report);
 
-if (values.json) {
+if (values.json !== undefined && values.json.length > 0) {
   await Bun.write(values.json, json);
 } else {
   process.stdout.write(`${json}\n`);
 }
 
-if (values.strict && summary.some((s) => s.issues || s.failures)) {
+if (
+  values.strict === true &&
+  summary.some((s) => s.issues > 0 || s.failures.length > 0)
+) {
   process.exitCode = 1;
 }

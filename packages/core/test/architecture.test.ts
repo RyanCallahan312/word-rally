@@ -4,8 +4,8 @@ import path from "node:path";
 
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { SyntaxKind } from "typescript/unstable/ast";
-import type { Node, SourceFile } from "typescript/unstable/ast";
+import { SyntaxKind } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
 import {
   isCallExpression,
   isExportDeclaration,
@@ -13,10 +13,10 @@ import {
   isImportTypeNode,
   isLiteralTypeNode,
   isStringLiteralLikeNode,
-} from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/async";
-import type { Project } from "typescript/unstable/async";
-import { createVirtualFileSystem } from "typescript/unstable/fs";
+} from "tsrs/ast/is";
+import { API } from "tsrs/async";
+import type { Project } from "tsrs/async";
+import { createFileSystemLayer } from "tsrs/fs";
 import { describe } from "vitest";
 
 const packageRoot = path.resolve(import.meta.dirname, "..");
@@ -71,6 +71,8 @@ const moduleUse = (node: Node) => {
   ) {
     return { kind: "lazy", target: node.arguments[0] } as const;
   }
+
+  return null;
 };
 
 const resolvedEdges = async (
@@ -95,10 +97,46 @@ const resolvedEdges = async (
   );
 
   const loaded = await Promise.all(
-    names.map((name) => program.getSourceFile(name))
+    names.map(async (name) => await program.getSourceFile(name))
   );
 
   const sourceFiles = loaded.filter((file) => file !== undefined);
+
+  const resolveEdge = async (
+    source: SourceFile,
+    target: Node,
+    kind: Edge["kind"],
+    specifier: string
+  ): Promise<Edge | undefined> => {
+    const symbol = await checker.getSymbolAtLocation(target);
+    const rawPath = symbol?.declarations?.[0]?.path;
+
+    const targetFile =
+      rawPath === undefined
+        ? undefined
+        : (canonicalByPath.get(
+            rawPath.replaceAll(path.sep, "/").toLowerCase()
+          ) ?? rawPath);
+
+    if (targetFile === undefined) {
+      assert.ok(
+        !/^\.\.?\//u.test(specifier) && !specifier.startsWith("#"),
+        `Cannot resolve ${specifier} in ${source.fileName}`
+      );
+
+      return undefined;
+    }
+
+    const to = path.relative(root, targetFile).replaceAll(path.sep, "/");
+
+    return to.startsWith("../")
+      ? undefined
+      : {
+          from: path.relative(root, source.fileName).replaceAll(path.sep, "/"),
+          kind: source.isDeclarationFile ? "type" : kind,
+          to,
+        };
+  };
 
   const edges = await Promise.all(
     sourceFiles.flatMap((source) =>
@@ -109,43 +147,7 @@ const resolvedEdges = async (
           return [];
         }
 
-        const specifier = use.target.text;
-
-        return checker
-          .getSymbolAtLocation(use.target)
-          .then((symbol): Edge | undefined => {
-            const rawPath = symbol?.declarations?.[0]?.path;
-
-            const targetFile =
-              rawPath === undefined
-                ? undefined
-                : (canonicalByPath.get(
-                    rawPath.replaceAll(path.sep, "/").toLowerCase()
-                  ) ?? rawPath);
-
-            if (targetFile === undefined) {
-              assert.ok(
-                !/^\.\.?\//u.test(specifier) && !specifier.startsWith("#"),
-                `Cannot resolve ${specifier} in ${source.fileName}`
-              );
-
-              return;
-            }
-
-            const to = path
-              .relative(root, targetFile)
-              .replaceAll(path.sep, "/");
-
-            return to.startsWith("../")
-              ? undefined
-              : {
-                  from: path
-                    .relative(root, source.fileName)
-                    .replaceAll(path.sep, "/"),
-                  kind: source.isDeclarationFile ? "type" : use.kind,
-                  to,
-                };
-          });
+        return [resolveEdge(source, use.target, use.kind, use.target.text)];
       })
     )
   );
@@ -217,38 +219,38 @@ const eagerCycles = (edges: readonly Edge[]): readonly string[] => {
   return cycles;
 };
 
-const createApi = (overrides?: Readonly<Record<string, string>>) => {
-  const virtualFiles: Record<string, string> = {};
-
-  if (overrides) {
-    virtualFiles[packageTsconfig.replaceAll(path.sep, "/")] = JSON.stringify(
-      {
-        ...JSON.parse(readFileSync(packageTsconfig, "utf-8")),
-        compilerOptions: {
-          composite: false,
-          incremental: false,
-          noEmit: true,
-          types: ["bun"],
+const createFileSystemOverrides = (
+  overrides: Readonly<Record<string, string>>
+) => {
+  const entries: [string, string][] = [
+    [
+      packageTsconfig.replaceAll(path.sep, "/"),
+      JSON.stringify(
+        {
+          ...JSON.parse(readFileSync(packageTsconfig, "utf-8")),
+          compilerOptions: {
+            composite: false,
+            incremental: false,
+            noEmit: true,
+            types: ["bun"],
+          },
+          files: Object.keys(overrides).map((name) => `src/${name}`),
+          include: undefined,
         },
-        files: Object.keys(overrides).map((name) => `src/${name}`),
-        include: undefined,
-      },
-      null,
-      2
-    );
+        null,
+        2
+      ),
+    ],
+  ];
 
-    for (const [name, content] of Object.entries(overrides)) {
-      virtualFiles[path.join(sourceRoot, name).replaceAll(path.sep, "/")] =
-        content;
-    }
+  for (const [name, content] of Object.entries(overrides)) {
+    entries.push([
+      path.join(sourceRoot, name).replaceAll(path.sep, "/"),
+      content,
+    ]);
   }
 
-  return overrides
-    ? new API({
-        cwd: packageRoot,
-        fs: createVirtualFileSystem(virtualFiles),
-      })
-    : new API({ cwd: packageRoot });
+  return createFileSystemLayer(entries);
 };
 
 class TypeScriptApiError extends Schema.TaggedError<
@@ -266,19 +268,35 @@ const projectEdges = Effect.fnUntraced(function* readProjectEdges(
   overrides?: Readonly<Record<string, string>>
 ) {
   const api = yield* Effect.acquireRelease(
-    Effect.sync(() => createApi(overrides)),
-    (client) => fromApi(() => client.close()).pipe(Effect.orDie)
+    Effect.sync(() => new API({ cwd: packageRoot })),
+    (client) =>
+      fromApi(async () => {
+        await client.close();
+      }).pipe(Effect.orDie)
   );
 
   const snapshot = yield* Effect.acquireRelease(
-    fromApi(() => api.updateSnapshot({ openProjects: [packageTsconfig] })),
-    (current) => fromApi(() => current.dispose()).pipe(Effect.orDie)
+    fromApi(
+      async () =>
+        await api.createSnapshot(
+          overrides
+            ? {
+                fileSystem: createFileSystemOverrides(overrides),
+                openProjects: [packageTsconfig],
+              }
+            : { openProjects: [packageTsconfig] }
+        )
+    ),
+    (current) =>
+      fromApi(async () => {
+        await current.dispose();
+      }).pipe(Effect.orDie)
   );
 
-  const project = snapshot.getProject(packageTsconfig);
+  const project = snapshot.getConfiguredProject(packageTsconfig);
   assert.ok(project, "configured TypeScript project must open");
 
-  return yield* fromApi(() => resolvedEdges(project, sourceRoot));
+  return yield* fromApi(async () => await resolvedEdges(project, sourceRoot));
 });
 
 describe("resolved source module graph", () => {

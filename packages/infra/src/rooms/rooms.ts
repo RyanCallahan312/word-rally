@@ -1,3 +1,1 @@
-export { default as GameRoom, poolName } from "#rooms/game-room";
-
-export { probeRoom, RoomConnection } from "#rooms/probe";
+export { default as GameRoom } from "#rooms/game-room";

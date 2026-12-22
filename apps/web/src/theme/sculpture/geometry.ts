@@ -403,7 +403,10 @@ export const createGeometry = (doc: Document) => {
   const relief = (
     parent: Object3D,
     color: Finish,
-    outline: Parameters<ExtrudeGeometry["addShape"]>[0],
+    outline: Exclude<
+      NonNullable<ConstructorParameters<typeof ExtrudeGeometry>[0]>,
+      readonly unknown[]
+    >,
     depth: number,
     bevel: number
   ) =>

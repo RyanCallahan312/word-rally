@@ -257,7 +257,7 @@ const drain = Effect.tryPromise({
   catch: String,
 });
 
-const runAdmission = ({
+const runAdmission = async ({
   entry,
   saved,
   preflight,
@@ -266,7 +266,7 @@ const runAdmission = ({
 }: AdmissionCase) => {
   const { Entry, Seat, request } = admissionModule();
 
-  return Effect.gen(function* admission() {
+  return await Effect.gen(function* admission() {
     const paths: string[] = [];
     const posts: unknown[] = [];
 
@@ -302,11 +302,11 @@ const runAdmission = ({
 
     const held = scheduleFrom([]);
 
-    const callback = (path: string) => {
+    const callback = (path: string): Promise<Response> | undefined => {
       paths.push(path);
 
       if (preflight === "mismatch") {
-        return;
+        return undefined;
       }
 
       if (
@@ -378,10 +378,10 @@ const record =
 
 const checkValue =
   (law: string) =>
-  <Plan, Expected>(
-    _plan: Plan,
+  (
+    _plan: Observation["value"],
     trace: readonly Observation[],
-    expected: Expected
+    expected: Observation["value"]
   ) =>
     differs(
       "settled",
@@ -532,7 +532,9 @@ const platform = async (
       return saved.size;
     },
     key: (index) => [...saved.keys()][index] ?? null,
-    clear: () => saved.clear(),
+    clear: () => {
+      saved.clear();
+    },
     getItem: (key) => {
       if (denied) {
         throw new DOMException("denied", "SecurityError");
@@ -611,7 +613,7 @@ const platform = async (
       resume: yield* canResume(""),
       matches: yield* canResume(code),
       previous: yield* canResume(previous),
-      stored: stored ? decodeJson(stored) : null,
+      stored: stored === undefined || stored === "" ? null : decodeJson(stored),
       attempts,
       sockets,
       writes: peers.map((peer) => peer.writes),
@@ -900,7 +902,7 @@ const runTimeline = async ({ updates, end, denied }: Timeline) => {
     new Set()
   );
 
-  return Effect.runPromise(
+  return await Effect.runPromise(
     Effect.gen(function* play() {
       const frames: unknown[] = [];
       const replies: unknown[] = [];
@@ -1244,7 +1246,7 @@ const runRetry = async ({
     kind
   );
 
-  return Effect.runPromise(
+  return await Effect.runPromise(
     Effect.gen(function* reconnect() {
       const frames: unknown[] = [];
       const consumer = yield* subscribe(entries.Join, frames);
@@ -1474,7 +1476,7 @@ const runBudget = async ({ elapsed, kind }: Sample) => {
     kind
   );
 
-  return Effect.runPromise(
+  return await Effect.runPromise(
     Effect.gen(function* consume() {
       const frames: unknown[] = [];
       const consumer = yield* subscribe(entries.Restore, frames);
@@ -1631,7 +1633,7 @@ const runClose = async ({
     new Set()
   );
 
-  return Effect.runPromise(
+  return await Effect.runPromise(
     Effect.gen(function* close() {
       const frames: unknown[] = [];
       const consumer = yield* subscribe(entries.Join, frames);

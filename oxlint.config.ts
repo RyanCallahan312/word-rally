@@ -14,6 +14,9 @@ export default defineConfig({
     "@typeonce/oxlint-plugin-effect-machine",
     "./tools/oxlint-package-tests.ts",
   ],
+  options: {
+    typeAware: true,
+  },
   overrides: [
     {
       files: [

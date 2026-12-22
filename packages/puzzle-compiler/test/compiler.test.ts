@@ -1057,11 +1057,12 @@ it.effect(
       const enriched = attachExtras(baseSpec, scrabbleIndex);
       assert.ok(Option.isSome(enriched));
       assert.deepEqual(enriched.value.answers, baseSpec.answers);
-      assert.ok(enriched.value.extras?.includes("TAE"));
-      assert.ok(enriched.value.extras?.includes("ARE"));
-      assert.ok(!enriched.value.extras?.includes("STAR"));
-      assert.ok(!enriched.value.extras?.includes("TAX"));
-      assert.equal(enriched.value.extras?.length, 16);
+      assert.ok(enriched.value.extras !== undefined);
+      assert.ok(enriched.value.extras.includes("TAE"));
+      assert.ok(enriched.value.extras.includes("ARE"));
+      assert.ok(!enriched.value.extras.includes("STAR"));
+      assert.ok(!enriched.value.extras.includes("TAX"));
+      assert.equal(enriched.value.extras.length, 16);
 
       const emittedWithExtras = emitCatalogSource([enriched.value]);
       assert.ok(emittedWithExtras.includes("TAE"));
@@ -1601,7 +1602,7 @@ it.effect(
           })
         );
 
-        assert.ok(failed);
+        assert.equal(failed._tag, "SchemaError");
       }
     })
 );

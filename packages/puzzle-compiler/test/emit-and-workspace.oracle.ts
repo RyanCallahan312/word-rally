@@ -555,11 +555,12 @@ oracleProperty({
       () => true
     ),
   }),
-  driver: (records, observe) =>
+  driver: (records, observe) => {
     observe(
       "wire",
       capture(() => wire(records))
-    ),
+    );
+  },
   check: (_, trace, expected) =>
     differs("wire", "strict JSON", trace[0]?.value, expected) ?? pass,
   calibrations: calibration(
@@ -578,7 +579,7 @@ oracleProperty({
 // removing the root keeps the slot count, and a hidden index equal to the
 // rack length can still be within the scalar 0..8 schema.
 const malformed = (c: CandidateSpecData) => [
-  { ...c, rack: [...c.rack].toReversed().join("") },
+  { ...c, rack: c.rack.split("").toReversed().join("") },
   { ...c, answers: [c.root.slice(0, 3), ...c.answers.slice(1)] },
   { ...c, extras: [c.root] },
   { ...c, hidden: [...c.hidden, 0] },
@@ -629,7 +630,7 @@ oracleProperty({
   },
   reached: wireReached,
   model: ({ brokenRows }) => brokenRows.map((edits) => edits.map(() => false)),
-  driver: ({ manifest, brokenRows }, observe) =>
+  driver: ({ manifest, brokenRows }, observe) => {
     observe(
       "integrity",
       capture(() => {
@@ -646,7 +647,8 @@ oracleProperty({
           )
         );
       })
-    ),
+    );
+  },
   check: (_, trace, expected) =>
     differs("integrity", "manifest integrity", trace[0]?.value, expected) ??
     pass,
@@ -838,7 +840,7 @@ const published = (steps: Plan) => {
       name: string,
       value: string | CandidateManifestData | ReviewFileData
     ) => {
-      if (!step.fail || (step.fail === "chmod" && !disk.has(name))) {
+      if (step.fail === false || (step.fail === "chmod" && !disk.has(name))) {
         disk.set(name, value);
 
         return name === promptPath || name === destination ? name : undefined;
@@ -1144,7 +1146,8 @@ oracleProperty({
     if (
       steps.some(
         (s, i) =>
-          s.fail === "chmod" && steps.slice(0, i).some((prior) => !prior.fail)
+          s.fail === "chmod" &&
+          steps.slice(0, i).some((prior) => prior.fail === false)
       )
     ) {
       states.push("permission refusal");
@@ -1158,7 +1161,7 @@ oracleProperty({
       states.push("refused");
     }
 
-    if (steps.filter((s) => !s.fail).length > 1) {
+    if (steps.filter((s) => s.fail === false).length > 1) {
       states.push("replacement");
     }
 
@@ -1166,11 +1169,11 @@ oracleProperty({
       states.push("custom");
     }
 
-    if (steps.filter((s) => s.custom && !s.fail).length > 1) {
+    if (steps.filter((s) => s.custom && s.fail === false).length > 1) {
       states.push("custom replacement");
     }
 
-    if (steps[0]?.fail) {
+    if (steps[0] !== undefined && steps[0].fail !== false) {
       states.push("initial failure");
     }
 

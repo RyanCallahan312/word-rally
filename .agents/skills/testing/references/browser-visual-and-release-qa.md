@@ -4,7 +4,7 @@ Run `bun run build` before `test:e2e`, `test:browser`, `test:matrix`, `qa:themes
 
 ## 1. Live-Browser LTL Explorer (`bun run test:ui:bombadil`)
 
-`apps/web/test/bombadil/{runner,spec}.ts` runs a Bombadil-style state-capture → LTL (`always`, `next`, `eventually`) → weighted-action loop over real headless Edge, the rebuilt web bundle, and a disposable local Rivet container (implemented in Effect + Playwright because `@antithesishq/bombadil` npm binaries target Linux/macOS only).
+`apps/web/test/bombadil/{runner,spec}.ts` runs a Bombadil-style state-capture → LTL (`always`, `next`, `eventually`) → weighted-action loop over real headless Edge, the rebuilt web bundle, and a disposable local workerd stack (implemented in Effect + Playwright because `@antithesishq/bombadil` npm binaries target Linux/macOS only).
 
 - **Scope:** Real-browser hydration, focus restoration (`Settings` opener button, `Escape` dismissal on `Settings` and mystery `.picker`), case-insensitive DOM/ARIA answer-leak checks, `Send`/`Start game` disabled invariants, viewport overflow (`scrollWidth <= innerWidth + 1`), zero console errors and warnings, live theme switching (including 3D sculpture themes `37`/`40` and shader `49`), forced offline/reconnect, reload, and bfcache history navigation.
 - **Boundary:** Keep server/Durable Object race atomicity proofs in `packages/infra/test/` with `Deferred` barriers—browser symptoms do not control server interleaving.
@@ -12,7 +12,7 @@ Run `bun run build` before `test:e2e`, `test:browser`, `test:matrix`, `qa:themes
 
 ## 2. Semantic E2E & Cross-Browser Matrix (`test:e2e`, `test:browser`, `test:matrix`)
 
-- **`bun run test:e2e`** (`apps/web/test/e2e.ts`): Connects to `localOrigin` (`http://127.0.0.1:6351` by default; use `bun run --cwd packages/infra dev --e2e` or `bun run verify` to spin up an isolated Podman/Rivet stack automatically). Assert semantic roles, labels, alerts, and controls rather than brittle full-tree `ariaSnapshot()` YAML or descriptive copy paragraphs.
+- **`bun run test:e2e`** (`apps/web/test/e2e.ts`): Connects to `localOrigin` (`http://127.0.0.1:6351` by default; use `bun run --cwd packages/infra dev --e2e` or `bun run verify` to spin up an isolated local workerd stack automatically). Assert semantic roles, labels, alerts, and controls rather than brittle full-tree `ariaSnapshot()` YAML or descriptive copy paragraphs.
 - **`bun run test:browser`** (`apps/web/test/campaign.ts`): Full 5-level campaign against `localOrigin` (including level-5 9-tile rack and mystery picker).
 - **`bun run test:matrix`** (`apps/web/test/matrix.ts`): Runs against `localOrigin` across **Chromium, Firefox, and WebKit** plus visual screenshot baselines (`visual.ts`, `0.1%` anti-aliasing tolerance).
   - **WebKit value:** Cross-browser console checks caught WebKit-only warnings (such as `rel="modulepreload"` on `/sculpture.js`, resolved with `rel="prefetch"`).
@@ -34,9 +34,10 @@ Unit tests and Classic screenshot baselines pass even when individual themes hav
 
 ## 4. Local Stack, Offline Secret Boundary & Cloud Smoke
 
-- **Offline boundary (`bunfig.toml` `env = false`):** `bun run check`, `verify`, `test:integration`, `dev`, `dev:lan`, `test:e2e`, and `test:ui:bombadil` run 100% offline without Varlock or Proton Pass. Only cloud Alchemy commands (`plan:*`, `deploy:*`, `destroy:*`) wrap with `varlock run --`. Validate cloud secret config with `bun run infra:env`.
-- **Disposable local Podman/Rivet stack (`bun run test:integration`):** Spins up isolated Rivet containers, verifies direct and relayed WebSockets, 8 simultaneous phones + 9th rejection, and mid-round runner restarts, then removes only containers it created while preserving caller Alchemy settings and dev containers.
-- **Post-deploy smoke (`bun run smoke:staging`, `bun run smoke:production`):** Verifies direct `GameRoom PING`, `/health`, and Cloudflare Access enforcement on staging/preview. Local DNS negative caching can cache newly provisioned Rivet endpoints as NXDOMAIN for ~25 minutes—verify against public resolvers before diagnosing a fresh endpoint failure.
+- **Release gate:** Run `bun run verify` once after integration. Only mutation is diff-scoped; use `bun run verify --all` for full-repo mutation. `bun run test:oracles` runs packages in parallel and `bun run test:mutation` runs scopes in parallel. Avoid overlapping these suites with each other or with `verify`.
+- **Offline boundary (`bunfig.toml` `env = false`):** `bun run check`, `verify`, `test:integration`, `dev`, `dev:lan`, `test:e2e`, and `test:ui:bombadil` run 100% offline without Varlock. Only cloud Alchemy commands (`plan:production`, `deploy:production`) wrap with `varlock run --`. Validate cloud secret config with `bun run infra:env`.
+- **Disposable local workerd stack (`bun run test:integration`):** Spins up an isolated local workerd stack, races 8 simultaneous phones with a 9th rejected, and recovers from a mid-round restart.
+- **Post-deploy smoke (`bun run smoke:production`):** Verifies the Gateway deployed state recorded by Alchemy and public `/health`, which calls the private `PING.info('PING')` method.
 
 ## Windows and Node 24 Tooling Safeguards
 

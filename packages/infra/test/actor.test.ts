@@ -19,28 +19,21 @@ import type {
   MessageData,
 } from "@word-rally/core/protocol";
 import { checkpoints, scopedGate } from "@word-rally/test-support/sync";
-import {
-  Fiber,
-  Cause,
-  Clock,
-  ConfigProvider,
-  Effect,
-  Exit,
-  Redacted,
-  Schema,
-  Struct,
-} from "effect";
-import { Digest } from "effect/crypto";
+import { RuntimeContext } from "alchemy/RuntimeContext";
+import { Fiber, Cause, Clock, Effect, Exit, Schema, Struct } from "effect";
 import { TestClock } from "effect/testing";
 
 import { makeActor } from "../src/rooms/actor.ts";
-import { proof } from "../src/rooms/broker.ts";
 import type { RoomStorage } from "../src/rooms/play.ts";
 import { Room } from "../src/rooms/seats.ts";
 
 type Handlers = Effect.Success<ReturnType<typeof makeActor>>;
 
 type Peer = Parameters<Handlers["webSocketMessage"]>[0];
+
+const provide = <A, E>(
+  task: Effect.Effect<A, E, RuntimeContext>
+): Effect.Effect<A, E> => task.pipe(Effect.provide(RuntimeContext.phantom));
 
 class SimulatedTransactionFailure extends Schema.TaggedError<
   SimulatedTransactionFailure,
@@ -53,6 +46,7 @@ const database = () => {
   let writing = false;
   let abort = false;
   let interrupted = false;
+  let cleared = 0;
   let barrier = Effect.void;
 
   const hold = Effect.fnUntraced(function* hold<A, E, R>(
@@ -78,9 +72,36 @@ const database = () => {
         assert.ok(writing);
         rows.set(key, data);
       }),
-    deleteAll: () =>
+    list: (options) =>
       Effect.sync(() => {
         assert.ok(writing);
+        const prefix = options?.prefix ?? "";
+        const limit = options?.limit ?? 1000;
+
+        return new Map(
+          [...rows.entries()]
+            .filter(([key]) => key.startsWith(prefix))
+            .toSorted(([a], [b]) => a.localeCompare(b))
+            .slice(0, limit)
+        );
+      }),
+    delete: (keys) =>
+      Effect.sync(() => {
+        assert.ok(writing);
+        let removed = 0;
+
+        for (const key of keys) {
+          if (rows.delete(key)) {
+            removed += 1;
+          }
+        }
+
+        return removed;
+      }),
+    deleteAll: () =>
+      Effect.sync(() => {
+        assert.ok(!writing);
+        cleared += 1;
         rows.clear();
       }),
     getAlarm: () => Effect.sync(() => alarm),
@@ -144,7 +165,13 @@ const database = () => {
   };
 
   const read = () => Schema.decodeUnknownSync(Room)(rows.get("room"));
-  const idle = () => assert.ok(!writing);
+
+  const idle = () => {
+    assert.ok(!writing);
+  };
+
+  const getAlarm = () =>
+    storage.getAlarm().pipe(Effect.provide(RuntimeContext.phantom));
 
   const failCommit = () => {
     abort = true;
@@ -155,12 +182,24 @@ const database = () => {
     hold,
     read,
     idle,
+    getAlarm,
     failCommit,
     size: () => rows.size,
+    deleteAlls: () => cleared,
     snapshot: () => structuredClone({ rows, alarm }),
     seed: (data: Schema.Json) => {
       idle();
       rows.set("room", data);
+    },
+    seedReceipts: (count: number) => {
+      idle();
+
+      for (let i = 0; i < count; i += 1) {
+        rows.set(`receipt/extra/${i}`, {
+          fingerprint: `seeded-${i}`,
+          receipt: null,
+        });
+      }
     },
     interruptAfterCommit: () => {
       interrupted = true;
@@ -171,22 +210,12 @@ const database = () => {
 const room = Effect.gen(function* room() {
   const db = database();
   const live = new Set<Peer>();
-
-  const key = yield* proof(Redacted.make("fixture")).pipe(
-    Effect.provide(Digest.layerWebCrypto)
-  );
+  const code = "ABCD";
 
   const boot = makeActor(
-    "ABCD",
     db.storage,
-    Effect.sync(() => [...live])
-  ).pipe(
-    Effect.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromUnknown({ RIVET_TOKEN: "fixture" })
-      )
-    )
-  );
+    Effect.sync(() => [...live].map((peer) => ({ ...peer })))
+  ).pipe(Effect.provide(RuntimeContext.phantom));
 
   let handlers = yield* boot;
 
@@ -197,10 +226,13 @@ const room = Effect.gen(function* room() {
 
   const connect = Effect.fnUntraced(function* connect(grant: GrantData) {
     let id: string | null = null;
+    const raw = { readyState: 1 };
     const received: MessageData[] = [];
-    const closed: number[] = [];
+    const closed: [number, string][] = [];
+    let active = true;
 
     const socket: Peer = {
+      ws: raw,
       deserializeAttachment: () => id,
       serializeAttachment: (value) => {
         id = Schema.decodeUnknownSync(Schema.String)(value);
@@ -209,7 +241,7 @@ const room = Effect.gen(function* room() {
         Effect.gen(function* receive() {
           db.idle();
 
-          if (live.has(socket)) {
+          if (active) {
             received.push(
               yield* Schema.decodeUnknownEffect(messageJson)(data).pipe(
                 Effect.orDie
@@ -217,26 +249,34 @@ const room = Effect.gen(function* room() {
             );
           }
         }),
-      close: (code) =>
+      close: (closeCode, reason) =>
         Effect.sync(() => {
           db.idle();
 
-          if (live.delete(socket)) {
-            closed.push(code ?? 1000);
+          if (active) {
+            active = false;
+            raw.readyState = 3;
+
+            live.delete(socket);
+
+            closed.push([closeCode, reason]);
           }
         }),
     };
 
     live.add(socket);
-    yield* handlers.webSocketMessage(
-      socket,
-      yield* Schema.encodeEffect(admitJson)(
-        Admit.make({ ticket: grant.ticket })
+
+    yield* provide(
+      handlers.webSocketMessage(
+        socket,
+        yield* Schema.encodeEffect(admitJson)(
+          Admit.make({ ticket: grant.ticket })
+        )
       )
     );
 
-    const frame = (data: string | Uint8Array) =>
-      handlers.webSocketMessage(socket, data);
+    const frame = (data: string | ArrayBuffer | Uint8Array) =>
+      provide(handlers.webSocketMessage(socket, data));
 
     const send = (command: CommandData) =>
       frame(Schema.encodeSync(commandJson)(command));
@@ -254,15 +294,20 @@ const room = Effect.gen(function* room() {
       receipt,
       messages: () => received.length,
       closed,
+      ws: raw,
       resume: Admission.cases.Resume.make({ credential: grant.credential }),
-      remove: () => live.delete(socket),
-      close: Effect.suspend(() => handlers.webSocketClose(socket)),
+      remove: () => {
+        active = false;
+
+        return live.delete(socket);
+      },
+      close: Effect.suspend(() => provide(handlers.webSocketClose(socket))),
       boards: () => received.filter(Message.guards.RoomSnapshot),
     };
   });
 
   const open = Effect.fnUntraced(function* open(request: AdmissionData) {
-    const grant = yield* handlers.admit(key, request);
+    const grant = yield* provide(handlers.admit(code, request));
     assert.ok(Schema.is(Grant)(grant));
 
     return yield* connect(grant);
@@ -280,8 +325,10 @@ const room = Effect.gen(function* room() {
     leave,
     campaign,
     restart,
-    alarm: Effect.suspend(() => handlers.alarm()),
-    admit: (request: AdmissionData) => handlers.admit(key, request),
+    canUpgrade: () => provide(handlers.canUpgrade),
+    alarm: Effect.suspend(() => provide(handlers.alarm())),
+    admit: (request: AdmissionData, roomCode: string = code) =>
+      provide(handlers.admit(roomCode, request)),
   };
 });
 
@@ -303,7 +350,9 @@ const playing = Effect.fnUntraced(function* playing(names: readonly string[]) {
   const { game: state } = db.read();
   assert.ok(Game.GameState.isAnyOf(["Playing"])(state));
   const [first, second] = state.puzzle.answers;
-  assert.ok(first && second);
+  assert.ok(
+    first !== undefined && first !== "" && second !== undefined && second !== ""
+  );
 
   const guess = (id: string, word: string) =>
     Command.cases.SubmitGuess.make({
@@ -353,12 +402,12 @@ it.effect(
       yield* alarm;
       assert.equal(phone.boards().at(-1)?.theme, "01");
       const playingRevision = db.read().revision;
-      const wake = yield* db.storage.getAlarm();
+      const wake = yield* db.getAlarm();
       yield* host.send(next);
       const after = db.read();
       assert.equal(after.game.phase, "Playing");
       assert.equal(after.game.theme, "40");
-      assert.equal(yield* db.storage.getAlarm(), wake);
+      assert.equal(yield* db.getAlarm(), wake);
       assert.equal(after.revision, playingRevision + 1);
       assert.equal(host.receipt().revision, after.revision);
 
@@ -476,7 +525,7 @@ it.effect(
       });
 
       const before = db.read();
-      const wake = yield* db.storage.getAlarm();
+      const wake = yield* db.getAlarm();
       const delivered = phone.messages();
       yield* host.send(command);
       const declined = host.receipt();
@@ -485,7 +534,7 @@ it.effect(
       yield* host.send(command);
       assert.deepEqual(host.receipt(), declined);
       assert.deepEqual(db.read().game, before.game);
-      assert.equal(yield* db.storage.getAlarm(), wake);
+      assert.equal(yield* db.getAlarm(), wake);
       assert.equal(phone.messages(), delivered);
     })
 );
@@ -499,20 +548,108 @@ it.effect(
       assert.ok(Schema.is(Grant)(original));
       const ada = yield* connect(original);
       const replay = yield* connect(original);
-      assert.deepEqual(replay.closed, [4003]);
+      assert.deepEqual(replay.closed, [[4003, "Admission denied"]]);
       assert.equal(replay.messages(), 0);
       const older = yield* admit(ada.resume);
       const latest = yield* admit(ada.resume);
       assert.ok(Schema.is(Grant)(older) && Schema.is(Grant)(latest));
       const current = yield* connect(latest);
-      assert.deepEqual(ada.closed, [4001]);
+      assert.deepEqual(ada.closed, [[4001, "Replaced"]]);
       const before = db.snapshot();
       const late = yield* connect(older);
-      assert.deepEqual(late.closed, [4003]);
+      assert.deepEqual(late.closed, [[4003, "Admission denied"]]);
       assert.equal(late.messages(), 0);
       assert.deepEqual(current.closed, []);
       assert.deepEqual(db.snapshot(), before);
       assert.deepEqual(current.boards().at(-1), host.boards().at(-1));
+    })
+);
+
+it.effect("admit refuses malformed room codes before writing", () =>
+  Effect.gen(function* invalidCode() {
+    const { db, admit } = yield* room;
+    const before = db.snapshot();
+    const create = Admission.cases.Create.make({});
+
+    for (const code of ["", "abc", "PING", "ABCDE"]) {
+      assert.equal(yield* admit(create, code), "Invalid input");
+    }
+
+    assert.deepEqual(db.snapshot(), before);
+    const grant = yield* admit(Admission.cases.Join.make({ name: "Ada" }));
+    assert.ok(Schema.is(Grant)(grant));
+    assert.equal(grant.code, "ABCD");
+    assert.notDeepEqual(db.snapshot(), before);
+  })
+);
+
+it.effect(
+  "socket upgrades require a live room and refuse an expired room without writes",
+  () =>
+    Effect.gen(function* upgradeGate() {
+      const { db, canUpgrade, alarm } = yield* room;
+
+      assert.equal(yield* canUpgrade(), true);
+      const before = db.snapshot();
+      yield* TestClock.adjust("30 minutes");
+      assert.equal(yield* canUpgrade(), false);
+      assert.deepEqual(db.snapshot(), before);
+
+      yield* alarm;
+      assert.equal(db.size(), 0);
+      assert.equal(yield* canUpgrade(), false);
+      assert.equal(yield* db.getAlarm(), null);
+    })
+);
+
+it.effect(
+  "native socket identity binds sender frames and disconnect exclusion across wrappers",
+  () =>
+    Effect.gen(function* nativeIdentity() {
+      const { db, open, admit, connect } = yield* room;
+      const phone = yield* open(Admission.cases.Join.make({ name: "Ada" }));
+      const grant = yield* admit(phone.resume);
+      assert.ok(Schema.is(Grant)(grant));
+
+      const resumed = yield* connect(grant);
+      assert.equal(resumed.boards().length, 1);
+      assert.deepEqual(resumed.closed, []);
+      assert.deepEqual(phone.closed, [[4001, "Replaced"]]);
+
+      yield* resumed.close;
+      assert.deepEqual(resumed.closed, []);
+      assert.equal(db.read().seats[1]?.socket, null);
+    })
+);
+
+it.effect(
+  "a closed native socket readyState suppresses receipts, boards and closes",
+  () =>
+    Effect.gen(function* closedNative() {
+      const { host, db, open, campaign } = yield* room;
+      const phone = yield* open(Admission.cases.Join.make({ name: "Ada" }));
+      const boards = host.boards().length;
+      const delivered = phone.messages();
+
+      phone.ws.readyState = 3;
+
+      yield* host.send(
+        Command.cases.SetTheme.make({ campaign, id: "theme", theme: "40" })
+      );
+      assert.equal(db.read().game.theme, "40");
+      assert.equal(phone.messages(), delivered);
+      assert.deepEqual(phone.closed, []);
+      assert.equal(host.boards().length, boards + 1);
+
+      const seat = db.read().seats[1]?.socket;
+      assert.ok(seat !== undefined && seat !== null && seat !== "");
+
+      yield* phone.send(
+        Command.cases.Leave.make({ campaign, id: "closed-leave" })
+      );
+      assert.equal(phone.messages(), delivered);
+      assert.deepEqual(phone.closed, []);
+      assert.equal(db.read().seats.length, 1);
     })
 );
 
@@ -523,12 +660,13 @@ it.effect(
       const { host, db, open, leave } = yield* room;
       const missing = Struct.omit(leave, ["id"]);
 
-      for (const [frame, code] of [
-        [JSON.stringify(missing), 1008],
-        [JSON.stringify({ ...leave, version: 2 }), 1008],
-        ["{", 1008],
-        [" ".repeat(1025), 1009],
-        [new Uint8Array([1]), 1009],
+      for (const [frame, code, reason] of [
+        [JSON.stringify(missing), 1008, "Invalid command"],
+        [JSON.stringify({ ...leave, version: 2 }), 1008, "Invalid command"],
+        ["{", 1008, "Invalid command"],
+        [" ".repeat(1025), 1009, "Expected a short text frame"],
+        [new Uint8Array([1]), 1009, "Expected a short text frame"],
+        [new ArrayBuffer(1), 1009, "Expected a short text frame"],
       ] as const) {
         const phone = yield* open(
           Admission.cases.Join.make({ name: `Seat ${db.read().seats.length}` })
@@ -537,7 +675,7 @@ it.effect(
         const saved = db.snapshot();
         const delivered = host.messages();
         yield* phone.frame(frame);
-        assert.deepEqual(phone.closed, [code]);
+        assert.deepEqual(phone.closed, [[code, reason]]);
         assert.deepEqual(host.closed, []);
         assert.equal(host.messages(), delivered);
         assert.deepEqual(db.snapshot(), saved);
@@ -564,7 +702,7 @@ it.effect(
       assert.equal(db.read().seats.length, 3);
       yield* ada.send(leave);
       assert.equal(ada.receipt().outcome, "Left");
-      assert.deepEqual(ada.closed, [4001]);
+      assert.deepEqual(ada.closed, [[4001, "Replaced"]]);
       assert.equal(yield* admit(ada.resume), "Expired");
       assert.deepEqual(
         db.read().seats.map((seat) => seat.player),
@@ -659,7 +797,9 @@ it.effect(
       const winners = replies.filter((reply) => reply.points > 0);
       assert.equal(winners.length, 1);
       const [winner] = winners;
-      assert.ok(winner?.finder);
+      assert.ok(
+        winner !== undefined && winner.finder !== null && winner.finder !== ""
+      );
       assert.equal(winner.outcome, "Scored");
       const board = host.boards().at(-1);
       assert.equal(board?.revision, before.revision + 1);
@@ -744,6 +884,7 @@ it.effect(
       db.failCommit();
       assert.ok(Exit.isFailure(yield* Effect.exit(alarm)));
       assert.deepEqual(db.snapshot(), before);
+      assert.equal(db.deleteAlls(), 0);
       assert.deepEqual([phone.messages(), host.messages()], delivered);
       yield* late;
       assert.equal(phone.receipt().outcome, "Round closed");
@@ -762,15 +903,20 @@ it.effect(
   () =>
     Effect.gen(function* reuse() {
       const { db, open, host, phone, alarm, campaign, admit } = yield* game;
+      db.seedReceipts(130);
       const create = Admission.cases.Create.make({});
       const before = db.snapshot();
-      assert.ok(before.rows.size > 1);
+      assert.ok(
+        [...before.rows.keys()].filter((key) => key.startsWith("receipt/"))
+          .length > 128
+      );
       yield* TestClock.adjust("30 minutes");
       db.failCommit();
       assert.ok(Exit.isFailure(yield* Effect.exit(admit(create))));
       assert.deepEqual(db.snapshot(), before);
       const replacement = yield* open(create);
       assert.equal(db.size(), 1);
+      assert.equal(db.deleteAlls(), 0);
       assert.notEqual(db.read().game.campaign, campaign);
       assert.equal(yield* admit(host.resume), "Expired");
       assert.equal(yield* admit(phone.resume), "Expired");
@@ -882,7 +1028,7 @@ it.effect(
         yield* host.send(leave);
         yield* host.close;
         assert.equal(db.size(), 0);
-        assert.equal(yield* db.storage.getAlarm(), null);
+        assert.equal(yield* db.getAlarm(), null);
       }
     })
 );
@@ -951,9 +1097,13 @@ it.effect("queued frames cannot revive departed seats or expired rooms", () =>
     assert.deepEqual(db.read(), departed);
     yield* TestClock.adjust("30 minutes");
     host.remove();
+    assert.ok(
+      [...db.snapshot().rows.keys()].some((key) => key.startsWith("receipt/"))
+    );
     yield* host.send(leave);
     assert.equal(db.size(), 0);
-    assert.equal(yield* db.storage.getAlarm(), null);
+    assert.equal(db.deleteAlls(), 1);
+    assert.equal(yield* db.getAlarm(), null);
   })
 );
 
@@ -1001,7 +1151,7 @@ it.effect("throttle, retry and changed input cross a rate window", () =>
 
     const refused = guess("13", first);
     yield* phone.send(refused);
-    assert.deepEqual(phone.closed, [1013]);
+    assert.deepEqual(phone.closed, [[1013, "Too many commands"]]);
     assert.equal(db.size(), initial + 12);
     yield* phone.close;
     yield* TestClock.adjust("1 second");
@@ -1117,15 +1267,16 @@ it.effect(
       assert.ok(Schema.is(Grant)(grant));
       yield* Fiber.join(wake);
       assert.equal(db.size(), 1);
+      assert.equal(db.deleteAlls(), 0);
       assert.notEqual(db.read().game.campaign, campaign);
       assert.equal(db.read().seats.length, 1);
       assert.ok(db.read().seats[0]?.ticket);
-      assert.deepEqual(host.closed, [4001]);
-      assert.deepEqual(phone.closed, [4001]);
+      assert.deepEqual(host.closed, [[4001, "Replaced"]]);
+      assert.deepEqual(phone.closed, [[4001, "Replaced"]]);
       const replacement = yield* connect(grant);
       assert.equal(replacement.boards().at(-1)?.phase, "Lobby");
       assert.equal(
-        yield* db.storage.getAlarm(),
+        yield* db.getAlarm(),
         (yield* Clock.currentTimeMillis) + 1_800_000
       );
     })

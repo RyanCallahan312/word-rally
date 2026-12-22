@@ -130,7 +130,7 @@ export const GameState = Schema.Union([
     .check(
       Schema.makeFilter(
         ({ finds, puzzle, revealed }) =>
-          !revealed &&
+          revealed !== true &&
           Arr.isReadonlyArrayEmpty(finds) &&
           Schema.is(Puzzle)(puzzle)
       )
@@ -178,7 +178,7 @@ export const deadline = GameState.matchOrElse(
   Fn.constUndefined
 );
 
-// Compat: Rivet stores the flat, phase-tagged room. No machine internals cross that boundary.
+// Compat: GameRoom stores the flat, phase-tagged room. No machine internals cross that boundary.
 type Position = Machine.Snapshot<typeof Campaign>;
 
 const position = (game: State): Position => ({
@@ -243,7 +243,7 @@ export const decide = Effect.fnUntraced(function* decide(
   command: CommandData,
   now: DateTime.Utc,
   deck: readonly PuzzleData[] = [],
-  nextCampaign = ""
+  nextCampaign?: string
 ) {
   const current = yield* advance(game, now);
 
@@ -272,7 +272,7 @@ export const decide = Effect.fnUntraced(function* decide(
         player === null ? Events.Expire() : Events.Depart({ player })
       ),
     SubmitGuess: ({ round: requested, word }) => {
-      if (!player) {
+      if (player === null || player === "") {
         return Effect.succeed(denied("Wrong role"));
       }
 
@@ -285,9 +285,9 @@ export const decide = Effect.fnUntraced(function* decide(
     NextLevel: ({ round: requested }) =>
       plan(current, Events.NextLevel({ now, round: requested })),
     PlayAgain: () =>
-      nextCampaign
-        ? plan(current, Events.PlayAgain({ campaign: nextCampaign }))
-        : Effect.succeed(denied("Round closed")),
+      nextCampaign === undefined || nextCampaign === ""
+        ? Effect.succeed(denied("Round closed"))
+        : plan(current, Events.PlayAgain({ campaign: nextCampaign })),
   });
 });
 

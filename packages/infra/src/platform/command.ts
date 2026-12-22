@@ -51,6 +51,8 @@ export const runScript = Effect.fn("Command.runScript")(function* runScript(
   if (code !== 0) {
     return yield* new ScriptFailed({ code });
   }
+
+  return code;
 }, Effect.asVoid);
 
 // Safety: A failed command can write plausible output containing credentials.

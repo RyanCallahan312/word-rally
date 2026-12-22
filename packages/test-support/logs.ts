@@ -97,7 +97,9 @@ export const createLogCapture = () => {
 
   return {
     expectWarnings,
-    log: memoryLogger.log,
+    log: (options: Parameters<typeof memoryLogger.log>[0]): void => {
+      memoryLogger.log(options);
+    },
     layer,
     provide: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(Effect.provide(layer)),

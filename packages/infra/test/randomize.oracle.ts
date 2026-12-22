@@ -1,7 +1,8 @@
 /**
  * Fresh racks keep every playable copy and use distinct faces where
  * possible. We check src/rooms/play.ts#randomizePuzzle and src/rooms/play.ts#deal
- * at return and src/rooms/play.ts#play at the next successful Countdown.
+ * at return and on the five racks delivered by a successful Countdown,
+ * including the distinct-face choices made by pickHidden.
  *
  * ```ts
  * randomizePuzzle(puzzle)
@@ -10,7 +11,6 @@
  *   // → distinct visible decoys outside the bag
  *   // → a fresh Puzzle
  * deal.pipe(Random.withSeed(7)) // → reproducible five-level deck
- * play(storage, room, host, start, now, next) // → same deal after rejected starts
  * ```
  *
  * Seven As and two Bs leave no choice of hidden faces at level five:
@@ -26,18 +26,14 @@
  * These are the fresh-rack and seeded-deal contracts in rooms.test.ts
  * and the Puzzle constraints in core/src/puzzle/rack.ts.
  *
- * A sweep visits the whole catalog; smaller histories isolate one entry.
- * Synthetic level fives vary both faces, including collisions. We compare
- * bags rather than predict a shuffle, and match a dealt rack against all
- * eligible catalog sources. For every seeded successful
- * Start, removing earlier rejected starts must preserve the whole deal.
- * A Wait for players receipt is a rejection for the caller even though the
- * machine accepts the event: the host stays in the lobby without a deal.
- * We compare Countdown racks with and without this prefix or stale starts.
+ * One enumerated sweep checks each catalog entry and its seeded replay.
+ * Generated histories pair one entry with a synthetic level five and
+ * can continue with a direct deal and a journal start. The synthetic
+ * faces may collide. We compare bags rather than predict a shuffle, and
+ * match a dealt rack against all eligible catalog sources.
  *
- * No distribution or particular shuffle is promised. Invalid inputs are
- * outside the fresh Puzzle domain. Fresh IDs and at most eight attempts
- * keep replay and throttling outside the comparison.
+ * No distribution or particular shuffle is promised. The fresh Puzzle
+ * check also exercises the invalid-level SchemaError in rooms.test.ts.
  */
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
 import type { GeneratedHistories, Observation } from "@tanstack/oracles";
@@ -60,6 +56,7 @@ const DrawSchema = Schema.Struct({
   seed: Schema.Int,
   first: Schema.Int,
   second: Schema.Int,
+  campaign: Schema.Boolean,
 });
 
 type Draw = typeof DrawSchema.Type;
@@ -68,18 +65,18 @@ const letter = fc.integer({ min: 65, max: 90 });
 
 const histories: GeneratedHistories<Draw> = {
   arbitrary: fc.record({
-    index: fc.integer({ min: -1, max: catalog.length - 1 }),
+    index: fc.integer({ min: 0, max: catalog.length - 1 }),
     seed: fc.integer(),
     first: letter,
     second: letter,
+    campaign: fc.boolean(),
   }),
-  states: ["whole catalog", "one face", "two faces"],
-  measured: ["single entry"],
+  states: ["one face", "two faces", "both deals"],
   constructed: [
     {
-      name: "catalog",
-      enters: ["whole catalog"],
-      build: (base) => ({ ...base, index: -1 }),
+      name: "campaign",
+      enters: ["both deals"],
+      build: (base) => ({ ...base, campaign: true }),
     },
     {
       name: "collision",
@@ -102,8 +99,8 @@ const histories: GeneratedHistories<Draw> = {
   fixedSeeds: [4242],
 };
 
-// Prefixes witness coverage even on a collision. -1 selects the sweep.
-const resolve = ({ first, second, seed, index }: Draw) => {
+// Prefixes witness coverage even on a collision.
+const resolve = ({ first, second, seed, index, campaign }: Draw) => {
   const rack =
     String.fromCodePoint(first).repeat(7) +
     String.fromCodePoint(second).repeat(2);
@@ -111,10 +108,11 @@ const resolve = ({ first, second, seed, index }: Draw) => {
   const words = Array.from({ length: 7 }, (_, i) => rack.slice(0, i + 3));
   const synthetic = make(5, rack, "", [0, 1], words.join(" "));
 
-  const selected = index === -1 ? catalog : catalog.slice(index, index + 1);
+  const selected = catalog.slice(index, index + 1);
 
   return {
     seed,
+    campaign,
     inputs: [synthetic, ...selected],
   };
 };
@@ -124,7 +122,7 @@ type Plan = ReturnType<typeof resolve>;
 const faces = (p: PuzzleData) =>
   p.tiles.filter((t) => !t.decoy).map((t) => t.face);
 
-const reached = (_plan: Plan, trace: readonly Observation[]) => {
+const reached = ({ inputs }: Plan, trace: readonly Observation[]) => {
   const synthetic = trace[0]?.value;
 
   if (!Schema.is(Rack)(synthetic)) {
@@ -142,117 +140,66 @@ const reached = (_plan: Plan, trace: readonly Observation[]) => {
     states.push("two faces");
   }
 
-  const entries = new Set(
-    trace.flatMap(({ checkpoint }) =>
-      checkpoint.startsWith("catalog ") ? [checkpoint] : []
+  const deals = trace.slice(inputs.length, inputs.length + 10);
+
+  if (
+    deals.length === 10 &&
+    deals.every(
+      ({ value }, i) => Schema.is(Rack)(value) && value.level === (i % 5) + 1
     )
-  );
-
-  if (entries.size === catalog.length) {
-    states.push("whole catalog");
-  }
-
-  if (entries.size === 1) {
-    states.push("single entry");
+  ) {
+    states.push("both deals");
   }
 
   return states;
 };
 
-// Start with fresh storage and seat identities. The remaining deck alone
-// omits level one, which moves to the current puzzle.
-const launch = (waits: number, stale: number) =>
-  Effect.gen(function* launchCampaign() {
-    const { play } = yield* loadPlay;
+// One Start with a fresh ID has no earlier journal entries to replay.
+// Countdown moves level one out of the deck into the current puzzle.
+const start = Effect.gen(function* startCampaign() {
+  const { play } = yield* loadPlay;
 
-    const { attach, empty, reserve } = yield* loadSeats;
+  const { attach, empty, reserve } = yield* loadSeats;
 
-    const at = DateTime.makeUnsafe(0);
-    const log = new Map<string, unknown>();
+  const at = DateTime.makeUnsafe(0);
+  let room = empty("game", at);
 
-    const storage: Parameters<typeof play>[0] = {
-      read: (key) => Effect.sync(() => log.get(key)),
-      record: (key, entry) =>
-        Effect.sync(() => {
-          log.set(key, entry);
-        }),
-    };
+  for (const [key, request] of [
+    ["host", Admission.cases.Create.make({})],
+    ["player", Admission.cases.Join.make({ name: "Ada" })],
+  ] as const) {
+    const reserved = reserve(room, request, key, key, at);
+    const joined = attach(reserved.room, key, key, at);
 
-    let room = empty("game", at);
-    const replies = [];
-
-    for (const [key, request] of [
-      ["host", Admission.cases.Create.make({})],
-      ["player", Admission.cases.Join.make({ name: "Ada" })],
-    ] as const) {
-      const reserved = reserve(room, request, key, key, at);
-      const joined = attach(reserved.room, key, key, at);
-
-      if (!joined) {
-        return yield* Effect.fail("attach failed");
-      }
-
-      room = joined;
-
-      if (key === "host") {
-        for (let i = 0; i < waits + stale; i += 1) {
-          const [display] = room.seats;
-
-          if (!display) {
-            return yield* Effect.fail("display missing");
-          }
-
-          const attempt = yield* play(
-            storage,
-            room,
-            display,
-            Command.cases.StartCampaign.make({
-              campaign: i < waits ? "game" : "past",
-              id: `attempt-${i}`,
-            }),
-            at,
-            "next"
-          );
-
-          ({ room } = attempt);
-          replies.push({
-            outcome: attempt.reply.outcome,
-            lobby: GameState.guards.Lobby(room.game),
-          });
-        }
-      }
+    if (!joined) {
+      return yield* Effect.fail("attach failed");
     }
 
-    const [host] = room.seats;
+    room = joined;
+  }
 
-    if (!host) {
-      return yield* Effect.fail("host missing");
-    }
+  const [host] = room.seats;
 
-    const turn = yield* play(
-      storage,
-      room,
-      host,
-      Command.cases.StartCampaign.make({ campaign: "game", id: "start" }),
-      at,
-      "next"
-    );
+  if (!host) {
+    return yield* Effect.fail("host missing");
+  }
 
-    const { game } = turn.room;
+  const turn = yield* play(
+    { read: () => Effect.undefined, record: () => Effect.void },
+    room,
+    host,
+    Command.cases.StartCampaign.make({ campaign: "game", id: "start" }),
+    at,
+    "next"
+  );
 
-    return {
-      replies,
-      outcome: turn.reply.outcome,
-      racks: GameState.guards.Countdown(game)
-        ? [game.puzzle, ...game.deck]
-        : [],
-    };
-  }).pipe(Effect.provide(Digest.layerWebCrypto));
+  const { game } = turn.room;
 
-const start = launch(0, 0).pipe(Effect.map((result) => result.racks));
+  return GameState.guards.Countdown(game) ? [game.puzzle, ...game.deck] : [];
+}).pipe(Effect.provide(Digest.layerWebCrypto));
 
 const driver = async (
-  { inputs, seed }: Plan,
+  { inputs, seed, campaign }: Plan,
   observe: (checkpoint: string, value: PuzzleData | string) => void
 ) => {
   try {
@@ -265,6 +212,10 @@ const driver = async (
         { concurrency: 1 }
       );
 
+      if (!campaign) {
+        return singles;
+      }
+
       const direct = yield* deal;
       const journal = yield* start;
 
@@ -272,7 +223,7 @@ const driver = async (
     }).pipe(Random.withSeed(seed), Effect.runPromise);
 
     for (const [i, rack] of racks.entries()) {
-      observe(i > 0 && i < inputs.length ? `catalog ${i}` : `rack ${i}`, rack);
+      observe(`rack ${i}`, rack);
     }
   } catch (error) {
     observe("failure", String(error));
@@ -281,12 +232,14 @@ const driver = async (
 
 // Each slot admits its own input or any source in its catalog level.
 // The hidden budget is the input count, not a call to difficulty.
-const model = ({ inputs }: Plan) => {
-  const pools = [1, 2, 3, 4, 5].map((level) =>
-    catalog.filter((p) => p.level === level)
-  );
+const levels = [1, 2, 3, 4, 5].map((level) =>
+  catalog.filter((p) => p.level === level)
+);
 
-  return [...inputs.map((p) => [p]), ...pools, ...pools];
+const model = ({ inputs, campaign }: Plan) => {
+  const singles = inputs.map((p) => [p]);
+
+  return campaign ? [...singles, ...levels, ...levels] : singles;
 };
 
 const bag = ({ tiles, ...fields }: PuzzleData) => ({
@@ -310,6 +263,31 @@ const authority =
 
 // Keep the guard structural so semantic constraints remain separate.
 const Rack = Schema.Struct(Puzzle.fields);
+
+// Skip impossible sources before comparing the full bag: deal slots each
+// admit an entire level, but the answer list must also survive in order.
+const playableBag = (p: PuzzleData, pool: readonly PuzzleData[]) =>
+  pool.some(
+    (source) =>
+      source.answers[0] === p.answers[0] &&
+      !differs("bag", "playable bag", bag(p), bag(source))
+  );
+
+const hiddenFaces = (p: PuzzleData, pool: readonly PuzzleData[]) => {
+  const copies = hidden(p);
+  const distinct = new Set(copies).size;
+  const available = new Set(faces(p)).size;
+
+  return pool.some(
+    (source) =>
+      copies.length === hidden(source).length &&
+      distinct === Math.min(copies.length, available)
+  );
+};
+
+const decoyFaces = (p: PuzzleData) =>
+  new Set(decoys(p).map((t) => t.face)).size === decoys(p).length &&
+  decoys(p).every((t) => !t.hidden && !faces(p).includes(t.face));
 
 const checkRacks =
   (
@@ -360,9 +338,7 @@ oracleProperty({
   reached,
   driver,
   model,
-  check: checkRacks("playable bag", (p, pool) =>
-    pool.some((source) => !differs("bag", "playable bag", bag(p), bag(source)))
-  ),
+  check: checkRacks("playable bag", playableBag),
   calibrations: [
     {
       name: "lose a copy",
@@ -375,6 +351,8 @@ oracleProperty({
 
 oracleProperty({
   id: "hidden faces",
+  // Effect.fnUntraced hides this call from the ownership walk. The
+  // synthetic two-face rack distinguishes a lost face key in pickHidden.
   owns: [
     "src/rooms/play.ts#pickHidden",
     "src/rooms/play.ts#randomizePuzzle",
@@ -391,14 +369,7 @@ oracleProperty({
   reached,
   driver,
   model,
-  check: checkRacks("hidden faces", (p, pool) =>
-    pool.some(
-      (source) =>
-        hidden(p).length === hidden(source).length &&
-        new Set(hidden(p)).size ===
-          Math.min(hidden(source).length, new Set(faces(p)).size)
-    )
-  ),
+  check: checkRacks("hidden faces", hiddenFaces),
   calibrations: [
     {
       name: "hide two copies despite another face",
@@ -416,11 +387,7 @@ oracleProperty({
 
 oracleProperty({
   id: "decoy faces",
-  owns: [
-    "src/rooms/play.ts#pickDecoys",
-    "src/rooms/play.ts#randomizePuzzle",
-    "src/rooms/play.ts#deal",
-  ],
+  owns: ["src/rooms/play.ts#randomizePuzzle", "src/rooms/play.ts#deal"],
   law: {
     statement:
       "For every rack the decoys are visible, unique and disjoint from the playable bag.",
@@ -432,12 +399,7 @@ oracleProperty({
   reached,
   driver,
   model,
-  check: checkRacks(
-    "decoy faces",
-    (p) =>
-      new Set(decoys(p).map((t) => t.face)).size === decoys(p).length &&
-      decoys(p).every((t) => !t.hidden && !faces(p).includes(t.face))
-  ),
+  check: checkRacks("decoy faces", decoyFaces),
   calibrations: [
     {
       name: "reuse playable face",
@@ -458,14 +420,43 @@ oracleProperty({
     statement:
       "For every call each returned rack satisfies the fresh Puzzle schema.",
     authority,
-    limits,
+    limits:
+      "Fresh puzzles and out-of-range level numbers, not arbitrary malformed tiles.",
   },
   histories,
   resolve,
   reached,
-  driver,
+  async driver(plan, observe) {
+    await driver(plan, observe);
+    // A level outside the catalog cannot produce a fresh rack. Check that
+    // the rejection is a codec error, rather than an exception or undefined.
+    const [source] = plan.inputs;
+
+    if (source) {
+      const invalid = { ...source, level: plan.seed < 0 ? 0 : 9 };
+
+      const outcome = await loadPlay
+        .pipe(
+          Effect.flatMap(({ randomizePuzzle }) => randomizePuzzle(invalid)),
+          Effect.match({
+            onFailure: Schema.isSchemaError,
+            onSuccess: () => false,
+          }),
+          Effect.runPromise
+        )
+        .catch(String);
+
+      observe("invalid level", outcome);
+    }
+  },
   model,
-  check: checkRacks("fresh Puzzle", Schema.is(Puzzle)),
+  check: (plan, trace, pools) =>
+    differs("invalid level", "fresh Puzzle", trace.at(-1)?.value, true) ??
+    checkRacks("fresh Puzzle", Schema.is(Puzzle))(
+      plan,
+      trace.slice(0, -1),
+      pools
+    ),
   calibrations: [
     {
       name: "wrong timer",
@@ -489,7 +480,7 @@ oracleProperty({
   histories,
   resolve,
   reached,
-  model: ({ inputs }) => inputs.length + 10,
+  model: (plan) => model(plan).length,
   driver: async (plan, observe) => {
     await driver(plan, observe);
     await driver(plan, observe);
@@ -516,175 +507,87 @@ oracleProperty({
   ],
 });
 
-// The caller's rejection is a receipt and a lobby, not the machine's
-// internal decline branch. Keep both runs below throttling and give every
-// attempt a fresh ID so neither replay nor rate limiting masks a draw.
-const Prefix = Schema.Struct({
-  waits: Schema.Int,
-  stale: Schema.Int,
-  seed: Schema.Int,
-});
-
-type PrefixData = typeof Prefix.Type;
-
-const rejectionLaw = "rejected commands cannot influence the next puzzle deal";
-
+// Enumerating the sources keeps coverage independent of the campaign seeds.
+// Each entry gets one seeded draw and its replay. Share that pair across
+// the rack checks rather than redrawing the catalog for each law.
 oracleProperty({
-  id: rejectionLaw,
-  owns: ["src/rooms/play.ts#play"],
+  id: "catalog replay",
+  owns: ["src/rooms/play.ts#randomizePuzzle"],
   law: {
     statement:
-      "For every seeded host Start after Wait for players or Round closed receipts, removing those rejected starts preserves the entire successful Countdown deal.",
-    authority:
-      "test/rooms.test.ts: rejected commands cannot influence the next puzzle deal; ../core/test/campaign.machine.test.ts: an empty lobby accepts Start to explain why it cannot deal.",
-    limits:
-      "One host, zero to four empty-lobby starts then zero to four stale starts before Ada joins. No rate limiting, repeated IDs or claim about unrelated random draws.",
+      "For every catalog source the seeded fresh rack preserves its bag and fields, meets both face rules and replays in tile order.",
+    authority,
+    limits,
   },
   histories: {
-    arbitrary: fc.record({
-      waits: fc.integer({ min: 0, max: 4 }),
-      stale: fc.integer({ min: 0, max: 4 }),
-      seed: fc.integer(),
-    }),
-    runs: 25,
-    fixedSeeds: [4242],
-    states: ["wait", "repeated wait", "stale only"],
-    measured: ["mixed"],
-    constructed: [
-      {
-        name: "empty lobby",
-        enters: ["wait"],
-        build: (base): PrefixData => ({
-          ...base,
-          waits: Math.max(1, base.waits),
-        }),
-      },
-      {
-        name: "still empty",
-        enters: ["repeated wait"],
-        build: (base): PrefixData => ({
-          ...base,
-          waits: Math.max(2, base.waits),
-        }),
-      },
-      {
-        name: "past campaign",
-        enters: ["stale only"],
-        build: (base): PrefixData => ({
-          ...base,
-          waits: 0,
-          stale: Math.max(1, base.stale),
-        }),
-      },
+    enumerated: catalog.map((source, index) => ({ source, index })),
+    states: [
+      "level 1",
+      "level 2",
+      "level 3",
+      "level 4",
+      "level 5",
+      "zero hidden",
+      "zero decoys",
     ],
   },
-  reached: (_, trace) => {
-    const replies = trace[0]?.value;
+  label: ({ index }) => `catalog ${index}`,
+  reached: ({ source }) => {
+    const states = [`level ${source.level}`];
 
-    if (
-      !Schema.is(
-        Schema.Array(
-          Schema.Struct({ outcome: Schema.String, lobby: Schema.Boolean })
-        )
-      )(replies)
-    ) {
-      return [];
+    if (hidden(source).length === 0) {
+      states.push("zero hidden");
     }
 
-    const waits = replies.filter(
-      (reply) => reply.lobby && reply.outcome === "Wait for players"
-    ).length;
-
-    const stale = replies.filter(
-      (reply) => reply.lobby && reply.outcome === "Round closed"
-    ).length;
-
-    const states = [];
-
-    if (waits > 0) {
-      states.push("wait");
-    }
-
-    if (waits > 1) {
-      states.push("repeated wait");
-    }
-
-    if (stale > 0) {
-      states.push(waits > 0 ? "mixed" : "stale only");
+    if (decoys(source).length === 0) {
+      states.push("zero decoys");
     }
 
     return states;
   },
-  model: ({ waits, stale }) =>
-    Array.from({ length: waits + stale }, (_, i) => ({
-      outcome: i < waits ? "Wait for players" : "Round closed",
-      lobby: true,
-    })),
-  driver: async ({ waits, stale, seed }, observe) => {
+  model: ({ source }) => [source],
+  driver: async ({ source }, observe) => {
     try {
-      const baseline = await launch(0, 0).pipe(
-        Random.withSeed(seed),
-        Effect.runPromise
+      const draw = loadPlay.pipe(
+        Effect.flatMap(({ randomizePuzzle }) =>
+          randomizePuzzle(structuredClone(source))
+        ),
+        Random.withSeed(4242)
       );
 
-      const prefixed = await launch(waits, stale).pipe(
-        Random.withSeed(seed),
-        Effect.runPromise
-      );
-
-      observe("rejections", prefixed.replies);
-      observe("starts", [
-        baseline.outcome,
-        prefixed.outcome,
-        baseline.racks.length,
-        prefixed.racks.length,
-      ]);
-
-      for (const [index, puzzle] of baseline.racks.entries()) {
-        observe(`level ${index + 1}`, puzzle);
-        observe(`after rejection ${index + 1}`, prefixed.racks[index]);
-      }
+      observe("draw", await Effect.runPromise(draw));
+      observe("replay", await Effect.runPromise(draw));
     } catch (error) {
       observe("failure", String(error));
     }
   },
-  check: (_plan, trace, replies) => {
-    const invalid =
-      differs("rejections", rejectionLaw, trace[0]?.value, replies) ??
-      differs("starts", rejectionLaw, trace[1]?.value, ["OK", "OK", 5, 5]);
+  check: (_, trace, pool) => {
+    const rack = trace[0]?.value;
 
-    if (invalid) {
-      return invalid;
+    if (!Schema.is(Puzzle)(rack)) {
+      return violation("draw", "invalid catalog rack", "fresh Puzzle");
     }
 
-    for (let level = 1; level <= 5; level += 1) {
-      const difference = differs(
-        `level ${level}`,
-        rejectionLaw,
-        trace[2 * level + 1]?.value,
-        trace[2 * level]?.value,
-        "rejected start changed the next deal"
-      );
-
-      if (difference) {
-        return difference;
-      }
+    if (!playableBag(rack, pool)) {
+      return violation("draw", "changed catalog source", "playable bag");
     }
 
-    return pass;
+    if (!hiddenFaces(rack, pool)) {
+      return violation("draw", "wrong hidden faces", "hidden faces");
+    }
+
+    if (!decoyFaces(rack)) {
+      return violation("draw", "wrong decoy faces", "decoy faces");
+    }
+
+    return differs("replay", "seed replay", trace[1]?.value, rack) ?? pass;
   },
   calibrations: [
     {
-      name: "substitute second rack after stale rejection",
-      history: { constructed: "past campaign" },
-      law: rejectionLaw,
-      difference: "rejected start changed the next deal",
-      corrupt: (trace) =>
-        trace.map((item) =>
-          item.checkpoint === "after rejection 1"
-            ? { ...item, value: trace[4]?.value }
-            : item
-        ),
+      name: "lose the replay",
+      law: "seed replay",
+      history: { enumerated: 0 },
+      corrupt: (trace) => trace.slice(0, 1),
     },
   ],
 });

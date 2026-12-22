@@ -29,13 +29,14 @@ export const visual = Effect.fn("Browser.visual")(function* visual(
   const baseline = path.join("test", "screenshots", filename);
   const actual = path.join(".cache", "matrix", filename);
 
-  const capture = yield* playwright(() =>
-    page.screenshot({
-      path: actual,
-      animations: "disabled",
-      caret: "hide",
-      scale: "css",
-    })
+  const capture = yield* playwright(
+    async () =>
+      await page.screenshot({
+        path: actual,
+        animations: "disabled",
+        caret: "hide",
+        scale: "css",
+      })
   );
 
   const expected = PNG.sync.read(Buffer.from(yield* fs.readFile(baseline)));
@@ -115,28 +116,32 @@ export const loadLevelFive: (
 
     const message = yield* frame;
     const admitted = yield* Deferred.make<WebSocketRoute>();
-    yield* playwright(() =>
-      page.route(phone ? "**/ABCD/admissions" : "**/api/rooms", (route) =>
-        route.fulfill({ json: grant })
-      )
+    yield* playwright(
+      async () =>
+        await page.route(
+          phone ? "**/ABCD/admissions" : "**/api/rooms",
+          async (route) => {
+            await route.fulfill({ json: grant });
+          }
+        )
     );
-    yield* playwright(() =>
-      page.routeWebSocket("**/ABCD/socket", (socket) =>
+    yield* playwright(async () => {
+      await page.routeWebSocket("**/ABCD/socket", (socket) => {
         socket.onMessage(() =>
           Deferred.doneUnsafe(admitted, Effect.succeed(socket))
-        )
-      )
-    );
+        );
+      });
+    });
 
     // Why: only Chromium compares timer pixels. Leave the other browsers' clocks live during admission.
     if (page.context().browser()?.browserType() === chromium) {
-      yield* playwright(() =>
-        page.clock.setFixedTime(DateTime.toEpochMillis(gameTime))
-      );
+      yield* playwright(async () => {
+        await page.clock.setFixedTime(DateTime.toEpochMillis(gameTime));
+      });
     }
 
-    yield* playwright(() =>
-      page.goto(phone ? `${origin}/?room=${code}` : origin)
+    yield* playwright(
+      async () => await page.goto(phone ? `${origin}/?room=${code}` : origin)
     );
     yield* phone ? join(page, player) : click(page, "Host a game");
 
@@ -147,6 +152,8 @@ export const loadLevelFive: (
     yield* waitFor(page.getByText("Connecting…", { exact: true }));
     client.send(message);
     yield* waitFor(page.locator(".tile").nth(8));
-    yield* playwright(() => page.mouse.move(0, 0));
+    yield* playwright(async () => {
+      await page.mouse.move(0, 0);
+    });
   }
 );

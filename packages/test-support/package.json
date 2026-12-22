@@ -11,12 +11,13 @@
     "./sync": "./sync.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsrs -p tsconfig.json"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:testing",
     "@types/bun": "catalog:typescript",
     "effect": "catalog:effect",
+    "tsrs": "catalog:typescript",
     "vitest": "catalog:testing"
   }
 }

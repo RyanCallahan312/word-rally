@@ -1,4 +1,4 @@
-import * as Rivet from "@alchemy.run/rivet";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Game from "@word-rally/core/game";
 import {
   Admission,
@@ -17,8 +17,8 @@ import type {
   GrantData,
   ReceiptData,
 } from "@word-rally/core/protocol";
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import {
-  Config,
   DateTime,
   Deferred,
   Effect,
@@ -34,7 +34,7 @@ import {
 import { Digest, SecureRandom } from "effect/crypto";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
-import { hash, proof } from "#rooms/broker";
+import { hash } from "#rooms/broker";
 import { journal, play } from "#rooms/play";
 import type { RoomStorage } from "#rooms/play";
 import {
@@ -53,19 +53,32 @@ const cryptoLayer = Layer.merge(
   SecureRandom.layerWebCrypto
 );
 
-type Peer = Pick<Rivet.WebSocket, "send" | "close" | "serializeAttachment"> & {
-  readonly deserializeAttachment: () => string | null;
-};
+export type Peer = Pick<
+  Cloudflare.WebSocket,
+  "send" | "close" | "serializeAttachment"
+> &
+  Readonly<Record<"ws", Pick<Cloudflare.WebSocket["ws"], "readyState">>> & {
+    readonly deserializeAttachment: () => string | null;
+  };
 
 const socketId = (socket: Peer) => socket.deserializeAttachment();
+
+const hasSocket = (socket: Peer) => {
+  const id = socketId(socket);
+
+  return id !== null && id !== "";
+};
+
+const isOpen = (socket: Peer) => socket.ws.readyState === 1;
 
 const rejected = (failure: FailureData) => ({ reply: failure });
 
 const admission = (
+  code: typeof Code.Type,
   request: AdmissionData,
   credential: string,
   ticket: string
-) => ({ request, credential, ticket });
+) => ({ code, request, credential, ticket });
 
 const first = (sender: Peer, socket: string, digest: string) => ({
   sender,
@@ -92,10 +105,9 @@ const answered = (room: RoomData, reply?: Reply) => ({ room, reply });
 const initialize = Effect.fnUntraced(function* initialize(
   operation: ReturnType<typeof admission>,
   room: RoomData,
-  now: DateTime.Utc,
-  code: typeof Code.Type
+  now: DateTime.Utc
 ) {
-  const { request, credential, ticket } = operation;
+  const { code, request, credential, ticket } = operation;
 
   if (expired(room.game) && !Admission.guards.Create(request)) {
     return answered(room, "Unknown room");
@@ -126,15 +138,14 @@ const apply = Effect.fnUntraced(function* apply(
   storage: RoomStorage,
   room: RoomData,
   operation: Operation,
-  now: DateTime.Utc,
-  code: typeof Code.Type
+  now: DateTime.Utc
 ) {
   if (!operation) {
     return answered(room);
   }
 
   if ("request" in operation) {
-    return yield* initialize(operation, room, now, code);
+    return yield* initialize(operation, room, now);
   }
 
   if ("digest" in operation) {
@@ -181,7 +192,7 @@ const push = Effect.fnUntraced(function* push(
   for (const peer of peers) {
     const key = socketId(peer);
 
-    if (!key) {
+    if (!(key !== null && key !== "" && isOpen(peer))) {
       continue;
     }
 
@@ -190,36 +201,46 @@ const push = Effect.fnUntraced(function* push(
       yield* peer.close(1000, "Expired");
     } else if (!room.seats.some((s) => s.socket === key)) {
       yield* peer.close(4001, "Replaced");
-    } else if (changed || peer === sender) {
+    } else if (changed || peer.ws === sender?.ws) {
       yield* peer.send(frame);
     }
   }
 });
 
-export const makeActor = Effect.fnUntraced(function* makeActor(
-  name: string,
-  storage: RoomStorage,
-  sockets: Effect.Effect<readonly Peer[]>
+// Compat: workerd forbids deleteAll in a transaction; reclaim must roll back with the new room.
+const clearReceipts = Effect.fnUntraced(function* clearReceipts(
+  storage: RoomStorage
 ) {
-  const broker = yield* Config.Redacted("RIVET_TOKEN").pipe(
-    Effect.flatMap(proof),
-    Effect.provide(Digest.layerWebCrypto),
-    Effect.orDie
-  );
+  const limit = 128;
 
+  while (true) {
+    const rows = yield* storage.list({ prefix: "receipt/", limit });
+
+    if (rows.size) {
+      yield* storage.delete([...rows.keys()]);
+    }
+
+    if (rows.size < limit) {
+      return;
+    }
+  }
+});
+
+export const makeActor = Effect.fnUntraced(function* makeActor(
+  storage: RoomStorage,
+  sockets: Effect.Effect<readonly Peer[], never, RuntimeContext>
+) {
   const lock = yield* Semaphore.make(1);
 
-  // Why: Rivet removes a peer from the registry before delivering its queued frames and close in order.
-  const attached = yield* Ref.make(HashSet.empty<string>());
+  // Invariant: Restore on wake and keep queued frames bound through registry removal until close.
+  const attached = yield* Ref.make(
+    HashSet.fromIterable(
+      (yield* sockets).flatMap((peer) => socketId(peer) ?? [])
+    )
+  );
 
   const commit = Effect.fnUntraced(
     function* commit(operation: Operation, closing?: Peer) {
-      if (!Schema.is(Code)(name)) {
-        return "Invalid input" as const;
-      }
-
-      const code = name;
-
       // Why: Changing attachments before taking the lock would invalidate earlier queued frames.
       if (closing) {
         const closed = socketId(closing);
@@ -229,7 +250,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
         );
       }
 
-      const peers = yield* sockets;
+      const peers = (yield* sockets).filter((peer) => peer.ws !== closing?.ws);
 
       const live = [
         ...peers.flatMap((peer) => socketId(peer) ?? []),
@@ -269,7 +290,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
             room.revision + Number(!Equal.equals(previous?.game, room.game)),
         };
 
-        const output = yield* apply(storage, reconciled, operation, now, code);
+        const output = yield* apply(storage, reconciled, operation, now);
 
         const changed = !Equal.equals(previous?.game, output.room.game);
 
@@ -282,11 +303,11 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
 
         if (expired(saved.game)) {
           yield* storage.deleteAlarm();
-          yield* storage.deleteAll();
+          yield* storage.delete(["room"]);
         } else {
           // Why: A new host can reclaim the code before the expired room's alarm runs.
           if (previous && expired(room.game)) {
-            yield* storage.deleteAll();
+            yield* clearReceipts(storage);
           }
 
           yield* storage.put("room", yield* Schema.encodeEffect(Room)(saved));
@@ -300,16 +321,20 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
         return { room: saved, now, changed, reply: output.reply };
       });
 
-      // Invariant: Rivet must roll back a failed plan before any reply or broadcast.
+      // Invariant: SQLite must commit the room, receipts and alarm before publication.
       const result = yield* storage.transaction(write).pipe(Effect.orDie);
+
+      if ("room" in result && expired(result.room.game)) {
+        yield* storage.deleteAll();
+      }
 
       const sender = operation?.sender;
 
-      if (sender && Schema.is(Receipt)(result.reply)) {
+      if (sender && isOpen(sender) && Schema.is(Receipt)(result.reply)) {
         yield* sender.send(yield* encode(result.reply).pipe(Effect.orDie));
       }
 
-      if (operation && "digest" in operation && !result.reply) {
+      if (operation && "digest" in operation && result.reply === undefined) {
         operation.sender.serializeAttachment(operation.socket);
         yield* Ref.update(attached, HashSet.add(operation.socket));
       }
@@ -322,7 +347,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
           : sender.close(4003, "Admission denied");
 
         // Why: The registry snapshot predates the close, including on idle expiry.
-        recipients = peers.filter((peer) => peer !== sender);
+        recipients = peers.filter((peer) => peer.ws !== sender.ws);
       }
 
       if ("room" in result) {
@@ -347,16 +372,12 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
   );
 
   const admit = Effect.fn("GameRoom.admit")(function* admit(
-    secret: string,
+    code: string,
     raw: AdmissionData
   ) {
-    if (secret !== broker) {
-      return "Unauthorized" as const;
-    }
-
     const request = Schema.decodeResult(Admission)(raw);
 
-    if (Result.isFailure(request)) {
+    if (!Schema.is(Code)(code) || Result.isFailure(request)) {
       return "Invalid input" as const;
     }
 
@@ -367,7 +388,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
       : yield* random.uuidV4();
 
     const reply = yield* commit(
-      admission(request.success, credential, yield* random.uuidV4())
+      admission(code, request.success, credential, yield* random.uuidV4())
     );
 
     return Schema.is(Grant)(reply) || Schema.is(Failure)(reply)
@@ -377,21 +398,21 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
 
   const webSocketMessage = Effect.fnUntraced(function* message(
     socket: Peer,
-    data: string | Uint8Array
+    data: string | ArrayBuffer | Uint8Array
   ) {
     if (!Schema.is(Schema.String)(data) || data.length > 1024) {
-      yield* socket.close(1009);
+      yield* socket.close(1009, "Expected a short text frame");
 
       return;
     }
 
     const id = socketId(socket);
 
-    if (id) {
+    if (id !== null && id !== "") {
       const parsed = Schema.decodeResult(commandJson)(data);
 
       if (Result.isFailure(parsed)) {
-        yield* socket.close(1008);
+        yield* socket.close(1008, "Invalid command");
 
         return;
       }
@@ -401,7 +422,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
       const parsed = Schema.decodeResult(admitJson)(data);
 
       if (Result.isFailure(parsed)) {
-        yield* socket.close(4003);
+        yield* socket.close(4003, "Invalid ticket");
 
         return;
       }
@@ -422,34 +443,53 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
   const webSocketClose = (socket: Peer) =>
     commit(undefined, socket).pipe(Effect.asVoid);
 
+  const canUpgrade = lock.withPermit(
+    Effect.gen(function* canUpgrade() {
+      const raw = yield* storage.get("room");
+
+      if (raw === undefined) {
+        return false;
+      }
+
+      const room = yield* Schema.decodeUnknownEffect(Room)(raw);
+      const current = yield* reconcile(room, yield* DateTime.now, []);
+
+      return !expired(current.game);
+    }).pipe(Effect.orDie)
+  );
+
   return {
+    canUpgrade,
     admit,
     webSocketMessage,
     webSocketClose,
-    webSocketError: refresh,
+    webSocketError: webSocketClose,
     alarm: refresh,
   };
 });
 
 export const actor = Effect.gen(function* actor() {
-  const state = yield* Rivet.DurableObjectState;
+  const state = yield* Cloudflare.DurableObjectState;
 
-  const handlers = yield* makeActor(
-    state.id.name,
+  const { canUpgrade, ...handlers } = yield* makeActor(
     state.storage,
     state.getWebSockets()
   );
 
   // Invariant: A timeout cannot close a socket midway through its admission transaction.
+  // Alchemy wraps the same native socket anew for each callback.
   const pending = new WeakMap<
-    Peer,
-    (task: Effect.Effect<void>) => Effect.Effect<true | undefined>
+    Peer["ws"],
+    (
+      task: Effect.Effect<void, never, RuntimeContext>
+    ) => Effect.Effect<boolean, never, RuntimeContext>
   >();
 
   const fetch = Effect.gen(function* upgrade() {
     const request = yield* HttpServerRequest.HttpServerRequest;
 
     if (
+      !Schema.is(Schema.Literal("GET"))(request.method) ||
       request.url !== "/socket" ||
       !Schema.is(Schema.Literal("websocket"))(
         request.headers["upgrade"]?.toLowerCase()
@@ -458,34 +498,41 @@ export const actor = Effect.gen(function* actor() {
       return HttpServerResponse.empty({ status: 404 });
     }
 
-    const [response, socket] = yield* Rivet.upgrade();
+    if (!(yield* canUpgrade)) {
+      return HttpServerResponse.jsonUnsafe("Unknown room", {
+        status: 404,
+        headers: { "cache-control": "no-store" },
+      });
+    }
+
+    const [response, socket] = yield* Cloudflare.upgrade();
     const done = yield* Deferred.make<undefined>();
     const lock = yield* Semaphore.make(1);
 
-    const settle = (task: Effect.Effect<void>) =>
+    const settle = (task: Effect.Effect<void, never, RuntimeContext>) =>
       lock.withPermit(
         Effect.gen(function* settleAdmission() {
-          if (!pending.has(socket)) {
-            return;
+          if (!pending.has(socket.ws)) {
+            return false;
           }
 
           // Invariant: Once published, the attachment survives interrupted board delivery.
           yield* task.pipe(
             Effect.onExit((exit) =>
               Effect.gen(function* retireDeadline() {
-                if (Exit.isSuccess(exit) || socketId(socket)) {
-                  pending.delete(socket);
+                if (Exit.isSuccess(exit) || hasSocket(socket)) {
+                  pending.delete(socket.ws);
                   yield* Deferred.succeed(done, undefined);
                 }
               })
             )
           );
 
-          return true as const;
+          return true;
         })
       );
 
-    pending.set(socket, settle);
+    pending.set(socket.ws, settle);
     yield* state.waitUntil(
       Deferred.await(done).pipe(
         Effect.timeoutOrElse({
@@ -500,24 +547,24 @@ export const actor = Effect.gen(function* actor() {
 
   const webSocketMessage = Effect.fnUntraced(function* onMessage(
     socket: Peer,
-    data: string | Uint8Array
+    data: string | ArrayBuffer | Uint8Array
   ) {
     const task = handlers.webSocketMessage(socket, data);
 
-    const settle = pending.get(socket);
+    const settle = pending.get(socket.ws);
 
     if (settle && (yield* settle(task))) {
       return;
     }
 
     // Why: A pipelined frame may have waited behind the successful ticket.
-    if (socketId(socket)) {
+    if (hasSocket(socket)) {
       yield* task;
     }
   });
 
-  const webSocketClose = Effect.fnUntraced(function* onClose(socket: Peer) {
-    const settle = pending.get(socket);
+  const disconnect = Effect.fnUntraced(function* disconnect(socket: Peer) {
+    const settle = pending.get(socket.ws);
 
     if (settle) {
       yield* settle(Effect.void);
@@ -526,5 +573,17 @@ export const actor = Effect.gen(function* actor() {
     yield* handlers.webSocketClose(socket);
   });
 
-  return { ...handlers, fetch, webSocketMessage, webSocketClose };
+  // Compat: This Worker's compatibility date predates automatic close replies.
+  const webSocketClose = (socket: Peer) =>
+    disconnect(socket).pipe(
+      Effect.ensuring(socket.close(1000, "Disconnected"))
+    );
+
+  return {
+    ...handlers,
+    fetch,
+    webSocketMessage,
+    webSocketClose,
+    webSocketError: disconnect,
+  };
 }).pipe(Effect.withSpan("Rooms.actor"));

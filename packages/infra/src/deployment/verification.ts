@@ -103,7 +103,7 @@ export const buildRevision = Effect.gen(function* buildRevision() {
 
   // Why: The release process starts before the protocol package is built.
   const { Theme } = yield* Effect.tryPromise({
-    try: () => import("@word-rally/core/protocol"),
+    try: async () => await import("@word-rally/core/protocol"),
     catch: unreadable,
   });
 
@@ -163,7 +163,7 @@ export const buildRevision = Effect.gen(function* buildRevision() {
 // Why: Import the real actor and web fixtures only after rebuilding the package exports.
 const stack = Effect.gen(function* stack() {
   const local = yield* Effect.tryPromise({
-    try: () => import("#local/local"),
+    try: async () => await import("#local/local"),
     catch: (cause) =>
       new VerificationError({
         message: "Cannot load the Word Rally local stack.",
@@ -183,12 +183,14 @@ export const workspace = {
 
 export const prepare = Effect.fn("Verification.prepare")(function* prepare(
   { source, build, run }: typeof workspace = workspace,
-  force = false
+  force?: boolean
 ) {
   const revision = yield* source;
 
   yield* run(
-    force ? ["--cwd", root, "build", "--force"] : ["--cwd", root, "build"]
+    force === true
+      ? ["--cwd", root, "build", "--force"]
+      : ["--cwd", root, "build"]
   );
 
   const output = yield* build;
@@ -211,18 +213,24 @@ export const prepare = Effect.fn("Verification.prepare")(function* prepare(
 });
 
 export const verify = Effect.fn("Verification.verify")(function* verify(
-  checks: typeof workspace = workspace
+  checks: typeof workspace = workspace,
+  all?: boolean
 ) {
   const { run, stack: exercise } = checks;
   const { unchanged } = yield* prepare(checks, true);
 
-  yield* run(["--cwd", root, "check"], { TURBO_FORCE: "true" });
+  yield* run(["--cwd", root, "check"]);
   yield* unchanged;
   yield* run(["--cwd", root, "test:oracles"], { ORACLE_SEED: "42" });
   yield* unchanged;
   yield* exercise;
   yield* unchanged;
-  yield* run(["--cwd", root, "tools/mutation.ts"]);
+  yield* run([
+    "--cwd",
+    root,
+    "tools/mutation.ts",
+    all === true ? "--all" : "--changed",
+  ]);
   yield* unchanged;
 
   return { unchanged };

@@ -9,27 +9,27 @@
     "dev": "bun run src/local/dev.ts",
     "dev:room": "bun run src/local/room.ts",
     "env:check": "varlock load",
-    "release": "bun run src/deployment/release.ts",
+    "release": "bun run src/deployment/cli.ts",
     "smoke": "bun run src/deployment/smoke.ts",
     "test:integration": "bun run dev --test",
     "test": "bun ../../tools/run-vitest.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json"
+    "test:oracles": "bun ../../tools/run-vitest.ts --config vitest.oracle.config.ts",
+    "typecheck": "tsrs --noEmit -p tsconfig.json && tsrs -p tsconfig.test.json"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:infrastructure",
-    "@alchemy.run/rivet": "catalog:infrastructure",
+    "@alchemy.run/cloudflare-runtime": "catalog:infrastructure",
     "@distilled.cloud/cloudflare": "catalog:infrastructure",
     "@effect/platform-bun": "catalog:effect",
     "@effect/vitest": "catalog:testing",
     "@tanstack/oracles": "catalog:testing",
     "@types/bun": "catalog:typescript",
-    "@varlock/proton-pass-plugin": "catalog:tooling",
     "@word-rally/core": "workspace:*",
     "@word-rally/test-support": "workspace:*",
     "alchemy": "catalog:infrastructure",
     "effect": "catalog:effect",
     "fast-check": "catalog:testing",
-    "typescript": "catalog:typescript",
+    "tsrs": "catalog:typescript",
     "varlock": "catalog:tooling",
     "vitest": "catalog:testing"
   }

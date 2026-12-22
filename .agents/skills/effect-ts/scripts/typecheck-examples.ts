@@ -6,14 +6,14 @@ import * as BunServices from "@effect/platform-bun/BunServices";
 import { Config, Console, Effect, FileSystem, Stream } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as ts from "typescript/unstable/ast";
+import * as ts from "tsrs/ast";
 
 const defaultSkillRoot = resolve(import.meta.dir, "..");
 const repoRoot = resolve(defaultSkillRoot, "../../..");
 const packageRoot = join(repoRoot, "packages/core");
 const compiler = join(
   repoRoot,
-  process.platform === "win32" ? "node_modules/.bin/tsc.exe" : "node_modules/.bin/tsc"
+  process.platform === "win32" ? "node_modules/.bin/tsrs.exe" : "node_modules/.bin/tsrs"
 );
 const vitest = join(
   packageRoot,
