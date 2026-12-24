@@ -1,3 +1,4 @@
+import type * as Protocol from "@word-rally/core/protocol";
 import {
   Array as Arr,
   Effect,
@@ -8,6 +9,7 @@ import {
 } from "effect";
 import { Digest } from "effect/crypto";
 
+import type * as Local from "#cli";
 import { readCommand, runScript, siteAssets } from "#platform/platform";
 
 export class VerificationError extends Schema.TaggedError<
@@ -68,7 +70,7 @@ export const sourceRevision = Effect.gen(function* sourceRevision() {
   const fs = yield* FileSystem.FileSystem;
 
   const configurations = yield* Effect.forEach(
-    [root, "../core", "../../apps/web", "."],
+    [root, "../cloudflare-api", "../core", "../../apps/web", "."],
     (dir) =>
       fs
         .readDirectory(dir)
@@ -103,7 +105,8 @@ export const buildRevision = Effect.gen(function* buildRevision() {
 
   // Why: The release process starts before the protocol package is built.
   const { Theme } = yield* Effect.tryPromise({
-    try: async () => await import("@word-rally/core/protocol"),
+    try: (): PromiseLike<typeof Protocol> =>
+      import("@word-rally/core/protocol"),
     catch: unreadable,
   });
 
@@ -150,6 +153,7 @@ export const buildRevision = Effect.gen(function* buildRevision() {
   );
 
   return yield* fingerprint([
+    "../cloudflare-api/dist/client.js",
     ...files,
     ...site.map((path) => `${assets}/${path}`),
   ]);
@@ -163,7 +167,7 @@ export const buildRevision = Effect.gen(function* buildRevision() {
 // Why: Import the real actor and web fixtures only after rebuilding the package exports.
 const stack = Effect.gen(function* stack() {
   const local = yield* Effect.tryPromise({
-    try: async () => await import("#local/local"),
+    try: (): PromiseLike<typeof Local> => import("#cli"),
     catch: (cause) =>
       new VerificationError({
         message: "Cannot load the Word Rally local stack.",

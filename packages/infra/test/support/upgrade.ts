@@ -2,9 +2,10 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Admission, Admit, Grant, admitJson } from "@word-rally/core/protocol";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import { Context, Deferred, Effect, Schema } from "effect";
-import { HttpServerRequest } from "effect/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import type { actor } from "../../src/rooms/actor.ts";
+import { SocketUpgrade } from "../../src/rooms/actor.ts";
 import type { RoomStorage } from "../../src/rooms/play.ts";
 import { Room } from "../../src/rooms/seats.ts";
 
@@ -181,78 +182,42 @@ export const upgradeFixture = Effect.fnUntraced(function* upgradeFixture<
       ),
   };
 
-  const State = Context.Service<Cloudflare.DurableObjectState, typeof state>(
-    Cloudflare.DurableObjectState.key
+  const provideState = Effect.provideService(
+    Context.Service<Cloudflare.DurableObjectState, typeof state>(
+      Cloudflare.DurableObjectState.key
+    ),
+    state
   );
 
   const handlers = yield* boot.pipe(
-    Effect.provideService(State, state),
+    provideState,
     Effect.provide(RuntimeContext.phantom)
   );
 
   let pairs = 0;
 
-  const WebSocketPair = function WebSocketPair() {
+  const accept = Effect.gen(function* upgrade() {
     pairs += 1;
+    const raw = createRaw();
+    yield* state.acceptWebSocket({ ws: raw });
 
-    return [createRaw(), createRaw()];
-  };
-
-  const withWebSocketPair = <Result, Error, Requirement>(
-    effect: Effect.Effect<Result, Error, Requirement>
-  ) =>
-    Effect.suspend(() => {
-      const NativeResponse = global.Response;
-      const keys = ["WebSocketPair", "Response"] as const;
-
-      const previous = keys.map(
-        (key) => [key, Object.getOwnPropertyDescriptor(global, key)] as const
-      );
-
-      const WorkerResponse = function WorkerResponse(
-        ...args: ConstructorParameters<typeof NativeResponse>
-      ) {
-        const [body, init] = args;
-
-        return new NativeResponse(
-          body,
-          init?.status === 101 ? { ...init, status: 200 } : init
-        );
-      };
-
-      Reflect.set(global, "WebSocketPair", WebSocketPair);
-      Reflect.set(global, "Response", WorkerResponse);
-
-      return effect.pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            for (const [key, descriptor] of previous) {
-              if (descriptor) {
-                Object.defineProperty(global, key, descriptor);
-              } else {
-                Reflect.deleteProperty(global, key);
-              }
-            }
-          })
-        )
-      );
-    });
+    return [HttpServerResponse.empty({ status: 101 }), wrap(raw)] as const;
+  });
 
   const fetch = (path = "/socket", upgrade = "WebSocket", method = "GET") =>
-    withWebSocketPair(
-      handlers.fetch.pipe(
-        Effect.provideService(State, state),
-        Effect.provideService(
-          HttpServerRequest.HttpServerRequest,
-          HttpServerRequest.fromWeb(
-            new Request(`https://game.test${path}`, {
-              method,
-              headers: upgrade ? { upgrade } : {},
-            })
-          )
-        ),
-        Effect.provide(RuntimeContext.phantom)
-      )
+    handlers.fetch.pipe(
+      Effect.provideService(SocketUpgrade, accept),
+      provideState,
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(
+          new Request(`https://game.test${path}`, {
+            method,
+            headers: upgrade ? { upgrade } : {},
+          })
+        )
+      ),
+      Effect.provide(RuntimeContext.phantom)
     );
 
   const ticket =

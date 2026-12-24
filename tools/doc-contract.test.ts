@@ -16,6 +16,7 @@ const PackageJsonSchema = Schema.fromJsonString(
       Schema.Record(Schema.String, Schema.String)
     ),
     name: Schema.String,
+    packageManager: Schema.optional(Schema.String),
     scripts: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   })
 );
@@ -23,6 +24,41 @@ const PackageJsonSchema = Schema.fromJsonString(
 const TurboJsonSchema = Schema.fromJsonString(
   Schema.Struct({
     tasks: Schema.Record(Schema.String, Schema.Struct({})),
+  })
+);
+
+const extractTurboRunTasks = (command: string): readonly string[] => {
+  const tasks: string[] = [];
+
+  for (const segment of command.split(/&&|\|\||;/u)) {
+    const tokens = segment.trim().split(/\s+/u);
+
+    if (tokens[0] !== "turbo" || tokens[1] !== "run") {
+      continue;
+    }
+
+    for (const token of tokens.slice(2)) {
+      if (token !== "" && !token.startsWith("-")) {
+        tasks.push(token);
+      }
+    }
+  }
+
+  return tasks;
+};
+
+const TsBase = Schema.fromJsonString(
+  Schema.Struct({
+    compilerOptions: Schema.Struct({
+      plugins: Schema.Array(
+        Schema.Struct({
+          name: Schema.String,
+          ignoreEffectSuggestionsInTscExitCode: Schema.optional(Schema.Boolean),
+          allowedExperimentalApis: Schema.optional(Schema.Array(Schema.String)),
+          allowedUnstableApis: Schema.optional(Schema.Array(Schema.String)),
+        })
+      ),
+    }),
   })
 );
 
@@ -101,6 +137,26 @@ const extractMarkdownLinks = (
 describe("repository doc and metadata contracts", () => {
   const rootManifest = readPackage(path.join(repoRoot, "package.json"));
 
+  const catalogPin = (name: string): string => {
+    const spec = rootManifest.devDependencies?.[name];
+
+    assert.ok(
+      spec !== undefined && spec !== "",
+      `root devDependencies must declare ${name}`
+    );
+
+    const version: string | undefined = spec.startsWith("catalog:")
+      ? rootManifest.catalogs?.[spec.slice("catalog:".length)]?.[name]
+      : spec;
+
+    assert.ok(
+      version !== undefined && version !== "",
+      `Cannot resolve ${name} from ${spec}`
+    );
+
+    return `${name}@${version}`;
+  };
+
   const workspacePackages = ["apps", "packages"].flatMap((dir) =>
     readdirSync(path.join(repoRoot, dir), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
@@ -136,6 +192,23 @@ describe("repository doc and metadata contracts", () => {
         assert.ok(
           workspaceScripts.has(task),
           `turbo.json task "${task}" is missing from workspace package scripts`
+        );
+      }
+    }
+
+    for (const [name, command] of Object.entries(rootManifest.scripts ?? {})) {
+      for (const task of extractTurboRunTasks(command)) {
+        const script = task.replace(/^\/\/#/u, "");
+
+        const root =
+          rootScripts.has(script) && Object.hasOwn(turbo.tasks, `//#${script}`);
+
+        assert.ok(
+          root ||
+            (!task.startsWith("//#") &&
+              workspaceScripts.has(task) &&
+              Object.hasOwn(turbo.tasks, task)),
+          `Root script "${name}" invokes missing Turbo task "${task}"`
         );
       }
     }
@@ -250,6 +323,28 @@ describe("repository doc and metadata contracts", () => {
     }
   });
 
+  test("compiler, skills and agent policies agree on diagnostics and imports", () => {
+    const config = Schema.decodeSync(TsBase)(
+      readFileSync(path.join(repoRoot, "tsconfig.base.json"), "utf-8")
+    );
+
+    const plugin = config.compilerOptions.plugins.find(
+      (entry) => entry.name === "@effect/language-service"
+    );
+
+    assert.equal(plugin?.ignoreEffectSuggestionsInTscExitCode, false);
+    assert.deepEqual(plugin?.allowedExperimentalApis, ["effect/ui"]);
+    assert.deepEqual(plugin?.allowedUnstableApis, ["effect", "@effect"]);
+
+    for (const doc of ["AGENTS.md", ".agents/skills/effect-ts/SKILL.md"]) {
+      const policy = readFileSync(path.join(repoRoot, doc), "utf-8");
+      assert.match(policy, /ignoreEffectSuggestionsInTscExitCode: false/u);
+      assert.doesNotMatch(policy, /suggestions exit `?0`?/iu);
+      assert.match(policy, /source-rooted `#` imports/u);
+      assert.doesNotMatch(policy, /Do not introduce\s+`#`\s+aliases/iu);
+    }
+  });
+
   test("Effect skill documentation matches the workspace pins", () => {
     const skill = path.join(repoRoot, ".agents/skills/effect-ts");
 
@@ -260,24 +355,47 @@ describe("repository doc and metadata contracts", () => {
 
     const overview = readFileSync(path.join(skill, "SKILL.md"), "utf-8");
 
-    for (const name of ["effect", "@effect/vitest", "@effect/tsgo"]) {
-      const spec = rootManifest.devDependencies?.[name];
+    const testing = readFileSync(
+      path.join(repoRoot, ".agents/skills/testing/SKILL.md"),
+      "utf-8"
+    );
 
-      assert.ok(
-        spec !== undefined && spec !== "",
-        `root devDependencies must declare ${name}`
-      );
+    const bun = rootManifest.packageManager;
+    assert.ok(
+      bun !== undefined && bun.startsWith("bun@") && versions.includes(bun)
+    );
+    assert.ok(
+      readFileSync(path.join(repoRoot, "mise.toml"), "utf-8").includes(
+        `bun = "${bun.slice(4)}"`
+      )
+    );
+    assert.equal(
+      rootManifest.catalogs?.["typescript"]?.["@types/bun"],
+      bun.slice(4)
+    );
+    assert.equal(rootManifest.devDependencies?.["oxlint-tsgolint"], undefined);
 
-      const version = spec.startsWith("catalog:")
-        ? rootManifest.catalogs?.[spec.slice("catalog:".length)]?.[name]
-        : spec;
+    for (const catalog of Object.values(rootManifest.catalogs ?? {})) {
+      assert.equal(catalog["oxlint-tsgolint"], undefined);
+    }
 
-      assert.ok(
-        version !== undefined && version !== "",
-        `Cannot resolve ${name} from ${spec}`
-      );
+    assert.match(versions, /`tsrs-lint` from `tsrs@/u);
+    assert.match(testing, /`tsrs-lint` from `tsrs`/u);
 
-      const pin = `${name}@${version}`;
+    for (const name of [
+      "effect",
+      "@effect/vitest",
+      "@effect/platform-bun",
+      "@effect/tsgo",
+      "tsrs",
+      "oxlint",
+      "oxfmt",
+      "oxc-parser",
+      "ultracite",
+      "@rc312/oxlint-rules",
+      "vitest",
+    ]) {
+      const pin = catalogPin(name);
       assert.ok(
         versions.includes(pin),
         `installed-version.md should reference ${pin}`

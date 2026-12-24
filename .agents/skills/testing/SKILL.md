@@ -29,6 +29,8 @@ Read only the reference file matching your task:
 
 ## Verification Gates & Boundaries
 
+Type-aware Oxlint uses `tsrs-lint` from `tsrs` alongside the [package test rules](../../../tools/oxlint-package-tests.ts). Use static property seeds and deterministic clocks in tests. Browser recording and Bombadil are standalone commands with real browser lifecycles.
+
 Choose the narrowest gate that proves the change; keep Turbo's cache warm between edit rounds and reserve `TURBO_FORCE=true` for final pre-release verification.
 
 | Scope | Gate |

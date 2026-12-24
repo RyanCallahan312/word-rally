@@ -9,7 +9,6 @@ import {
   DateTime,
   Effect,
   Equal,
-  pipe,
   Schema,
   Struct,
 } from "effect";
@@ -209,9 +208,10 @@ it.effect("conserves credit through repeated guesses, timeout and expiry", () =>
       seed: 42,
     });
 
-    const traces = yield* pipe(
+    const traces = yield* Effect.forEach(
       samples,
-      Effect.forEach((scenario) => MachineTest.run(Campaign, scenario))
+      (scenario) => MachineTest.run(Campaign, scenario),
+      { concurrency: 1 }
     );
 
     for (const trace of traces) {

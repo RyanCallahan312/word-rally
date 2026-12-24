@@ -229,7 +229,9 @@ const play = Effect.gen(function* play() {
       return elapsed;
     });
 
-    const latency = yield* pipe(puzzle.answers, Effect.forEach(find));
+    const latency = yield* Effect.forEach(puzzle.answers, find, {
+      concurrency: 1,
+    });
 
     const total =
       previous.total + pipe(puzzle.answers, Iterable.map(points), Num.sumAll);

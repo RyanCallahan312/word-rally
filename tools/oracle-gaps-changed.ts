@@ -32,9 +32,6 @@ interface OracleCompiler {
 }
 
 interface OracleModules {
-  readonly "./oracle-gaps/analysis.mjs": {
-    readonly cliTypeScript: () => OracleCompiler;
-  };
   readonly "./oracle-gaps/owners.mjs": {
     readonly ownership: (
       ts: OracleCompiler,
@@ -44,6 +41,7 @@ interface OracleModules {
     ) => { ownsAny: (source: string) => boolean };
   };
   readonly "./oracle-gaps/declarations.mjs": {
+    readonly cliTypeScript: () => OracleCompiler;
     readonly declarationsOf: (
       path: string,
       text: string,
@@ -62,13 +60,13 @@ const fromOracle: <Specifier extends keyof OracleModules>(
   createRequire(import.meta.url).resolve("@tanstack/oracles/package.json")
 );
 
-const { cliTypeScript } = fromOracle("./oracle-gaps/analysis.mjs");
+const { cliTypeScript, declarationsOf } = fromOracle(
+  "./oracle-gaps/declarations.mjs"
+);
 
 const compiler = cliTypeScript();
 
 const { ownership } = fromOracle("./oracle-gaps/owners.mjs");
-
-const { declarationsOf } = fromOracle("./oracle-gaps/declarations.mjs");
 
 export const diffArgs = (args: readonly string[]) => {
   const options = args.filter((arg) => arg !== "--no-daemon");

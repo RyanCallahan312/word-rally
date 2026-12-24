@@ -1,0 +1,24 @@
+{
+  "name": "@word-rally/cloudflare-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cloudflare zone and Worker domain lookups for deployment preflight.",
+  "type": "module",
+  "exports": {
+    ".": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "tsrs -b --force",
+    "typecheck": "tsrs --noEmit --tsBuildInfoFile .cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@distilled.cloud/cloudflare": "catalog:infrastructure"
+  },
+  "devDependencies": {
+    "effect": "catalog:effect",
+    "tsrs": "catalog:typescript"
+  },
+  "peerDependencies": {
+    "effect": "catalog:effect"
+  }
+}

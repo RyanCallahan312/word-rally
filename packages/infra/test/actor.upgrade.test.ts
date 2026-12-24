@@ -109,24 +109,25 @@ it.effect("refuses an upgrade after the stored room expires", () =>
   })
 );
 
-it.effect("restores the WebSocketPair and Response globals after a fetch", () =>
+it.effect("concurrent upgrades keep their socket registries isolated", () =>
   Effect.gen(function* isolated() {
-    const webSocketPair = Object.getOwnPropertyDescriptor(
-      global,
-      "WebSocketPair"
-    );
+    const first = yield* upgradeFixture(makeRoom);
+    const second = yield* upgradeFixture(makeRoom);
 
-    const response = Object.getOwnPropertyDescriptor(global, "Response");
+    const responses = yield* Effect.all([first.fetch(), second.fetch()], {
+      concurrency: 2,
+    });
 
-    yield* upgraded;
     assert.deepEqual(
-      Object.getOwnPropertyDescriptor(global, "WebSocketPair"),
-      webSocketPair
+      responses.map((response) => response.status),
+      [101, 101]
     );
-    assert.deepEqual(
-      Object.getOwnPropertyDescriptor(global, "Response"),
-      response
-    );
+    yield* first.send();
+    assert.equal(first.attached(), true);
+    assert.equal(second.attached(), false);
+    yield* second.close();
+    assert.equal(first.accepted(), 1);
+    assert.equal(second.accepted(), 0);
   })
 );
 

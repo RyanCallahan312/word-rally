@@ -371,7 +371,7 @@ it.effect(
         .expect(revealedTile)
         .toBeDisabled()
         .expect(revealedTile)
-        .toHaveText("XDecoy")
+        .toHaveText("X Decoy")
         .type(HtmlLocator.label("Your guess"), "PAX")
         .expect(HtmlLocator.label("Your guess"))
         .toHaveValue("PA");

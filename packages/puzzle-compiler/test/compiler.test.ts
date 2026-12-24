@@ -416,7 +416,9 @@ const makeSpec = (
     rootRank,
   });
 
-const checks = { seed: "compiler", runs: 20 };
+const compilerSeed = "compiler";
+
+const checks = { seed: compilerSeed, runs: 20 };
 
 it.effect("generates valid compiler inputs and round-trips their codecs", () =>
   Effect.gen(function* verifyCodecs() {
@@ -438,7 +440,7 @@ it.effect("samples nonempty manifests with level-dependent hidden tiles", () =>
     const manifests = yield* Arbitrary.sampleEffect(
       Arbitrary.schema(CandidateManifestJson),
       {
-        seed: checks.seed,
+        seed: compilerSeed,
         count: checks.runs,
       }
     );

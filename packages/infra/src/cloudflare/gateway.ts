@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
@@ -22,7 +22,11 @@ export const makeGateway = <R>(
     const { origin, pathname } = new URL(request.originalUrl);
 
     if (pathname.startsWith("/api/")) {
-      return yield* handle(request, rooms, origin).pipe(Effect.provide(random));
+      const services = yield* Layer.build(random);
+
+      return yield* handle(request, rooms, origin).pipe(
+        Effect.provide(services)
+      );
     }
 
     if (!Schema.is(Schema.Literal("GET"))(request.method)) {
@@ -56,7 +60,7 @@ export const makeGateway = <R>(
       { ok },
       { status: ok ? 200 : 503, headers }
     );
-  }),
+  }).pipe(Effect.scoped),
 });
 
 const immutable = "  Cache-Control: public, max-age=31536000, immutable";
@@ -121,6 +125,8 @@ export default class Gateway extends Cloudflare.Worker<Gateway>()(
     compatibility: { date: "2025-09-02", flags: ["nodejs_compat"] },
   },
   Effect.gen(function* gateway() {
-    return makeGateway(yield* GameRoom);
-  }).pipe(Effect.provide(GameRoom.live))
+    const rooms = yield* Layer.build(GameRoom.live);
+
+    return makeGateway(yield* Effect.provide(GameRoom, rooms));
+  }).pipe(Effect.scoped)
 ) {}

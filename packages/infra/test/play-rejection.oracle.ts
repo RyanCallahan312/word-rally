@@ -25,6 +25,7 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { GameState } from "@word-rally/core/game";
 import { Admission, Command } from "@word-rally/core/protocol";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import { DateTime, Effect, Random, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import * as fc from "fast-check";
@@ -289,11 +290,13 @@ oracleProperty({
     try {
       const baseline = await launch(0, 0).pipe(
         Random.withSeed(seed),
+        Effect.provide(RuntimeContext.phantom),
         Effect.runPromise
       );
 
       const prefixed = await launch(waits, stale, populated).pipe(
         Random.withSeed(seed),
+        Effect.provide(RuntimeContext.phantom),
         Effect.runPromise
       );
 

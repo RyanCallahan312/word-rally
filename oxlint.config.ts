@@ -6,6 +6,29 @@ import { recommended } from "@typeonce/oxlint-plugin-effect-machine/recommended"
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 
+const packageFiles = ["{apps,packages}/*/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
+
+const sourceFiles = [
+  "{apps,packages}/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+];
+
+const restrictedTestImports = ["bun:test", "node:module", "module"];
+
+const vitestConfigs = [
+  "vitest*.config",
+  "vitest*.config.*",
+  "**/vitest*.config",
+  "**/vitest*.config.*",
+];
+
+const packageExclusions = [
+  "{apps,packages}/*/src/**",
+  "packages/test-support/**",
+  "packages/infra/cli.ts",
+  "packages/infra/alchemy.run.ts",
+  "{apps,packages}/*/vitest*.config.{ts,mts,mjs,js}",
+];
+
 export default defineConfig({
   env: core.env,
   extends: [core, rules, strictRules, effectStrict, starterRules],
@@ -16,26 +39,73 @@ export default defineConfig({
   ],
   options: {
     typeAware: true,
+    denyWarnings: true,
+    reportUnusedDisableDirectives: "error",
   },
   overrides: [
     {
-      files: [
-        "{apps,packages}/*/test/**/*.test.ts",
-        "{apps,packages}/*/test/**/*.oracle.ts",
-      ],
-      rules: { "package-tests/no-vitest-patching": "error" },
+      files: packageFiles,
+      excludeFiles: packageExclusions,
+      plugins: [...core.plugins, "vitest"],
+      rules: {
+        "vitest/no-focused-tests": "error",
+        "vitest/no-disabled-tests": "error",
+        "strict/no-manual-test-process-control": "error",
+        "strict/no-absolute-paths-in-tests": "error",
+        "no-restricted-imports": [
+          "error",
+          { paths: restrictedTestImports, patterns: vitestConfigs },
+        ],
+        "package-tests/no-restricted-dynamic-import": "error",
+        "package-tests/no-bun-env": "error",
+        "package-tests/no-vitest-patching": "error",
+      },
     },
     {
-      files: ["{apps,packages}/*/test/**/*.test.ts"],
+      files: [
+        "{apps,packages}/*/test/**/*.{test,oracle}.{ts,tsx,mts,cts}",
+        "{apps,packages}/*/test/support/**/*.{ts,tsx,mts,cts}",
+      ],
       rules: {
+        "package-tests/no-flaky-test": "error",
+      },
+    },
+    {
+      files: [
+        "{apps,packages}/*/test/**/*.test.{ts,tsx,mts,cts}",
+        "{apps,packages}/*/test/support/**/*.{ts,tsx,mts,cts}",
+      ],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: restrictedTestImports,
+            patterns: [
+              ...vitestConfigs,
+              "*.oracle",
+              "*.oracle.*",
+              "**/*.oracle",
+              "**/*.oracle.*",
+            ],
+          },
+        ],
         "package-tests/no-manual-runner": "error",
         "package-tests/no-redundant-scope": "error",
         "package-tests/require-property-seed": "error",
       },
     },
     {
-      files: ["**/src/**/*.{ts,tsx,mts,cts}"],
+      files: sourceFiles,
       rules: {
+        "package-tests/no-restricted-dynamic-import": "error",
+      },
+    },
+    {
+      files: ["**/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+      rules: {
+        "package-tests/no-bun-env": "error",
+        "no-console": "error",
+        "node/no-process-env": "error",
         "strict/no-node-builtins": [
           "error",
           {
@@ -48,6 +118,35 @@ export default defineConfig({
             ],
           },
         ],
+      },
+    },
+    {
+      files: ["**/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              "@word-rally/test-support",
+              "@word-rally/test-support/*",
+              "vitest",
+              "vitest/*",
+              "@effect/vitest",
+              "@effect/vitest/*",
+              "bun:test",
+              "@tanstack/oracles",
+              "@tanstack/oracles/*",
+              "fast-check",
+              "fast-check/*",
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/test-support/**/*.{ts,tsx,mts,cts}"],
+      rules: {
+        "strict/no-raw-time": "error",
       },
     },
     {
@@ -86,6 +185,19 @@ export default defineConfig({
   ],
   rules: {
     ...recommended,
+    "no-sequences": ["error", { allowInParentheses: false }],
+    "no-restricted-globals": ["error", "global"],
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": true,
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+      },
+    ],
+    "anti-slop/no-disabled-type-assertion-rules": "error",
+    "package-tests/no-effect-diagnostics-comment": "error",
     "anti-slop/max-ternary-depth": "error",
     "anti-slop/no-conditional-spread": "error",
     "anti-slop/no-dev-env-branch": "error",

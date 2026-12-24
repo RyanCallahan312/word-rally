@@ -1204,9 +1204,7 @@ const main = Effect.gen(function* main() {
   );
 });
 
-const report = await Effect.runPromise(
-  Effect.scoped(main).pipe(Effect.mapError((e) => ("cause" in e ? e.cause : e)))
-);
+const report = await Effect.runPromise(Effect.scoped(main));
 
 const summary = report.map(({ name, rows }) => ({
   name,

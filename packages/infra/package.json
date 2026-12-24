@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "imports": {
+    "#cli": "./cli.ts",
     "#*": "./src/*.ts"
   },
   "scripts": {
-    "dev": "bun run src/local/dev.ts",
+    "dev": "bun run cli.ts",
     "dev:room": "bun run src/local/room.ts",
     "env:check": "varlock load",
     "release": "bun run src/deployment/cli.ts",
@@ -19,11 +20,12 @@
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:infrastructure",
     "@alchemy.run/cloudflare-runtime": "catalog:infrastructure",
-    "@distilled.cloud/cloudflare": "catalog:infrastructure",
+    "@distilled.cloud/cloudflare": "catalog:alchemy",
     "@effect/platform-bun": "catalog:effect",
     "@effect/vitest": "catalog:testing",
     "@tanstack/oracles": "catalog:testing",
     "@types/bun": "catalog:typescript",
+    "@word-rally/cloudflare-api": "workspace:*",
     "@word-rally/core": "workspace:*",
     "@word-rally/test-support": "workspace:*",
     "alchemy": "catalog:infrastructure",

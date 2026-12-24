@@ -675,7 +675,7 @@ const simulate = async (
           playwright(async () => {
             await capture(i);
           }),
-        { discard: true }
+        { concurrency: 1, discard: true }
       )
     );
     assert.equal(game.phase, "Results");

@@ -1,6 +1,6 @@
 # Effect-Native, Statechart, Concurrency & Headless UI Testing
 
-## 1. `@effect/vitest` 4.2.1 & Repo Enforcement
+## 1. `@effect/vitest` 4.2.2 & Repo Enforcement
 
 All four packages and `tools/vitest.config.ts` load `packages/test-support/setup.ts`, which registers `addEqualityTesters()` and fails on unexpected `Warn`/`Error`/`Fatal` Effect logs across tests (`aroundEach`) and suite hooks (`aroundAll`). Package `test` scripts run through `tools/run-vitest.ts` (`StrictReporter`), which fails on stderr, stray console output, skipped/todo tests, or `--reporter`/`--watch` bypasses.
 

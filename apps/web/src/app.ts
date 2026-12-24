@@ -5,7 +5,6 @@ const codePattern = /^(?!PING)[A-Z]{4}$/u;
 const namePattern = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,15}$/u;
 const savedCode = /"code"\s*:\s*"(?<code>[A-Z]{4})"/u;
 const savedCredential = /"credential"\s*:\s*"(?<credential>[^"\\]+)"/u;
-const createBody = '{"_tag":"Create"}';
 const { origin, search } = window.location;
 
 // Why: request keyboard resizing in Chromium without sending WebKit an unsupported viewport key.
@@ -81,12 +80,15 @@ const warm = (forHost: boolean) => {
   }
 };
 
-const startPreflight = (path: string, body: string) => {
-  let pending: Promise<Response> | undefined = fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-  });
+const startPreflight = (path: string, body: string | PromiseLike<string>) => {
+  let pending: Promise<Response> | undefined = Promise.resolve(body).then(
+    (payload): PromiseLike<Response> =>
+      window.fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: payload,
+      })
+  );
 
   return (target: string): Promise<Response> | undefined => {
     if (target !== path || !pending) {
@@ -123,10 +125,10 @@ const onPageHide = (event: PageTransitionEvent) => {
   );
 };
 
-const handoff = async (
+const handoff = (
   forHost: boolean,
   path: string,
-  body: string,
+  body: string | PromiseLike<string>,
   run: (boot: typeof Boot, preflight: ReturnType<typeof startPreflight>) => void
 ) => {
   window.removeEventListener("pagehide", onPageHide);
@@ -134,21 +136,27 @@ const handoff = async (
   const preflight = startPreflight(path, body);
   warm(forHost);
 
-  try {
-    run(await import("#room/boot"), preflight);
-  } catch {
-    window.location.reload();
-  }
+  void import("#room/boot")
+    .then((boot) => {
+      run(boot, preflight);
+
+      return boot;
+    })
+    .catch(() => {
+      window.location.reload();
+    });
 };
 
 const code = initialCode();
 const saved = readSeat();
 
 if (saved && (!code || saved.code === code)) {
-  void handoff(
+  handoff(
     false,
     `/api/rooms/${saved.code}/admissions`,
-    `{"_tag":"Resume","credential":${JSON.stringify(saved.credential)}}`,
+    Response.json(saved.credential)
+      .text()
+      .then((credential) => `{"_tag":"Resume","credential":${credential}}`),
     (boot, preflight) => {
       boot.bootRestore(origin, code, preflight);
     }
@@ -261,7 +269,7 @@ if (saved && (!code || saved.code === code)) {
       }
 
       busy = true;
-      void handoff(true, "/api/rooms", createBody, (boot, preflight) => {
+      handoff(true, "/api/rooms", '{"_tag":"Create"}', (boot, preflight) => {
         boot.bootHost(origin, preflight);
       });
     });
@@ -328,10 +336,12 @@ if (saved && (!code || saved.code === code)) {
       }
 
       busy = true;
-      void handoff(
+      handoff(
         false,
         `/api/rooms/${roomCode}/admissions`,
-        `{"_tag":"Join","name":${JSON.stringify(nickname)}}`,
+        Response.json(nickname)
+          .text()
+          .then((name) => `{"_tag":"Join","name":${name}}`),
         (boot, preflight) => {
           boot.bootJoin(origin, roomCode, nickname, preflight);
         }

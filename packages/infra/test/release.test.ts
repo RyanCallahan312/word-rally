@@ -348,6 +348,7 @@ it.effect(
   () =>
     Effect.gen(function* source() {
       const fs = yield* FileSystem.FileSystem;
+      yield* fs.makeDirectory("../cloudflare-api");
       yield* fs.makeDirectory("../core");
       yield* fs.makeDirectory("../../apps/web", { recursive: true });
 
@@ -355,6 +356,7 @@ it.effect(
         "../../bun.lock",
         "../../ leading space.ts",
         "../../apps/web/.env.local",
+        "../cloudflare-api/.env",
         "../core/.env",
       ];
 
@@ -395,6 +397,7 @@ const seedBuild = Effect.gen(function* seedBuild() {
   const fs = yield* FileSystem.FileSystem;
 
   for (const dir of [
+    "../cloudflare-api/dist",
     "../core/src/protocol",
     "../core/dist/protocol",
     "../../apps/web/dist",
@@ -402,6 +405,7 @@ const seedBuild = Effect.gen(function* seedBuild() {
     yield* fs.makeDirectory(dir, { recursive: true });
   }
 
+  yield* fs.writeFileString("../cloudflare-api/dist/client.js", "export {}");
   yield* fs.writeFileString("../core/src/protocol/wire.ts", "export {}");
   yield* fs.writeFileString("../core/src/types.d.ts", "export {}");
   yield* fs.writeFileString("../core/dist/protocol/wire.js", "export {}");
@@ -414,7 +418,7 @@ const seedBuild = Effect.gen(function* seedBuild() {
 });
 
 it.effect(
-  "build fingerprints bind core modules, scripts, chunks, themes and artwork",
+  "build fingerprints bind the Cloudflare client, core modules, scripts, chunks, themes and artwork",
   () =>
     Effect.gen(function* bind() {
       const fs = yield* seedBuild;
@@ -422,6 +426,7 @@ it.effect(
       expect(before).toMatch(/^[a-f0-9]{64}$/u);
 
       for (const file of [
+        "../cloudflare-api/dist/client.js",
         "../core/dist/protocol/wire.js",
         "../../apps/web/dist/app.js",
         "../../apps/web/dist/sculpture.js",

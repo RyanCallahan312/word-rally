@@ -14,6 +14,9 @@ import {
   warmEntry,
 } from "#home/entry";
 import { home } from "#home/home";
+import type * as Invitation from "#host/invitation";
+import type * as Boot from "#room/boot";
+import type * as RoomLink from "#room/link";
 
 const LandingModel = Schema.Struct({
   ...HomeView.fields,
@@ -21,7 +24,7 @@ const LandingModel = Schema.Struct({
   connecting: Schema.Boolean,
 });
 
-const warm = <A>(key: string, load: () => Promise<A>) =>
+const warm = <A>(key: string, load: () => PromiseLike<A>) =>
   Subscription.make(
     key,
     Stream.fromEffect(
@@ -33,12 +36,19 @@ const warm = <A>(key: string, load: () => Promise<A>) =>
   );
 
 // Why: Preload room runtime, connection machine and QR code chunk in parallel on user intent.
-const warmRoom = warm("landing-room", async () => await import("#room/boot"));
-const warmLink = warm("landing-link", async () => await import("#room/link"));
+const warmRoom = warm(
+  "landing-room",
+  (): PromiseLike<typeof Boot> => import("#room/boot")
+);
+
+const warmLink = warm(
+  "landing-link",
+  (): PromiseLike<typeof RoomLink> => import("#room/link")
+);
 
 const warmInvitation = warm(
   "landing-invitation",
-  async () => await import("#host/invitation")
+  (): PromiseLike<typeof Invitation> => import("#host/invitation")
 );
 
 export const Landing = Html.component({

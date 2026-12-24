@@ -39,7 +39,7 @@
     "deploy:production": "bun run --cwd packages/infra release deploy production",
     "smoke:production": "bun run --cwd packages/infra release smoke production",
     "boundaries": "turbo boundaries",
-    "lint": "ultracite check --max-warnings 0",
+    "lint": "bun tools/check-suppressions.ts apps packages tools .agents/skills/effect-ts/scripts *.config.ts && ultracite check --max-warnings 0",
     "fix": "ultracite fix",
     "typecheck": "turbo run typecheck check:tools",
     "check:tools": "tsrs --noEmit -p tools/tsconfig.json",
@@ -47,7 +47,7 @@
     "test:tools": "bun tools/test-tools.ts",
     "skill:docs": "bun tools/ci-effect-skill.ts",
     "skill:examples": "bun .agents/skills/effect-ts/scripts/typecheck-examples.ts --test",
-    "skill:tests": "vitest run --config tools/vitest.skill.config.ts",
+    "skill:tests": "bun tools/run-vitest.ts --config tools/vitest.skill.config.ts",
     "check:effect-skill": "turbo run skill:docs skill:examples skill:tests",
     "check": "turbo run lint typecheck check:tools skill:docs skill:examples skill:tests && bun run boundaries && bun run test",
     "prepare": "effect-tsgo patch --no-typescript --tsrs"
@@ -76,18 +76,21 @@
     "ultracite": "catalog:quality",
     "vitest": "catalog:testing"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "catalogs": {
+    "alchemy": {
+      "@distilled.cloud/cloudflare": "1.0.0-rc.23"
+    },
     "infrastructure": {
       "@alchemy.run/cloudflare": "2.0.0-beta.88",
       "@alchemy.run/cloudflare-runtime": "2.0.0-beta.88",
-      "@distilled.cloud/cloudflare": "1.0.0-rc.23",
+      "@distilled.cloud/cloudflare": "1.0.0-rc.25",
       "alchemy": "2.0.0-beta.88"
     },
     "effect": {
-      "@effect/platform-bun": "4.2.1",
+      "@effect/platform-bun": "4.2.2",
       "@typeonce/effect-machine": "0.48.0",
-      "effect": "4.2.1"
+      "effect": "4.2.2"
     },
     "typescript": {
       "@effect/tsgo": "0.79.0",
@@ -99,7 +102,7 @@
       "@typeonce/oxlint-plugin-effect-machine": "0.48.0",
       "oxfmt": "0.84.0",
       "oxlint": "1.99.0",
-      "ultracite": "8.4.0"
+      "ultracite": "8.4.1"
     },
     "tooling": {
       "@tanstack/intent": "0.5.7",
@@ -107,11 +110,11 @@
       "varlock": "1.26.0"
     },
     "testing": {
-      "@effect/vitest": "4.2.1",
+      "@effect/vitest": "4.2.2",
       "@systemfsoftware/stryker-js": "23.3.0",
       "@systemfsoftware/stryker-js-typescript-checker": "10.0.4",
       "@systemfsoftware/stryker-js-vitest-runner": "10.2.0",
-      "@tanstack/oracles": "0.0.8",
+      "@tanstack/oracles": "0.0.9",
       "esbuild": "0.28.2",
       "fast-check": "4.11.1",
       "mutant-cafe": "0.3.1",
@@ -127,6 +130,7 @@
   "patchedDependencies": {
     "@systemfsoftware/stryker-js@23.3.0": "patches/@systemfsoftware%2Fstryker-js@23.3.0.patch",
     "@systemfsoftware/stryker-js-typescript-checker@10.0.4": "patches/@systemfsoftware%2Fstryker-js-typescript-checker@10.0.4.patch",
-    "@systemfsoftware/stryker-js-vitest-runner@10.2.0": "patches/@systemfsoftware%2Fstryker-js-vitest-runner@10.2.0.patch"
+    "@systemfsoftware/stryker-js-vitest-runner@10.2.0": "patches/@systemfsoftware%2Fstryker-js-vitest-runner@10.2.0.patch",
+    "mutant-cafe@0.3.1": "patches/mutant-cafe@0.3.1.patch"
   }
 }

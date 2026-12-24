@@ -42,6 +42,7 @@ import { GameState } from "@word-rally/core/game";
 import { Admission, Command } from "@word-rally/core/protocol";
 import { Puzzle, make } from "@word-rally/core/puzzle";
 import type { PuzzleData } from "@word-rally/core/puzzle";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import { DateTime, Effect, Random, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import * as fc from "fast-check";
@@ -220,7 +221,11 @@ const driver = async (
       const journal = yield* start;
 
       return [...singles, ...direct, ...journal];
-    }).pipe(Random.withSeed(seed), Effect.runPromise);
+    }).pipe(
+      Random.withSeed(seed),
+      Effect.provide(RuntimeContext.phantom),
+      Effect.runPromise
+    );
 
     for (const [i, rack] of racks.entries()) {
       observe(`rack ${i}`, rack);

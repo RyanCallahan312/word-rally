@@ -3,17 +3,19 @@ import {
   Credentials,
   OAuthRefreshError,
 } from "@distilled.cloud/cloudflare/Credentials";
-import { BunRuntime } from "@effect/platform-bun";
+import { BunSocket } from "@effect/platform-bun";
 import * as Alchemist from "alchemy/Alchemist";
 import {
   Cause,
   Console,
   Effect,
   FileSystem,
+  Layer,
   Path,
   Schema,
   Stream,
 } from "effect";
+import { FetchHttpClient } from "effect/http";
 
 import { changes } from "#local/changes";
 import { verifyGame } from "#local/integration";
@@ -22,9 +24,7 @@ import { lanAddress } from "#local/site";
 import { accountId, serve } from "#local/stack";
 import { runScript } from "#platform/platform";
 
-const environment = process.env;
-
-const Mode = Schema.Literals([
+export const Mode = Schema.Literals([
   "dev",
   "lan",
   "test",
@@ -129,12 +129,15 @@ const run = Effect.fn("Local.run")(function* runLocal(
   );
 });
 
-const launch = Effect.fn("Local.launch")(function* launch(
+export const launch = Effect.fn("Local.launch")(function* launch(
+  environment: NodeJS.ProcessEnv,
   mode: typeof Mode.Type
 ) {
   const test = testing(mode);
   const name = test ? "word-rally-test" : "word-rally-dev";
   yield* useDirectories(environment, name);
+
+  const alchemy = yield* Layer.build(Alchemist.layer());
 
   yield* Effect.gen(function* start() {
     const fs = yield* FileSystem.FileSystem;
@@ -145,11 +148,16 @@ const launch = Effect.fn("Local.launch")(function* launch(
       ? yield* fs.makeTempDirectoryScoped({ directory: root, prefix: "run-" })
       : root;
 
-    yield* run(mode, name).pipe(
-      Effect.scoped,
-      Effect.provide(
-        layerRuntime({ api: { accountId }, storage: { directory } })
-      ),
+    const runtime = yield* Layer.build(
+      layerRuntime({ api: { accountId }, storage: { directory } }).pipe(
+        Layer.provideMerge(
+          Layer.merge(
+            FetchHttpClient.layer,
+            BunSocket.layerWebSocketConstructor
+          )
+        )
+      )
+    ).pipe(
       // Safety: The runtime also supports remote bindings. Refuse any cloud credential lookup.
       Effect.provideService(
         Credentials,
@@ -160,15 +168,7 @@ const launch = Effect.fn("Local.launch")(function* launch(
         )
       )
     );
-  }).pipe(Effect.scoped, Effect.provide(Alchemist.layer()));
+
+    yield* run(mode, name).pipe(Effect.scoped, Effect.provide(runtime));
+  }).pipe(Effect.scoped, Effect.provide(alchemy));
 }, Effect.scoped);
-
-export const verifyStack = launch("verify");
-
-if (import.meta.main) {
-  const mode = Mode.literals.find((candidate) =>
-    Bun.argv.includes(`--${candidate}`)
-  );
-
-  BunRuntime.runMain(launch(mode ?? "dev"));
-}

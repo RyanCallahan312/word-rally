@@ -1,6 +1,6 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as Alchemist from "alchemy/Alchemist";
-import { Console, Effect, Redacted, Schema } from "effect";
+import { Console, Effect, Layer, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
 import { stackName, Target, targetFor } from "#deployment/target";
@@ -83,6 +83,11 @@ const smoke = Effect.fn("Smoke.run")(function* smoke(
 
 if (import.meta.main) {
   BunRuntime.runMain(
-    smoke(Bun.argv.at(2)).pipe(Effect.provide(Alchemist.layer()), Effect.scoped)
+    Effect.scoped(
+      Effect.gen(function* main() {
+        const services = yield* Layer.build(Alchemist.layer());
+        yield* smoke(Bun.argv.at(2)).pipe(Effect.provide(services));
+      })
+    )
   );
 }

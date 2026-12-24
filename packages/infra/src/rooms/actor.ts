@@ -19,6 +19,7 @@ import type {
 } from "@word-rally/core/protocol";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import {
+  Context,
   DateTime,
   Deferred,
   Effect,
@@ -231,6 +232,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
   sockets: Effect.Effect<readonly Peer[], never, RuntimeContext>
 ) {
   const lock = yield* Semaphore.make(1);
+  const crypto = yield* Effect.scoped(Layer.build(cryptoLayer));
 
   // Invariant: Restore on wake and keep queued frames bound through registry removal until close.
   const attached = yield* Ref.make(
@@ -368,7 +370,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
 
       return result.reply;
     },
-    (task) => task.pipe(lock.withPermits(1), Effect.provide(cryptoLayer))
+    (task) => task.pipe(lock.withPermits(1), Effect.provide(crypto))
   );
 
   const admit = Effect.fn("GameRoom.admit")(function* admit(
@@ -394,7 +396,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
     return Schema.is(Grant)(reply) || Schema.is(Failure)(reply)
       ? reply
       : ("Try again" as const);
-  }, Effect.provide(SecureRandom.layerWebCrypto));
+  }, Effect.provide(crypto));
 
   const webSocketMessage = Effect.fnUntraced(function* message(
     socket: Peer,
@@ -436,7 +438,7 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
         )
       );
     }
-  }, Effect.provide(cryptoLayer));
+  }, Effect.provide(crypto));
 
   const refresh = () => commit(undefined).pipe(Effect.asVoid);
 
@@ -467,6 +469,14 @@ export const makeActor = Effect.fnUntraced(function* makeActor(
     alarm: refresh,
   };
 });
+
+export const SocketUpgrade = Context.Reference<
+  Effect.Effect<
+    readonly [HttpServerResponse.HttpServerResponse, Peer],
+    never,
+    Cloudflare.DurableObjectState | RuntimeContext
+  >
+>("Rooms.SocketUpgrade", { defaultValue: () => Cloudflare.upgrade() });
 
 export const actor = Effect.gen(function* actor() {
   const state = yield* Cloudflare.DurableObjectState;
@@ -505,7 +515,8 @@ export const actor = Effect.gen(function* actor() {
       });
     }
 
-    const [response, socket] = yield* Cloudflare.upgrade();
+    const upgradeSocket = yield* SocketUpgrade;
+    const [response, socket] = yield* upgradeSocket;
     const done = yield* Deferred.make<undefined>();
     const lock = yield* Semaphore.make(1);
 

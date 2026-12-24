@@ -4,7 +4,7 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Admission, Receipt } from "@word-rally/core/protocol";
 import { points } from "@word-rally/core/scoring";
 import axeSource from "axe-core";
-import { Console, Deferred, Effect, MutableList, Schema, pipe } from "effect";
+import { Console, Deferred, Effect, MutableList, Schema } from "effect";
 import { chromium, firefox, webkit } from "playwright-core";
 import type { BrowserType, Page, Route, WebSocketRoute } from "playwright-core";
 
@@ -109,7 +109,7 @@ const playAndResume = Effect.fn("Browser.playAndResume")(
           .tap();
       });
 
-    yield* pipe(word, Effect.forEach(tapLetter));
+    yield* Effect.forEach(word, tapLetter, { concurrency: 1 });
     assert.equal(yield* playwright(async () => await field.inputValue()), word);
 
     // Why: let the actor commit the find but withhold its snapshot and acknowledgement.
@@ -239,8 +239,22 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
   yield* select("Synthwave", 2, "Synthwave");
   yield* select("Night Circuit", 3, "Night Circuit");
   yield* select("Vault Heist", 4, "Vault Heist");
-  yield* waitFor(
-    dialog.locator('.swatch[data-active="true"]').getByText("Now")
+  const active = dialog.locator('.swatch[data-active="true"]');
+  yield* waitFor(active.locator(".now-badge"));
+  assert.deepEqual(
+    yield* playwright(
+      async () =>
+        await active.locator("[data-badge]").evaluateAll((badges) =>
+          badges.map((badge) => ({
+            label: getComputedStyle(badge, "::before").content,
+            visible: badge.clientWidth > 0 && badge.clientHeight > 0,
+          }))
+        )
+    ),
+    [
+      { label: '"3D"', visible: true },
+      { label: '"Now"', visible: true },
+    ]
   );
   yield* playwright(async () => {
     await page.mouse.move(0, 0);
@@ -248,12 +262,25 @@ const checkPicker = Effect.fn("Browser.checkPicker")(function* checkPicker(
 
   for (const viewport of [
     { width: 360, height: 640 },
+    { width: 375, height: 812 },
+    { width: 1440, height: 900 },
+    { width: 2560, height: 1440 },
+    { width: 3440, height: 1440 },
     { width: 1280, height: 720 },
   ]) {
     yield* playwright(async () => {
       await page.setViewportSize(viewport);
     });
     yield* audit(page, `settings ${viewport.width}`);
+    assert.equal(
+      yield* playwright(
+        async () =>
+          await active
+            .locator(".theme-name")
+            .evaluate((label) => getComputedStyle(label).fontSize)
+      ),
+      viewport.width <= 580 ? "13px" : "15px"
+    );
 
     const overflow = yield* playwright(
       async () =>

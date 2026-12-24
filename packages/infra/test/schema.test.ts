@@ -12,7 +12,9 @@ import { TestSchema } from "effect/testing";
 import { Target } from "#deployment/target";
 import { Room, attach, empty, reserve } from "#rooms/seats";
 
-const options = { seed: "infra-codecs", runs: 32 };
+const seed = "infra-codecs";
+
+const options = { seed, runs: 32 };
 
 const nickname = Arbitrary.schema(
   Schema.Literals(["June", "Zoë", "李", "77", "A_B-2"])
@@ -31,7 +33,7 @@ const verify = Effect.fnUntraced(function* verifyCorpus<
   I extends Schema.Json,
 >(schema: Schema.Codec<A, I>, generator: Arbitrary.Arbitrary<A>) {
   const values = yield* Arbitrary.sampleEffect(generator, {
-    seed: options.seed,
+    seed,
     count: options.runs,
   });
 

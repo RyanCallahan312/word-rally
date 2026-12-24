@@ -57,6 +57,15 @@ const tileLabel = (tile: TileData) => {
     : `${tile.face} · ${tile.value} point${tile.value === 1 ? "" : "s"}`;
 };
 
+// Why: A word boundary lets assistive tools match the visible face and points to the button name.
+const tileDetail = (tile: TileData) => {
+  if (tile.decoy) {
+    return " Decoy";
+  }
+
+  return tile.value === null ? "" : ` ${tile.value}`;
+};
+
 const tileButton = (h: UI, tile: TileData, disabled: boolean, depth: boolean) =>
   Button(h, {
     props: { disabled: disabled || tile.decoy },
@@ -65,11 +74,7 @@ const tileButton = (h: UI, tile: TileData, disabled: boolean, depth: boolean) =>
     .key(String(tile.id))
     .class(tile.decoy ? "tile decoy" : "tile")
     .attr("aria-label", tileLabel(tile))
-    .children(
-      tile.face,
-      h.small(tile.decoy ? "Decoy" : String(tile.value ?? "")),
-      depth ? prism(h) : null
-    );
+    .children(tile.face, h.small(tileDetail(tile)), depth ? prism(h) : null);
 
 const dismissPicker = HtmlKeyboard.shortcuts([
   { key: "Escape", message: Msg.Dismiss(), whileTyping: true },

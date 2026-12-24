@@ -110,7 +110,7 @@ const cancellation = () => {
         },
         catch: String,
       }),
-    { discard: true }
+    { concurrency: 1, discard: true }
   );
 };
 

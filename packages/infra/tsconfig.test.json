@@ -3,6 +3,7 @@
   "include": [
     "src",
     "test/**/*.ts",
+    "cli.ts",
     "alchemy.run.ts",
     "vitest.config.ts",
     "vitest.oracle.config.ts"

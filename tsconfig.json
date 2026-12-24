@@ -2,6 +2,7 @@
   "$schema": "./node_modules/@effect/tsgo/schema.json",
   "files": [],
   "references": [
+    { "path": "./packages/cloudflare-api" },
     {
       "path": "./packages/core"
     },

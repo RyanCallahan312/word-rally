@@ -2,6 +2,7 @@ import type { SnapshotData } from "@word-rally/core/protocol";
 import {
   Array as Arr,
   Duration,
+  Effect,
   Match,
   Number as Num,
   String as Str,
@@ -11,16 +12,24 @@ import {
 import { Component } from "effect/ui";
 import { Button, Progress } from "effect/ui/kit";
 
+import type * as InvitationModule from "#host/invitation";
 import { Msg, canAct, final, finished, remaining, waiting } from "#room/model";
 import type { State, UI } from "#room/model";
 import { prism } from "#theme/picker";
 import { hasDepth } from "#theme/styles";
 
-export const Invitation = Component.lazy("Invitation", async () => {
-  const module = await import("#host/invitation");
+export const Invitation = Component.lazy(
+  "Invitation",
+  Effect.fnUntraced(function* loadInvitation() {
+    const loaded = yield* Effect.tryPromise({
+      try: (): PromiseLike<typeof InvitationModule> =>
+        import("#host/invitation"),
+      catch: String,
+    });
 
-  return module.Invitation;
-});
+    return loaded.Invitation;
+  }, Effect.runPromise)
+);
 
 const status = (online: boolean) => (online ? "Ready" : "Offline");
 const initial = flow(Str.takeLeft(1), Str.toUpperCase);

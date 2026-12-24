@@ -51,7 +51,7 @@ export const request = Effect.fn("Room.admission")(function* request(
 
     const response = early
       ? Effect.tryPromise({
-          try: async () => await early,
+          try: (): PromiseLike<Response> => early,
           catch: () => "Preflight failed" as const,
         }).pipe(
           Effect.map((webResponse) =>

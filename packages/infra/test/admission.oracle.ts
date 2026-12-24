@@ -369,7 +369,9 @@ const drive = async (
       await Effect.runPromise(
         Effect.raceFirst(
           Deferred.await(entered),
-          Effect.exit(Effect.tryPromise(async () => await pending))
+          Effect.exit(
+            Effect.tryPromise({ try: async () => await pending, catch: String })
+          )
         )
       );
       controller.abort();
@@ -1032,8 +1034,16 @@ oracleProperty({
 
       const [task, services] = yield* Schema.decodeUnknownEffect(
         Schema.Tuple([
-          Schema.declare(Effect.isEffect),
-          Schema.declare((value): value is Context.Context<unknown> =>
+          Schema.declare(
+            (
+              value
+            ): value is Effect.Effect<
+              unknown,
+              HttpServerError.HttpServerError,
+              Cloudflare.Worker
+            > => Effect.isEffect(value)
+          ),
+          Schema.declare((value): value is Context.Context<Cloudflare.Worker> =>
             Context.isContext(value)
           ),
         ])

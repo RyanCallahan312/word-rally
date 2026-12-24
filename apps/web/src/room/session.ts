@@ -23,6 +23,7 @@ import {
   Schema,
   Stream,
 } from "effect";
+import { constVoid } from "effect/Function";
 import { HttpClient, HttpClientRequest, Url } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 import { Socket } from "effect/socket";
@@ -40,26 +41,11 @@ const playing = Schema.is(Phase.pick(["Playing"]));
 const closed = Schema.is(Phase.pick(["Expired"]));
 const ended = Signal.is("End");
 
-let linkModule: Promise<typeof RoomLink> | undefined;
+const loadLink = (): PromiseLike<typeof RoomLink> => import("#room/link");
 
-const loadLink = async (): Promise<typeof RoomLink> => {
-  try {
-    linkModule ??= import("#room/link");
-
-    return await linkModule;
-  } catch (error) {
-    linkModule = undefined;
-    throw error;
-  }
-};
-
-export const preloadLink = async () => {
-  try {
-    await loadLink();
-  } catch {
-    // Why: Preload is speculative; connect retries on demand.
-  }
-};
+// Why: Native imports share the module cache and activation retries after a failed preload.
+export const preloadLink = (): PromiseLike<void> =>
+  Promise.resolve(loadLink()).then(constVoid).catch(constVoid);
 
 const backoff = Schedule.min([
   Schedule.exponential("500 millis"),

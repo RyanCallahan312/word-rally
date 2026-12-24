@@ -107,6 +107,8 @@ Cloud plans and deploys use [Varlock](https://varlock.dev) with [the infra schem
 
 ### Credentials and state
 
+The [preflight client](packages/cloudflare-api/src/client.ts) uses Cloudflare SDK 1.0.0-rc.25 for zone and Worker domain lookups. Alchemy beta.88 requires rc.23 for provider and local runtime imports. The two workspaces exchange resolved credentials and plain responses so their SDK types stay separate. Keep the Alchemy catalog pin aligned with its provider until both use the same SDK.
+
 The [Cloudflare provider](packages/infra/src/cloudflare/cloudflare.ts) selects the dedicated `word-rally` Alchemy profile for every Cloudflare operation. Run `bun run infra profile list` to check it. Leave the shared default Cloudflare login unchanged.
 
 On a new workstation, create the Word Rally profile if missing and add Cloudflare once.

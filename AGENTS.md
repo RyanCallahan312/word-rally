@@ -1,14 +1,24 @@
 # Word Rally Agent Context
 
+## Skill Loading
+
+Before substantial edits, run `bun run intent list` at the workspace root. Load the most specific dependency skill with `bun run intent load <package>#<skill>`. Report missing Intent dependencies instead of downloading a replacement.
+
 ## Environment & Tooling
 
 - Install dependencies with `bun install --frozen-lockfile`. Invoke project scripts and installed binaries from the repository root with `bun run` rather than `bun x` or hardcoded `node_modules/.bin` paths.
 - In a fresh worktree with an unchanged `bun.lock`, run `bun run worktree:warm` before builds or tests to link main-checkout `node_modules` instead of cold-installing. Remove shared links before changing dependencies.
-- Prefer installed `node_modules/effect` source and declarations over upstream examples when APIs differ. Public APIs exported by installed `effect` and `@effect/*` packages—including APIs marked unstable—are permitted by the shared TypeScript config across app code, tests, tools, and skill examples.
+- Prefer installed `node_modules/effect` source and declarations over upstream examples when APIs differ. Public APIs exported by installed `effect` and `@effect/*` packages—including APIs marked unstable—are permitted by the shared TypeScript config across app code, tests, tools, and skill examples. The compiler also permits experimental `effect/ui` APIs. Use source-rooted `#` imports inside `src/` and public package exports across workspaces.
 - For Effect code, use [`.agents/skills/effect-ts/SKILL.md`](.agents/skills/effect-ts/SKILL.md). For testing, mutation, oracle, browser, or visual theme QA, use [`.agents/skills/testing/SKILL.md`](.agents/skills/testing/SKILL.md). For `packages/infra/.env.schema` or Varlock edits, load `bun run intent load varlock#varlock`.
 - Avoid running regexes over `apps/web/dist/theme-*.css`: inlined 400–530 KB base64 WebP data URIs trigger multi-minute backtracking hangs. Inspect source CSS under `apps/web/artwork/experiments/` instead.
 
+## Before the First Edit
+
+Model domain concepts with Effect Schema. Identify the owning slice, writer and resource scope. Trace the normal entry point and use its existing capabilities. Choose the smallest test that observes the promise. For lifecycle or authority changes, record the entry point, owner, cancellation protocol, vulnerable sequence and proof case in the plan or handoff.
+
 ## Verification & Completion Criteria
+
+Type-aware Oxlint uses `tsrs-lint` from `tsrs`. Warnings, unused disables and diagnostic suppressions fail verification.
 
 Work from the narrowest check outward:
 

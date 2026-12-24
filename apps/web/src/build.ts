@@ -220,8 +220,8 @@ const stylesheets = Effect.gen(function* stylesheets() {
   );
 
   const cssResult = yield* Effect.tryPromise({
-    try: async () =>
-      await Bun.build({
+    try: (): PromiseLike<Bun.BuildOutput> =>
+      Bun.build({
         entrypoints: ["src/app.css", ...entrypoints],
         naming: "[name].[ext]",
         external: ["/*"],
@@ -297,8 +297,8 @@ const build = Effect.gen(function* build() {
   yield* fs.writeFileString("dist/licenses.txt", notices.join("\n\n"));
 
   const result = yield* Effect.tryPromise({
-    try: async () =>
-      await Bun.build({
+    try: (): PromiseLike<Bun.BuildOutput> =>
+      Bun.build({
         entrypoints: ["src/app.ts", "src/theme/sculpture.ts"],
         naming: {
           entry: "[name].[ext]",

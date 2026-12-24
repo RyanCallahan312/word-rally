@@ -1,4 +1,3 @@
-import { BunSocket } from "@effect/platform-bun";
 import { catalog } from "@word-rally/core/catalog";
 import {
   Admission,
@@ -25,7 +24,6 @@ import {
   Console,
   Effect,
   Equal,
-  Layer,
   Order,
   Queue,
   Result,
@@ -80,8 +78,8 @@ const probeSocket = Effect.fn("Integration.probeSocket")(function* probeSocket(
   const send = yield* FetchHttpClient.Fetch;
 
   const response = yield* Effect.tryPromise({
-    try: async (signal) =>
-      await send(url, {
+    try: (signal): PromiseLike<Response> =>
+      send(url, {
         signal,
         headers: {
           connection: "Upgrade",
@@ -472,11 +470,4 @@ const run = Effect.fn("Integration.run")(function* run<E, R>(
 export const verifyGame = <E, R>(
   origin: string,
   restart: Effect.Effect<void, E, R>
-) =>
-  run(origin, restart).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.merge(FetchHttpClient.layer, BunSocket.layerWebSocketConstructor)
-    ),
-    Effect.timeout("100 seconds")
-  );
+) => run(origin, restart).pipe(Effect.scoped, Effect.timeout("100 seconds"));

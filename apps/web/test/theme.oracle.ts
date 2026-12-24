@@ -1021,10 +1021,9 @@ oracleProperty({
                           {}
                       ),
                       label: node.attrs?.["aria-label"],
-                      now: Locator.textOf(
-                        Locator.query(node, Locator.className("now-badge")) ??
-                          {}
-                      ),
+                      now:
+                        Locator.query(node, Locator.className("now-badge"))
+                          ?.attrs?.["data-badge"] ?? "",
                       position: css.get("background-position"),
                       size: css.get("background-size"),
                       pressed: node.attrs?.["aria-pressed"],

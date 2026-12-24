@@ -132,12 +132,13 @@ it.effect(
         .toHaveCount(allThemes.length);
       const active = button("Jolly Kraken");
       host.expect(active).toHaveAccessibleName("Jolly Kraken");
+      host.expect(active).toHaveAttribute("aria-description", "3D, Now");
       host
         .expect(Locator.inside(active, Locator.className("depth-badge")))
-        .toHaveText("3D");
+        .toHaveAttribute("data-badge", "3D");
       host
         .expect(Locator.inside(active, Locator.className("now-badge")))
-        .toHaveText("Now");
+        .toHaveAttribute("data-badge", "Now");
 
       for (const control of [
         active,

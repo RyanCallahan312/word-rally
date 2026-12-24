@@ -1,4 +1,5 @@
 import { Array as Arr, Effect, Schema } from "effect";
+import { constVoid } from "effect/Function";
 import { HtmlSubscription } from "effect/ui/html";
 
 import type * as Sculpture from "#theme/sculpture";
@@ -680,51 +681,33 @@ const animate = (
 
 // Why: this optional module ships separately so Classic and the CSS themes never download Three.js.
 const load = Effect.tryPromise({
-  try: async () => await import("#theme/sculpture"),
+  try: (): PromiseLike<typeof Sculpture> => import("#theme/sculpture"),
   catch: () => "Renderer unavailable" as const,
 });
 
-let shader49Module: Promise<typeof Shader49> | undefined;
+const loadShader49 = (): PromiseLike<typeof Shader49> =>
+  import("#theme/shader49");
 
-const loadShader49 = async (): Promise<typeof Shader49> => {
-  try {
-    shader49Module ??= import("#theme/shader49");
-
-    return await shader49Module;
-  } catch (error) {
-    shader49Module = undefined;
-    throw error;
-  }
-};
-
-export const preloadShader49 = async () => {
-  try {
-    await loadShader49();
-  } catch {
-    // Why: Preload is speculative; activation retries on demand.
-  }
-};
+// Why: Native imports share the module cache and activation retries after a failed preload.
+export const preloadShader49 = (): PromiseLike<void> =>
+  Promise.resolve(loadShader49()).then(constVoid).catch(constVoid);
 
 const createAsyncShader49 = (win: Window, request: () => void): Renderer => {
   let inner: Renderer | null = null;
   let disposed = false;
 
-  const mount = async () => {
-    try {
-      const { createShader49 } = await loadShader49();
-
-      if (disposed) {
-        return;
+  void Promise.resolve(loadShader49())
+    .then(({ createShader49 }) => {
+      if (!disposed) {
+        inner = createShader49(win, request);
+        request();
       }
 
-      inner = createShader49(win, request);
-      request();
-    } catch {
+      return inner;
+    })
+    .catch(() => {
       // Why: Optional WebGL backdrop degrades to CSS when unavailable.
-    }
-  };
-
-  void mount();
+    });
 
   return {
     get active() {

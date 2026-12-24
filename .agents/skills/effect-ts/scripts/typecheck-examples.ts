@@ -1,159 +1,193 @@
 #!/usr/bin/env bun
+import nodePath from "node:path";
 
-import { basename, extname, join, relative, resolve } from "node:path";
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import * as BunServices from "@effect/platform-bun/BunServices";
-import { Config, Console, Effect, FileSystem, Stream } from "effect";
-import type { PlatformError } from "effect";
+import { Effect, FileSystem, Option, Path } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as ts from "tsrs/ast";
 
-const defaultSkillRoot = resolve(import.meta.dir, "..");
-const repoRoot = resolve(defaultSkillRoot, "../../..");
-const packageRoot = join(repoRoot, "packages/core");
-const compiler = join(
+import {
+  markdownBlocks,
+  markdownFiles,
   repoRoot,
-  process.platform === "win32" ? "node_modules/.bin/tsrs.exe" : "node_modules/.bin/tsrs"
-);
-const vitest = join(
-  packageRoot,
-  process.platform === "win32" ? "node_modules/.bin/vitest.exe" : "node_modules/.bin/vitest"
-);
-const fence = /^\s*(`{3,}|~{3,})(ts|tsx|typescript|mts)(?:\s+(.*))?$/i;
-const suppression = /@ts-(?:ignore|nocheck|expect-error)|@effect-diagnostics/;
+  runCheck,
+  SkillError,
+} from "./_shared.ts";
 
-const containsSuppressionComment = (code: string) => {
-  const scanner = ts.createScanner(
-    false,
-    ts.LanguageVariant.JSX,
-    code
-  );
-  for (
-    let token = scanner.scan();
-    token !== ts.SyntaxKind.EndOfFile;
-    token = scanner.scan()
-  ) {
-    if (
-      (token === ts.SyntaxKind.SingleLineCommentTrivia ||
-        token === ts.SyntaxKind.MultiLineCommentTrivia) &&
-      suppression.test(scanner.getTokenText())
-    ) {
-      return true;
-    }
-  }
-  return false;
+const examplesCacheRoot = nodePath.join(
+  repoRoot,
+  ".cache",
+  "effect-skill-examples"
+);
+
+const ownerMarkerName = ".effect-skill-examples-owner";
+const ownerMarkerContent = "effect-skill-examples\n";
+const staleRunAgeMs = 24 * 60 * 60 * 1000;
+
+const oxlintConfigSource = (configImport: string, root: string) =>
+  `import config from ${JSON.stringify(configImport)};
+
+const repoRoot = ${JSON.stringify(root)};
+
+export default {
+  ...config,
+  ignorePatterns: (config.ignorePatterns ?? []).filter(
+    (pattern) => pattern !== "**/.cache" && pattern !== "**/.cache/**"
+  ),
+  jsPlugins: (config.jsPlugins ?? []).map((plugin) =>
+    typeof plugin === "string" && plugin.startsWith("./")
+      ? repoRoot + "/" + plugin.slice(2)
+      : plugin
+  ),
 };
+`;
+
+const runTool = (name: string, args: string[]) =>
+  ChildProcess.make(process.execPath, ["run", name, ...args], {
+    cwd: repoRoot,
+    stdin: "ignore",
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+
+const platformImport =
+  /\b(?:from\s*|import\s*\(?\s*)["'](?:@effect\/platform-bun(?:\/|["'])|node:|bun["':/])/u;
+
+const invalidExample = (message: string) =>
+  new SkillError({ message: `typecheck-examples: ${message}` });
 
 const checkExamples = Effect.gen(function* checkExamples() {
-  const skillRoot = resolve(
-    yield* Config.String("EFFECT_SKILL_ROOT").pipe(Config.withDefault(defaultSkillRoot))
-  );
+  const { join, basename, relative } = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
-  const examples: Array<{
-    readonly source: string;
-    readonly line: number;
-    readonly code: string;
-    readonly filename: string;
-  }> = [];
-  const extractionFailures: string[] = [];
+  const { files: documents } = yield* markdownFiles();
+  const examples: { filename: string; code: string; platform: boolean }[] = [];
 
-  const extract = (source: string, markdown: string) => {
-    const lines = markdown.split("\n");
-    for (let index = 0; index < lines.length; index++) {
-      const opening = (lines[index] ?? "").match(fence);
-      const marker = opening?.[1];
-      if (!marker) {
-        continue;
-      }
-      const closing = new RegExp(`^\\s*${marker[0]}{${marker.length},}\\s*$`);
-      const start = index + 2;
-      const body: string[] = [];
-      for (
-        index++;
-        index < lines.length && !closing.test(lines[index] ?? "");
-        index++
+  for (const { source, markdown } of documents) {
+    for (const block of markdownBlocks(markdown)) {
+      if (
+        block.kind !== "fence" ||
+        !/^(?:ts|typescript|mts|tsx)(?:\s|$)/iu.test(block.info)
       ) {
-        body.push(lines[index] ?? "");
-      }
-      if (index >= lines.length) {
-        extractionFailures.push(`${source}:${start - 1} unclosed TypeScript fence`);
         continue;
       }
-      const code = body.join("\n");
-      if (containsSuppressionComment(code)) {
-        extractionFailures.push(
-          `${source}:${start} suppression directive in TypeScript example`
+
+      if (!block.closed) {
+        return yield* invalidExample(
+          `${source}:${block.line - 1} unclosed TypeScript fence`
         );
       }
-      const options = opening[3]?.split(/\s+/) ?? [];
-      const test = options.includes("test");
-      const extension = opening[2]?.toLowerCase() === "tsx" ? ".tsx" : ".ts";
-      const name = test
-        ? `${basename(source, ".md")}-L${start}-${examples.length}.test`
-        : `example-${examples.length}`;
+
+      const test = block.info.split(/\s+/u).includes("test");
+      const extension = /^tsx\b/iu.test(block.info) ? ".tsx" : ".ts";
+
+      const stem = basename(source, ".md")
+        .toLowerCase()
+        .replaceAll(/[^a-z0-9]+/gu, "-");
+
+      const name = `${stem}-line-${block.line}-${examples.length}`;
       examples.push({
-        source,
-        line: start,
-        code,
-        filename: name + extension,
+        code: block.text,
+        platform: test || platformImport.test(block.text),
+        filename: test
+          ? `test/${name}.test${extension}`
+          : `src/${name}${extension}`,
       });
     }
-  };
-
-  const visit = Effect.fnUntraced(function* visitDirectory(
-    directory: string
-  ): Effect.fn.Return<void, PlatformError.PlatformError> {
-    for (const entry of yield* fs.readDirectory(directory)) {
-      const path = join(directory, entry);
-      if ((yield* fs.stat(path)).type === "Directory") {
-        yield* visit(path);
-      } else if (extname(path) === ".md") {
-        extract(relative(skillRoot, path), yield* fs.readFileString(path));
-      }
-    }
-  });
-  yield* visit(skillRoot);
-
-  if (extractionFailures.length > 0) {
-    return yield* Effect.fail(
-      `typecheck-examples: ${extractionFailures.length} invalid example(s)\n${extractionFailures.join("\n")}`
-    );
   }
+
   if (examples.length === 0) {
-    return yield* Effect.fail("typecheck-examples: no TypeScript examples found");
-  }
-
-  const lockfile = yield* fs.readFileString(join(repoRoot, "bun.lock"));
-  const expectedVersion = yield* Effect.try(() =>
-    Bun.JSONC.parse(lockfile).packages.effect[0].replace(/^effect@/, "")
-  );
-  const manifest = yield* fs.readFileString(
-    join(packageRoot, "node_modules/effect/package.json")
-  );
-  const installedVersion = yield* Effect.try(() => JSON.parse(manifest).version);
-  if (installedVersion !== expectedVersion) {
-    return yield* Effect.fail(
-      `typecheck-examples: expected effect@${expectedVersion}, found effect@${installedVersion}`
-    );
+    return yield* invalidExample("no TypeScript examples found");
   }
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  // Let TypeScript resolve the package's dependencies without a symlink or junction.
-  const cache = join(packageRoot, ".cache");
-  yield* fs.makeDirectory(cache, { recursive: true });
-  const directory = yield* fs.makeTempDirectoryScoped({
-    directory: cache,
-    prefix: "effect-skill-examples-",
+
+  const sweepStaleRuns = Effect.fnUntraced(function* sweepStaleRuns(
+    root: string
+  ) {
+    const entries = yield* fs
+      .readDirectoryEntries(root)
+      .pipe(Effect.catch(() => Effect.succeed([])));
+
+    const cutoff = Date.now() - staleRunAgeMs;
+
+    for (const entry of entries) {
+      if (entry.type !== "Directory") {
+        continue;
+      }
+
+      const candidate = join(root, entry.name);
+      const directoryInfo = yield* fs.lstat(candidate).pipe(Effect.option);
+
+      if (
+        Option.isNone(directoryInfo) ||
+        directoryInfo.value.type !== "Directory"
+      ) {
+        continue;
+      }
+
+      const markerPath = join(candidate, ownerMarkerName);
+      const markerInfo = yield* fs.lstat(markerPath).pipe(Effect.option);
+
+      if (Option.isNone(markerInfo) || markerInfo.value.type !== "File") {
+        continue;
+      }
+
+      const marker = yield* fs.readFileString(markerPath).pipe(Effect.option);
+
+      if (Option.isNone(marker) || marker.value !== ownerMarkerContent) {
+        continue;
+      }
+
+      const directoryMtime = directoryInfo.value.mtime;
+      const markerMtime = markerInfo.value.mtime;
+
+      if (Option.isNone(directoryMtime) || Option.isNone(markerMtime)) {
+        continue;
+      }
+
+      // Why: only sweeps crashed runs far past any legitimate execution time.
+      const newestActivity = Math.max(
+        directoryMtime.value.getTime(),
+        markerMtime.value.getTime()
+      );
+
+      if (newestActivity >= cutoff) {
+        continue;
+      }
+
+      yield* fs
+        .remove(candidate, { recursive: true, force: true })
+        .pipe(Effect.catch(() => Effect.void));
+    }
   });
-  yield* fs.writeFileString(join(directory, "package.json"), '{"type":"module"}\n');
+
+  yield* fs.makeDirectory(examplesCacheRoot, { recursive: true });
+  yield* sweepStaleRuns(examplesCacheRoot);
+
+  const directory = yield* fs.makeTempDirectoryScoped({
+    directory: examplesCacheRoot,
+    prefix: "run-",
+  });
+
+  yield* fs.writeFileString(
+    join(directory, ownerMarkerName),
+    ownerMarkerContent
+  );
+
+  // Why: a package-shaped subtree matches workspace Oxlint presets from the
+  // run-local config without rewriting the root config's globs.
+  const projectDirectory = join(directory, "packages", "effect-skill-examples");
+  yield* fs.makeDirectory(join(projectDirectory, "src"), { recursive: true });
+  yield* fs.makeDirectory(join(projectDirectory, "test"), { recursive: true });
+
   for (const example of examples) {
     yield* fs.writeFileString(
-      join(directory, example.filename),
-      `// ${example.source}:${example.line}\nexport {}\n${example.code}\n`
+      join(projectDirectory, example.filename),
+      `${example.code}\n`
     );
   }
+
   const baseConfigPath = join(repoRoot, "tsconfig.base.json");
-  const writeTsconfig = (path: string, files: string[]) =>
+
+  const writeTsconfig = (path: string, files: string[], platform: boolean) =>
     fs.writeFileString(
       path,
       JSON.stringify(
@@ -163,11 +197,10 @@ const checkExamples = Effect.gen(function* checkExamples() {
             composite: false,
             incremental: false,
             noEmit: true,
-            rootDir: directory,
-            noUnusedLocals: false,
-            noUnusedParameters: false,
+            rootDir: projectDirectory,
             jsx: "preserve",
-            types: [],
+            moduleDetection: "force",
+            types: platform ? ["bun"] : [],
           },
           files,
         },
@@ -175,67 +208,96 @@ const checkExamples = Effect.gen(function* checkExamples() {
         2
       )
     );
-  const sentinelConfig = join(directory, "tsconfig-sentinel.json");
-  yield* writeTsconfig(sentinelConfig, ["diagnostics-sentinel.ts"]);
+
+  const files = examples.map((example) => example.filename);
+
+  const paths = files.map((file) =>
+    relative(repoRoot, join(projectDirectory, file))
+  );
+
+  yield* writeTsconfig(
+    join(projectDirectory, "tsconfig.json"),
+    files,
+    examples.some((example) => example.platform)
+  );
+
+  const run = Effect.fnUntraced(function* run(name: string, args: string[]) {
+    const code = yield* spawner.exitCode(runTool(name, args));
+
+    if (code !== 0) {
+      return yield* invalidExample(`${name} failed with exit code ${code}`);
+    }
+
+    return yield* Effect.void;
+  });
+
+  yield* run("tools/check-suppressions.ts", paths);
+
+  for (const batch of ["portable", "platform"]) {
+    const platform = batch === "platform";
+    const group = examples.filter((example) => example.platform === platform);
+
+    if (!group.length) {
+      continue;
+    }
+
+    const config = join(projectDirectory, `tsconfig-${batch}.json`);
+    yield* writeTsconfig(
+      config,
+      group.map((example) => example.filename),
+      platform
+    );
+    yield* run("tsrs", ["--project", config]);
+  }
+
+  // Why: .cache is ignored by the root Oxlint config, and its overrides are
+  // resolved from the config directory.
+  const oxlintConfig = join(directory, "oxlint.config.ts");
+
+  const configImport = relative(
+    directory,
+    join(repoRoot, "oxlint.config.ts")
+  ).replaceAll("\\", "/");
 
   yield* fs.writeFileString(
-    join(directory, "diagnostics-sentinel.ts"),
-    'import { Effect } from "effect"\nEffect.succeed(1)\n'
+    oxlintConfig,
+    oxlintConfigSource(configImport, repoRoot.replaceAll("\\", "/"))
   );
-  const sentinel = yield* spawner.spawn(
-    ChildProcess.make(compiler, ["--project", sentinelConfig], { cwd: repoRoot })
-  );
-  const [status, output] = yield* Effect.all(
-    [sentinel.exitCode, Stream.mkString(Stream.decodeText(sentinel.all))],
-    { concurrency: 2 }
-  );
-  if (status === 0 || !output.includes("floatingEffect")) {
-    return yield* Effect.fail(
-      `typecheck-examples: Effect diagnostics are not active\n${output}`
+  yield* run("oxlint", [
+    "--config",
+    relative(repoRoot, oxlintConfig).replaceAll("\\", "/"),
+    "--no-ignore",
+    "--max-warnings",
+    "0",
+    ...paths,
+  ]);
+
+  if (
+    process.argv.includes("--test") &&
+    files.some((file) => file.startsWith("test/"))
+  ) {
+    // Why: Restrict discovery to this run while retaining the shared log checks.
+    const vitestConfig = join(projectDirectory, "vitest.config.mjs");
+
+    const setupPath = relative(
+      projectDirectory,
+      join(repoRoot, "packages/test-support/setup.ts")
+    ).replaceAll("\\", "/");
+
+    yield* fs.writeFileString(
+      vitestConfig,
+      `export default { envDir: false, test: { include: ["test/*.test.{ts,tsx}"], setupFiles: [${JSON.stringify(setupPath)}] } }\n`
     );
+
+    yield* run("tools/run-vitest.ts", [
+      "--root",
+      projectDirectory,
+      "--config",
+      vitestConfig,
+    ]);
   }
-  yield* fs.remove(join(directory, "diagnostics-sentinel.ts"));
-  yield* fs.remove(sentinelConfig);
 
-  const results = yield* Effect.forEach(
-    examples,
-    (example, index) => {
-      const config = join(directory, `tsconfig-${index}.json`);
-      return Effect.andThen(
-        writeTsconfig(config, [example.filename]),
-        spawner.exitCode(
-          ChildProcess.make(compiler, ["--project", config], {
-            cwd: repoRoot,
-            stdout: "inherit",
-            stderr: "inherit",
-          })
-        )
-      );
-    },
-    { concurrency: 4 }
-  );
-  const exitCode = results.findLast((code) => code !== 0) ?? 0;
-  if (exitCode !== 0) return exitCode;
-  yield* Console.log(`typecheck-examples: ${examples.length} isolated TypeScript example(s) compile`);
-  if (!process.argv.slice(2).includes("--test")) return 0;
-
-  // Keep discovery inside this run's temporary directory, including on Windows.
-  const vitestConfig = join(directory, "vitest.config.mjs");
-  yield* fs.writeFileString(vitestConfig, 'export default { test: { include: ["*.test.{ts,tsx}"] } }\n');
-  return yield* spawner.exitCode(ChildProcess.make(vitest, [
-    "run", "--root", directory, "--config", vitestConfig
-  ], { cwd: directory, stdout: "inherit", stderr: "inherit" }));
+  return `typecheck-examples: ${examples.length} isolated TypeScript example(s) compile and pass Oxlint`;
 });
 
-BunRuntime.runMain(
-  checkExamples.pipe(
-    Effect.scoped,
-    Effect.provide(BunServices.layer),
-    Effect.catch((error) => Console.error(error).pipe(Effect.as(1))),
-    Effect.flatMap((code) =>
-      Effect.sync(() => {
-        process.exitCode = code;
-      })
-    )
-  )
-);
+runCheck(Effect.scoped(checkExamples));

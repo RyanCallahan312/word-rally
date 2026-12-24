@@ -1,3 +1,4 @@
+import { isNumber, isString } from "effect/Predicate";
 import type { RuleTester } from "oxlint/plugins-dev";
 
 type Rule = Parameters<RuleTester["run"]>[1];
@@ -8,223 +9,340 @@ type Call = Parameters<NonNullable<Visitor["CallExpression"]>>[0];
 
 type AstNode = Call["parent"];
 
-const keyName = (key: AstNode, computed = false): string | null | undefined => {
+const keyName = (key: AstNode, computed = false) => {
   if (key.type === "Identifier" && !computed) {
     return key.name;
   }
 
-  if (key.type === "Literal") {
-    return String(key.value);
+  if (key.type === "Literal" && isString(key.value)) {
+    return key.value;
   }
 
   if (key.type === "TemplateLiteral" && key.expressions.length === 0) {
     return key.quasis[0]?.value.cooked;
   }
 
-  return undefined;
+  return null;
 };
 
-const forbiddenMembers = (
-  owner: string,
-  names: readonly string[],
-  message: string
+type Context = Parameters<NonNullable<Rule["create"]>>[0];
+
+type Identifier = Extract<AstNode, { type: "Identifier" }>;
+
+const definition = (context: Context, node: Identifier) => {
+  let scope: ReturnType<Context["sourceCode"]["getScope"]> | null =
+    context.sourceCode.getScope(node);
+
+  while (scope && !scope.set.has(node.name)) {
+    scope = scope.upper;
+  }
+
+  return scope?.set.get(node.name)?.defs[0];
+};
+
+const unwrap = (node: AstNode): AstNode =>
+  node.type === "TSAsExpression" ||
+  node.type === "TSSatisfiesExpression" ||
+  node.type === "TSNonNullExpression" ||
+  node.type === "ParenthesizedExpression" ||
+  node.type === "ChainExpression"
+    ? unwrap(node.expression)
+    : node;
+
+const initializer = (binding: ReturnType<typeof definition>) =>
+  binding?.parent?.type === "VariableDeclaration" &&
+  binding.parent.kind === "const" &&
+  binding.node.type === "VariableDeclarator"
+    ? binding.node.init
+    : null;
+
+const valueOf = (
+  context: Context,
+  input: AstNode | undefined,
+  seen = new Set<AstNode>()
+): AstNode | undefined => {
+  if (!input || seen.has(input)) {
+    return undefined;
+  }
+
+  const node = unwrap(input);
+
+  if (node.type !== "Identifier") {
+    return node;
+  }
+
+  const binding = definition(context, node);
+  seen.add(input);
+
+  return binding?.name.parent.type === "VariableDeclarator"
+    ? valueOf(context, initializer(binding) ?? undefined, seen)
+    : node;
+};
+
+const namespaces = new Map([
+  ["effect", "@root"],
+  ["@effect/platform-bun", "@root"],
+  ["vitest", "@root"],
+  ["@effect/vitest", "@root"],
+  ["bun:test", "bunTest"],
+  ["bun", "Bun"],
+  ["process", "process"],
+  ["module", "module"],
+  ["fast-check", "fc"],
+  ["timers", "timers"],
+  ["timers/promises", "timers"],
+  ["perf_hooks", "@root"],
+]);
+
+const namespace = (source: string) => {
+  if (
+    /^(?:#schema-coverage|@[^/]+\/(?:testing|test-support)(?:\/schema-coverage)?)$/u.test(
+      source
+    )
+  ) {
+    return "coverage";
+  }
+
+  if (/^(?:effect|@effect\/platform-bun)\/\w+$/u.test(source)) {
+    return source.split("/").at(-1) ?? "";
+  }
+
+  return namespaces.get(source.replace(/^node:/u, "")) ?? "";
+};
+
+const member = (base: string, name: string | null | undefined) => {
+  if (!base || !isString(name)) {
+    return "";
+  }
+
+  if (base === "bunTest" && (name === "vi" || name === "jest")) {
+    return "vi";
+  }
+
+  if (base === "@root" || base === "globalThis") {
+    return name === "vitest" ? "vi" : name;
+  }
+
+  return name === "default" ? base : `${base}.${name}`;
+};
+
+const origin = (
+  context: Context,
+  input: AstNode,
+  seen = new Set<AstNode>()
+): string => {
+  const node = valueOf(context, input, seen);
+
+  if (!node) {
+    return "";
+  }
+
+  seen.add(node);
+  const path = (child: AstNode) => origin(context, child, seen);
+
+  if (node.type === "MemberExpression") {
+    return member(path(node.object), keyName(node.property, node.computed));
+  }
+
+  if (node.type === "MetaProperty") {
+    return `${node.meta.name}.${node.property.name}`;
+  }
+
+  if (
+    node.type === "CallExpression" &&
+    path(node.callee) === "ManagedRuntime.make"
+  ) {
+    return "runtime";
+  }
+
+  if (node.type !== "Identifier") {
+    return "";
+  }
+
+  const binding = definition(context, node);
+
+  if (!binding) {
+    return node.name;
+  }
+
+  const { node: spec, parent } = binding;
+
+  if (parent?.type === "ImportDeclaration" && parent.importKind !== "type") {
+    const base = namespace(parent.source.value);
+
+    return spec.type === "ImportSpecifier"
+      ? member(base, keyName(spec.imported))
+      : base;
+  }
+
+  const init = initializer(binding);
+  const field = binding.name.parent;
+
+  return init &&
+    field.type === "Property" &&
+    spec.type === "VariableDeclarator" &&
+    field.parent === spec.id
+    ? member(path(init), keyName(field.key, field.computed))
+    : "";
+};
+
+// Why: check the reference itself so passing a runner or mock as an argument is also covered.
+const forbidden = (
+  pattern: RegExp,
+  message: string,
+  extra?: (context: Context) => Visitor
 ): Rule => ({
   create(context) {
-    const owners = new Set([owner]);
-
-    const report = (node: AstNode, name: string | null | undefined) => {
-      if (name !== undefined && name !== null && names.includes(name)) {
-        context.report({
-          node,
-          message: `${message} instead of ${owner}.${name} in tests.`,
-        });
+    const check = (node: AstNode, name: string) => {
+      if (pattern.test(name)) {
+        context.report({ node, message: `${message} (${name}).` });
       }
     };
 
     return {
-      ImportDeclaration(node) {
-        const source = node.source.value;
-
-        if (
-          owner === "Effect"
-            ? source !== "effect" && source !== "effect/Effect"
-            : source !== "vitest" && source !== "@effect/vitest"
-        ) {
-          return;
-        }
-
-        for (const spec of node.specifiers) {
-          if (
-            spec.type === "ImportNamespaceSpecifier" &&
-            source === "effect/Effect"
-          ) {
-            owners.add(spec.local.name);
-          }
-
-          if (spec.type !== "ImportSpecifier" || spec.importKind === "type") {
-            continue;
-          }
-
-          const name = keyName(spec.imported);
-
-          if (name === owner) {
-            owners.add(spec.local.name);
-          }
-
-          if (owner === "Effect") {
-            report(spec, name);
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (node.init?.type !== "Identifier" || !owners.has(node.init.name)) {
-          return;
-        }
-
-        if (node.id.type === "Identifier") {
-          owners.add(node.id.name);
-        }
-
-        if (node.id.type !== "ObjectPattern") {
-          return;
-        }
-
-        for (const field of node.id.properties) {
-          if (field.type === "Property") {
-            report(field, keyName(field.key, field.computed));
-          }
+      ImportSpecifier(node) {
+        if (node.importKind !== "type") {
+          check(node, origin(context, node.local));
         }
       },
       MemberExpression(node) {
-        if (node.object.type === "Identifier" && owners.has(node.object.name)) {
-          report(node, keyName(node.property, node.computed));
+        check(node, origin(context, node));
+      },
+      Property(node) {
+        if (
+          node.parent.type === "ObjectPattern" &&
+          node.value.type === "Identifier"
+        ) {
+          check(node, origin(context, node.value));
         }
       },
+      ...extra?.(context),
     };
   },
 });
 
-const registration = (
-  call: Call
-): { readonly property: boolean; readonly scoped: boolean } | undefined => {
-  let target = call.callee;
-  let property = false;
+const restrictedImport = forbidden(
+  /^(?:process\.getBuiltinModule|module\.createRequire)$/u,
+  "Use static imports instead of runtime loaders",
+  (context) => ({
+    ImportExpression(node) {
+      const source =
+        /(?:^|[\\/])(?:apps|packages)[\\/][^\\/]+[\\/]src[\\/]/u.test(
+          context.filename
+        );
 
-  while (
-    target.type === "MemberExpression" ||
-    target.type === "CallExpression"
-  ) {
-    if (target.type === "CallExpression") {
-      target = target.callee;
-      continue;
-    }
+      const input = unwrap(node.source);
+      const name = keyName(input, true)?.replace(/(?!^)[?#].*$/u, "");
 
-    const name = keyName(target.property, target.computed);
+      const restricted = source
+        ? /^(?:bun|bun:test|@[^/]+\/(?:testing|test-support)|vitest|@effect\/vitest|@tanstack\/oracles|fast-check)(?:\/|$)/u
+        : /^(?:bun:test|bun|(?:node:)?(?:process|module|timers)|vitest|@effect\/(?:vitest|platform-bun)|effect\/(?:Effect|ManagedRuntime|Runtime|Arbitrary)|#schema-coverage|@[^/]+\/(?:testing|test-support)|fast-check)(?:\/|$)|^effect$/u;
 
-    if (name === "effect" || name === "live") {
       if (
-        target.object.type !== "Identifier" ||
-        !["it", "test"].includes(target.object.name)
+        !isString(name) ||
+        restricted.test(name) ||
+        (!source &&
+          /(?:^|[\\/])vitest[^\\/]*\.config(?:\.[^\\/]+)?$/u.test(name)) ||
+        (!source &&
+          !context.filename.endsWith(".oracle.ts") &&
+          /\.oracle(?:\.[cm]?[jt]sx?)?$/u.test(name))
       ) {
-        return undefined;
+        context.report({
+          node,
+          message: "Use a literal dynamic import of an allowed dependency.",
+        });
       }
+    },
+  })
+);
 
-      return { property, scoped: true };
-    }
+const noFlakyTest = forbidden(
+  /^(?:(?:it\.|test\.)?flakyTest|Date\.now|performance\.now|process\.hrtime|Bun\.(?:sleep|sleepSync|nanoseconds)|timers\.set(?:Timeout|Interval|Immediate))$/u,
+  "Use deterministic tests and Effect's test clock",
+  (context) => ({
+    CallExpression(node) {
+      if (
+        /^(?:Date|setTimeout|setInterval|setImmediate|requestAnimationFrame)$/u.test(
+          origin(context, node.callee)
+        )
+      ) {
+        context.report({
+          node,
+          message: "Use Clock or Effect.sleep in tests.",
+        });
+      }
+    },
+    NewExpression(node) {
+      if (!node.arguments.length && origin(context, node.callee) === "Date") {
+        context.report({ node, message: "Use Clock instead of new Date()." });
+      }
+    },
+  })
+);
 
-    if (name === "prop") {
-      property = true;
-    } else if (
-      name === undefined ||
-      name === null ||
-      !["only", "skip", "fails", "each"].includes(name)
-    ) {
-      return undefined;
-    }
+const scope = /^(?:Effect\.)?scoped(?:With)?$/u;
 
-    target = target.object;
-  }
-
-  if (target.type !== "Identifier") {
-    return undefined;
-  }
-
-  if (["effect", "live"].includes(target.name)) {
-    return { property, scoped: true };
-  }
-
-  if (
-    target.name === "prop" ||
-    (property && ["it", "test"].includes(target.name))
-  ) {
-    return { property: true, scoped: false };
-  }
-
-  return undefined;
-};
-
-const isScope = (node: AstNode) =>
-  node.type === "MemberExpression" &&
-  node.object.type === "Identifier" &&
-  node.object.name === "Effect" &&
-  ["scoped", "scopedWith"].includes(
-    keyName(node.property, node.computed) ?? ""
-  );
+const scopedTest =
+  /^(?:(?:it|test)\.)?(?:effect|live|scoped|scopedLive)(?:\.|$)/u;
 
 const noRedundantScope: Rule = {
   create(context) {
     const callbacks = new Set<AstNode>();
 
-    const check = (result: AstNode) => {
-      if (result.type !== "CallExpression") {
+    const check = (node: AstNode | undefined): void => {
+      if (node?.type !== "CallExpression") {
         return;
       }
 
-      const target = result.callee;
+      const target = unwrap(node.callee);
+      const name = origin(context, target);
 
-      const pipe =
-        target.type === "MemberExpression"
-          ? keyName(target.property, target.computed) === "pipe"
-          : keyName(target) === "pipe";
+      const method =
+        target.type === "MemberExpression" &&
+        keyName(target.property, target.computed) === "pipe";
 
-      if (pipe && target.type === "MemberExpression") {
-        check(target.object);
-      }
+      const pipe = method || name === "pipe" || name === "Function.pipe";
 
-      for (const stage of pipe ? result.arguments : [target]) {
-        const scope = stage.type === "CallExpression" ? stage.callee : stage;
-
-        if (isScope(scope)) {
-          context.report({
-            node: scope,
-            message:
-              "Return the effect directly; effect and live tests already provide a test scope.",
-          });
-        }
+      if (
+        scope.test(name) ||
+        (pipe && node.arguments.some((arg) => scope.test(origin(context, arg))))
+      ) {
+        context.report({
+          node,
+          message: "The test runner already provides a scope.",
+        });
+      } else if (pipe) {
+        const first = method ? target.object : node.arguments[0];
+        check(first && unwrap(first));
       }
     };
 
     return {
       CallExpression(node) {
-        const test = registration(node);
+        const target = unwrap(node.callee);
 
-        if (test?.scoped !== true) {
+        const registration =
+          target.type === "CallExpression" ? target.callee : target;
+
+        if (!scopedTest.test(origin(context, registration))) {
           return;
         }
 
-        const callback = node.arguments.at(test.property ? 2 : 1);
+        for (const arg of node.arguments.slice(1)) {
+          const fn = valueOf(context, arg);
 
-        if (
-          callback?.type !== "ArrowFunctionExpression" &&
-          callback?.type !== "FunctionExpression"
-        ) {
-          return;
-        }
+          if (
+            fn?.type === "ArrowFunctionExpression" ||
+            fn?.type === "FunctionExpression"
+          ) {
+            const { body } = fn;
 
-        callbacks.add(callback);
-
-        if (callback.body) {
-          check(callback.body);
+            if (body?.type === "BlockStatement") {
+              callbacks.add(fn);
+            } else {
+              check(valueOf(context, body ?? undefined));
+            }
+          }
         }
       },
       ReturnStatement(node) {
@@ -240,90 +358,75 @@ const noRedundantScope: Rule = {
         }
 
         if (callbacks.has(parent) && node.argument) {
-          check(node.argument);
+          check(valueOf(context, node.argument));
         }
       },
     };
   },
 };
 
-const hasSeed = (
-  options: AstNode | undefined,
-  path: readonly string[]
-): boolean => {
-  if (
-    !options ||
-    (options.type === "Identifier" && options.name === "undefined") ||
-    (options.type === "UnaryExpression" && options.operator === "void") ||
-    (options.type === "Literal" && options.value === null)
-  ) {
-    return false;
-  }
+const literalSeed = (options: AstNode) =>
+  (options.type === "Literal" &&
+    (isNumber(options.value) || isString(options.value))) ||
+  (options.type === "TemplateLiteral" && options.expressions.length === 0) ||
+  (options.type === "UnaryExpression" &&
+    options.operator === "-" &&
+    options.argument.type === "Literal" &&
+    isNumber(options.argument.value));
 
-  if (
-    options.type === "TSAsExpression" ||
-    options.type === "TSSatisfiesExpression"
-  ) {
-    return hasSeed(options.expression, path);
-  }
+const option = (context: Context, input: AstNode | undefined, name: string) => {
+  const obj = valueOf(context, input);
 
-  if (!path.length) {
-    return true;
-  }
+  const properties = obj?.type === "ObjectExpression" ? obj.properties : [];
 
-  if (options.type !== "ObjectExpression") {
-    return options.type !== "Literal";
-  }
-
-  const field = options.properties.findLast(
+  const field = properties.findLast(
     (entry) =>
       entry.type === "SpreadElement" ||
-      keyName(entry.key, entry.computed) === path[0]
+      (keyName(entry.key, entry.computed) ?? name) === name
   );
 
-  return (
-    field?.type === "SpreadElement" || hasSeed(field?.value, path.slice(1))
-  );
+  return field?.type === "Property" &&
+    keyName(field.key, field.computed) === name
+    ? field.value
+    : undefined;
 };
+
+const property =
+  /^(?:(?:it|test)\.)?(?:(?:effect|live|scoped|scopedLive)\.)?prop$/u;
+
+const seedOptions = new Map([
+  ["coverage.checkProperty", 2],
+  ["checkProperty", 2],
+  ["Arbitrary.checkEffect", 2],
+  ["Arbitrary.sampleEffect", 1],
+  ["fc.assert", 1],
+]);
 
 const requirePropertySeed: Rule = {
   create(context) {
-    const helpers = new Set<string>();
-
     return {
-      ImportDeclaration(node) {
-        if (node.source.value !== "@word-rally/test-support/schema-coverage") {
-          return;
-        }
-
-        for (const spec of node.specifiers) {
-          if (
-            spec.type === "ImportSpecifier" &&
-            keyName(spec.imported) === "checkProperty"
-          ) {
-            helpers.add(spec.local.name);
-          }
-        }
-      },
       CallExpression(node) {
-        const helper =
-          node.callee.type === "Identifier" && helpers.has(node.callee.name);
+        const name = origin(context, node.callee);
+        const index = property.test(name) ? 3 : seedOptions.get(name);
 
-        if (!helper && registration(node)?.property !== true) {
+        if (index === undefined) {
           return;
         }
 
-        if (
-          !hasSeed(
-            node.arguments.at(helper ? 2 : 3),
-            helper ? ["seed"] : ["arbitrary", "seed"]
-          )
-        ) {
+        const input = node.arguments[index];
+
+        const options =
+          index === 3 ? option(context, input, "arbitrary") : input;
+
+        const seed = valueOf(context, option(context, options, "seed"));
+
+        if (!seed || !literalSeed(seed)) {
           context.report({
             node,
-            message: helper
-              ? "Pass { seed } as the third checkProperty argument."
-              : "Pass { arbitrary: { seed } } as the fourth property test argument.",
+            message:
+              index === 3
+                ? "Pass a static { arbitrary: { seed } } as the fourth argument."
+                : "Pass a static { seed } option.",
           });
         }
       },
@@ -339,24 +442,36 @@ interface Plugin {
 const plugin: Plugin = {
   meta: { name: "package-tests" },
   rules: {
-    "no-manual-runner": forbiddenMembers(
-      "Effect",
-      ["runPromise", "runSync", "runPromiseExit", "runFork"],
-      "Use it.effect"
+    "no-effect-diagnostics-comment": {
+      create(context) {
+        return {
+          Program() {
+            for (const comment of context.sourceCode.getAllComments()) {
+              if (/@effect-diagnostics/iu.test(comment.value)) {
+                context.report({
+                  node: comment,
+                  message: "Do not suppress Effect diagnostics.",
+                });
+              }
+            }
+          },
+        };
+      },
+    },
+    "no-bun-env": forbidden(
+      /^(?:process|Bun|import\.meta)\.env$/u,
+      "Use injected configuration instead of the raw environment"
+    ),
+    "no-restricted-dynamic-import": restrictedImport,
+    "no-flaky-test": noFlakyTest,
+    "no-manual-runner": forbidden(
+      /^(?:(?:(?:Effect|runtime|ManagedRuntime)\.)?run(?:Promise|Sync|Fork|Callback)(?:Exit)?(?:With)?|Runtime\.makeRunMain|BunRuntime\.runMain)$/u,
+      "Return the Effect to it.effect"
     ),
     "no-redundant-scope": noRedundantScope,
-    "no-vitest-patching": forbiddenMembers(
-      "vi",
-      [
-        "stubGlobal",
-        "stubEnv",
-        "spyOn",
-        "mock",
-        "doMock",
-        "useFakeTimers",
-        "setSystemTime",
-      ],
-      "Inject test dependencies"
+    "no-vitest-patching": forbidden(
+      /^(?:vi\.(?:fn|hoisted|(?:doUnmock|doMock|unmock|mock|spyOn|stub|unstub|advanceTimers|runAll|runOnly|useFakeTimers|useRealTimers|setSystemTime|setTimerTickMode|setConfig|resetModules|importActual|importMock|waitFor|waitUntil)\w*)|bunTest\.(?:mock|spyOn))$/u,
+      "Inject test dependencies instead of patching"
     ),
     "require-property-seed": requirePropertySeed,
   },

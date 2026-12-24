@@ -350,7 +350,7 @@ describe("oxlint sentinel rules", () => {
       'vi.spyOn(service, "read");',
     ].join("\n\n");
 
-    for (const file of ["bad.test.ts", "bad.oracle.ts"]) {
+    for (const file of ["bad.test.ts", "bad.oracle.ts", "helper.ts"]) {
       withTempPackageFixture(
         "packages/core/test",
         file,
@@ -366,20 +366,36 @@ describe("oxlint sentinel rules", () => {
       );
     }
 
-    for (const [directory, file] of [
-      ["packages/core/test", "helper.ts"],
-      ["tools", "outside.test.ts"],
-    ] as const) {
-      withTempPackageFixture(
-        directory,
-        file,
-        violations,
-        (outcome) => {
-          assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
-        },
-        testStubs
-      );
-    }
+    withTempPackageFixture(
+      "tools",
+      "outside.test.ts",
+      violations,
+      (outcome) => {
+        assert.equal(outcome.code, 0, outcome.diagnostics.join(", "));
+      },
+      testStubs
+    );
+  });
+
+  test("rejects diagnostic overrides, raw environments, runtime test imports and real clocks", () => {
+    withTempPackageFixture(
+      "packages/core/test",
+      "policy.test.ts",
+      [
+        "// @effect-diagnostics strict:off",
+        "export const env = Bun.env;",
+        'export const support = import("@word-rally/test-support/schema-coverage");',
+        "export const now = Date.now();",
+      ].join("\n\n"),
+      (outcome) => {
+        assert.deepEqual(packageTestDiagnostics(outcome).toSorted(), [
+          "package-tests(no-bun-env)",
+          "package-tests(no-effect-diagnostics-comment)",
+          "package-tests(no-flaky-test)",
+          "package-tests(no-restricted-dynamic-import)",
+        ]);
+      }
+    );
   });
 
   test("rejects manual runners, redundant scopes and missing arbitrary seeds in package tests", () => {
@@ -466,8 +482,8 @@ describe("oxlint sentinel rules", () => {
       'it.effect.skip("skip", () => pipe(program, Effect.scoped, transform));',
       'effect.fails("fails", () => { if (enabled) { return Effect.scoped(program); }\n\nreturn program; });',
       'live("try", () => { try { return Effect.scoped(program); } finally { cleanup(); } });',
-      'it.live.prop("prop", inputs, () => Effect.scoped(program), options);',
-      'test.effect.prop("prop", inputs, () => Effect.scoped(program), options);',
+      'it.live.prop("prop", inputs, () => Effect.scoped(program), { arbitrary: { seed: 0 } });',
+      'test.effect.prop("prop", inputs, () => Effect.scoped(program), { arbitrary: { seed: 0 } });',
     ];
 
     withTempPackageFixture(
@@ -539,6 +555,33 @@ describe("oxlint sentinel rules", () => {
     );
   });
 
+  test("rejects manual runners, mock functions and unproven seeds", () => {
+    withTempPackageFixture(
+      "apps/web/test",
+      "invalid.test.ts",
+      [
+        "Effect.runSyncExit(program);",
+        'it.prop("spread", inputs, check, { ...options });',
+        'test.live.prop("ref", inputs, check, options);',
+        'effect.prop("ref", inputs, check, { arbitrary });',
+        'prop("spread", inputs, check, { arbitrary: { ...options } });',
+        "checkProperty(inputs, check);",
+        "vi.fn();",
+      ].join("\n\n"),
+      (outcome) => {
+        assert.deepEqual(packageTestDiagnostics(outcome), [
+          "package-tests(no-manual-runner)",
+          ...Array.from(
+            { length: 5 },
+            () => "package-tests(require-property-seed)"
+          ),
+          "package-tests(no-vitest-patching)",
+        ]);
+      },
+      testStubs
+    );
+  });
+
   test("allows seeded properties and unrelated methods in package tests", () => {
     withTempPackageFixture(
       "apps/web/test",
@@ -548,17 +591,10 @@ describe("oxlint sentinel rules", () => {
         'it.effect.prop("effect", inputs, check, { arbitrary: { seed: 0 } });',
         "other.prop(inputs);",
         "other.runPromise(program);",
-        "Effect.runSyncExit(program);",
         'it.effect("nested", () => Effect.flatMap(Effect.scoped(program), check));',
-        'it.prop("spread", inputs, check, { ...options });',
-        'test.live.prop("ref", inputs, check, options);',
-        'effect.prop("ref", inputs, check, { arbitrary });',
-        'prop("spread", inputs, check, { arbitrary: { ...options } });',
         'it.live("child", () => Effect.gen(function* child() { return yield* Effect.scoped(program); }));',
-        "checkProperty(inputs, check);",
         'other.effect("unrelated", () => Effect.scoped(program));',
         'other.spyOn(service, "read");',
-        "vi.fn();",
       ].join("\n\n"),
       (outcome) => {
         assert.equal(outcome.files, 1);

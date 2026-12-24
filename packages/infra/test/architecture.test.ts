@@ -141,8 +141,11 @@ it.effect("keeps runtime imports acyclic and inside slice boundaries", () =>
     const api = yield* Effect.acquireRelease(
       Effect.sync(() => new API({ cwd: root })),
       (client) =>
-        Effect.tryPromise(async () => {
-          await client.close();
+        Effect.tryPromise({
+          try: async () => {
+            await client.close();
+          },
+          catch: String,
         }).pipe(
           Effect.result,
           Effect.tap((outcome) =>
@@ -154,12 +157,16 @@ it.effect("keeps runtime imports acyclic and inside slice boundaries", () =>
     );
 
     const snapshot = yield* Effect.acquireRelease(
-      Effect.tryPromise(
-        async () => await api.createSnapshot({ openProjects: [config] })
-      ),
+      Effect.tryPromise({
+        try: async () => await api.createSnapshot({ openProjects: [config] }),
+        catch: String,
+      }),
       (current) =>
-        Effect.tryPromise(async () => {
-          await current.dispose();
+        Effect.tryPromise({
+          try: async () => {
+            await current.dispose();
+          },
+          catch: String,
         }).pipe(
           Effect.result,
           Effect.tap((outcome) =>
@@ -172,8 +179,11 @@ it.effect("keeps runtime imports acyclic and inside slice boundaries", () =>
 
     const project = snapshot.getConfiguredProject(config);
     assert.ok(project);
-    yield* Effect.tryPromise(async () => {
-      await checkGraph(project);
+    yield* Effect.tryPromise({
+      try: async () => {
+        await checkGraph(project);
+      },
+      catch: String,
     });
   })
 );

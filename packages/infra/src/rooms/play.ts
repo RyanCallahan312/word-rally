@@ -9,7 +9,7 @@ import type {
 } from "@word-rally/core/protocol";
 import { Puzzle, difficulty, levels } from "@word-rally/core/puzzle";
 import type { PieceData, PuzzleData } from "@word-rally/core/puzzle";
-import { RuntimeContext } from "alchemy/RuntimeContext";
+import type { RuntimeContext } from "alchemy/RuntimeContext";
 import type { DateTime } from "effect";
 import {
   Array as Arr,
@@ -179,10 +179,8 @@ export type RoomStorage = Pick<
 };
 
 export const journal = (storage: RoomStorage) => ({
-  read: (key: string) =>
-    storage.get(key).pipe(Effect.provide(RuntimeContext.phantom)),
-  record: (key: string, entry: typeof History.Type) =>
-    storage.put(key, entry).pipe(Effect.provide(RuntimeContext.phantom)),
+  read: (key: string) => storage.get(key),
+  record: (key: string, entry: typeof History.Type) => storage.put(key, entry),
 });
 
 type Journal = ReturnType<typeof journal>;
@@ -199,7 +197,7 @@ export const play: (
 ) => Effect.Effect<
   ReturnType<typeof turn>,
   Game.PlanningError | Schema.SchemaError | IngressFull,
-  Digest.Digest
+  Digest.Digest | RuntimeContext
 > = Effect.fn("GameRoom.play")(
   function* play(storage, room, member, command, now, newCampaign) {
     const key = `receipt/${member.credential}/${command.id}`;

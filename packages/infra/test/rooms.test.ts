@@ -6,8 +6,10 @@ import * as Game from "@word-rally/core/game";
 import { Command, Admission } from "@word-rally/core/protocol";
 import { Puzzle, levels, make } from "@word-rally/core/puzzle";
 import type { PuzzleData } from "@word-rally/core/puzzle";
+import { RuntimeContext } from "alchemy/RuntimeContext";
 import {
   DateTime,
+  Layer,
   Effect,
   Option,
   Random,
@@ -281,7 +283,9 @@ it.effect(
         fingerprint: "stale",
         receipt: null,
       });
-    }).pipe(Effect.provide(Digest.layerWebCrypto))
+    }).pipe(
+      Effect.provide(Layer.merge(Digest.layerWebCrypto, RuntimeContext.phantom))
+    )
 );
 
 it.effect(
@@ -425,7 +429,9 @@ it.effect(
     })
 );
 
-it.layer(Digest.layerWebCrypto, { buildPerTest: true })((test) => {
+it.layer(Layer.merge(Digest.layerWebCrypto, RuntimeContext.phantom), {
+  buildPerTest: true,
+})((test) => {
   test.effect("rejected commands cannot influence the next puzzle deal", () =>
     Effect.gen(function* reproducibleDeal() {
       const lobby = seat(host, "Ada");

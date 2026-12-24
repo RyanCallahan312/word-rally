@@ -1006,6 +1006,9 @@ body:has(#room-settings[open]) {
   background: #c5b5ff url("/themes.webp") no-repeat;
   border-bottom: 2px solid #211943;
 }
+#room-settings [data-badge]::before {
+  content: attr(data-badge);
+}
 #room-settings .depth-badge {
   position: absolute;
   left: 7px;

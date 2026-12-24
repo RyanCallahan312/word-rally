@@ -1,6 +1,6 @@
 import { CloudflareEnvironment } from "@alchemy.run/cloudflare";
-import * as workers from "@distilled.cloud/cloudflare/workers";
-import * as zones from "@distilled.cloud/cloudflare/zones";
+import { Credentials } from "@distilled.cloud/cloudflare/Credentials";
+import { cloudflareApi } from "@word-rally/cloudflare-api";
 import { Effect, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
@@ -99,11 +99,10 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
   function* check(target: Target) {
     const { accountId } = yield* yield* CloudflareEnvironment;
 
-    const { result } = yield* zones
-      .listZones({
-        name: zoneName,
-        status: "active",
-      })
+    const api = cloudflareApi(yield* Credentials);
+
+    const { result } = yield* api
+      .listZones(zoneName)
       .pipe(
         Effect.mapError(
           HostnameError.wrap(`Could not list Cloudflare zones for ${zoneName}.`)
@@ -126,7 +125,7 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
       });
     }
 
-    const byHost = yield* workers
+    const byHost = yield* api
       .listDomains({
         accountId,
         hostname: target.hostname,
@@ -139,7 +138,7 @@ export const checkHostname = Effect.fn("Cloudflare.checkHostname")(
         )
       );
 
-    const byWorker = yield* workers
+    const byWorker = yield* api
       .listDomains({
         accountId,
         service: target.worker,

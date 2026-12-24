@@ -86,6 +86,11 @@ const option = (
   busy: boolean
 ) => {
   const current = selected.length > 1 && id === active;
+  const depth = dimensional(id);
+
+  const badges = [depth ? "3D" : "", current ? "Now" : ""]
+    .filter(Boolean)
+    .join(", ");
 
   return Button(h, {
     props: pending(busy),
@@ -97,6 +102,7 @@ const option = (
     .on("focus", Msg.WarmTheme({ theme: id }))
     .attrs({
       "aria-label": names[id],
+      "aria-description": badges || undefined,
       "aria-pressed": selected.includes(id) ? "true" : "false",
       "data-active": current ? "true" : "false",
     })
@@ -106,8 +112,8 @@ const option = (
         .style(sample(id))
         .attr("aria-hidden", "true")
         .children(
-          dimensional(id) ? h.span.class("depth-badge").children("3D") : null,
-          current ? h.span.class("now-badge").children("Now") : null
+          depth ? h.span.class("depth-badge").attr("data-badge", "3D") : null,
+          current ? h.span.class("now-badge").attr("data-badge", "Now") : null
         ),
       h.span.class("theme-name").children(names[id])
     );

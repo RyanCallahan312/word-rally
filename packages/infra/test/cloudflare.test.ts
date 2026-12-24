@@ -21,6 +21,12 @@ import { targetFor } from "../src/deployment/target.ts";
 import { httpFixture } from "./support/http-fixture.ts";
 import { workerRuntime } from "./support/worker-runtime.ts";
 
+const responseBody = (response: Response) =>
+  Effect.tryPromise({
+    try: async () => await response.json(),
+    catch: String,
+  });
+
 const accountId = "a".repeat(32);
 const apiToken = Redacted.make("fixture");
 const timestamp = "2026-01-01T00:00:00Z";
@@ -79,6 +85,7 @@ const preflight = (
     Effect.provide([
       fromApiToken({ accountId, apiToken }),
       httpFixture((request) => {
+        expect(request.headers.get("authorization")).toBe("Bearer fixture");
         requests.push(`${request.method} ${request.url}`);
 
         if (requests.length === failAt) {
@@ -381,7 +388,7 @@ it.effect(
       expect(infoCodes).toEqual([]);
       expect(root.status).toBe(200);
       expect(root.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await root.json())).toEqual({
+      expect(yield* responseBody(root)).toEqual({
         service: "word-rally",
         health: "/health",
       });
@@ -393,7 +400,7 @@ it.effect(
       const ready = yield* send(new Request(`${url}/health`));
       expect(ready.status).toBe(200);
       expect(ready.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await ready.json())).toEqual({
+      expect(yield* responseBody(ready)).toEqual({
         ok: true,
       });
 
@@ -401,7 +408,7 @@ it.effect(
       const wrong = yield* send(new Request(`${url}/health`));
       expect(wrong.status).toBe(503);
       expect(wrong.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await wrong.json())).toEqual({
+      expect(yield* responseBody(wrong)).toEqual({
         ok: false,
       });
 
@@ -411,9 +418,12 @@ it.effect(
       const failed = yield* send(new Request(`${url}/health`));
       expect(failed.status).toBe(503);
       expect(failed.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await failed.text())).toBe(
-        '{"ok":false}'
-      );
+      expect(
+        yield* Effect.tryPromise({
+          try: async () => await failed.text(),
+          catch: String,
+        })
+      ).toBe('{"ok":false}');
 
       expect(infoCodes).toEqual(["PING", "PING", "PING"]);
 
@@ -433,9 +443,12 @@ it.effect(
       const timedOut = yield* Fiber.join(stalled);
       expect(timedOut.status).toBe(503);
       expect(timedOut.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await timedOut.text())).toBe(
-        '{"ok":false}'
-      );
+      expect(
+        yield* Effect.tryPromise({
+          try: async () => await timedOut.text(),
+          catch: String,
+        })
+      ).toBe('{"ok":false}');
       expect(infoCodes).toEqual(["PING", "PING", "PING", "PING"]);
     })
 );
@@ -590,9 +603,7 @@ it.effect(
 
       expect(foreign.status).toBe(403);
       expect(foreign.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await foreign.json())).toBe(
-        "Unauthorized"
-      );
+      expect(yield* responseBody(foreign)).toBe("Unauthorized");
       expect(calls).toHaveLength(1);
     })
 );
@@ -669,32 +680,28 @@ it.effect(
       const second = yield* send(createRoom());
       expect(second.status).toBe(200);
       expect(second.headers.get("cache-control")).toBe("no-store");
-      expect(yield* Effect.tryPromise(async () => await second.json())).toEqual(
-        {
-          code: "BBBB",
-          credential: "retry",
-          ticket: "second",
-          player: null,
-          url: "/api/rooms/BBBB/socket",
-          protocols: [],
-        }
-      );
+      expect(yield* responseBody(second)).toEqual({
+        code: "BBBB",
+        credential: "retry",
+        ticket: "second",
+        player: null,
+        url: "/api/rooms/BBBB/socket",
+        protocols: [],
+      });
       expect(calls).toEqual(["admit AAAA", "admit AAAA", "admit BBBB"]);
 
       yield* Deferred.succeed(release, undefined);
 
       const winner = yield* Fiber.join(first);
       expect(winner.status).toBe(200);
-      expect(yield* Effect.tryPromise(async () => await winner.json())).toEqual(
-        {
-          code: "AAAA",
-          credential: "winner",
-          ticket: "first",
-          player: null,
-          url: "/api/rooms/AAAA/socket",
-          protocols: [],
-        }
-      );
+      expect(yield* responseBody(winner)).toEqual({
+        code: "AAAA",
+        credential: "winner",
+        ticket: "first",
+        player: null,
+        url: "/api/rooms/AAAA/socket",
+        protocols: [],
+      });
       expect(calls).toEqual(["admit AAAA", "admit AAAA", "admit BBBB"]);
     })
 );
